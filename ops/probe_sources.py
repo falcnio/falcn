@@ -16,6 +16,25 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 TONCENTER_PATH = "/api/v3/nft/transfers?limit=1&sort=desc"
 MAX_RESPONSE_BYTES = 1024 * 1024
+RPC_FAILURES = {
+    "PhoneCodeInvalidError": "login_code_invalid",
+    "PhoneCodeEmptyError": "login_code_empty",
+    "PhoneCodeExpiredError": "login_code_expired",
+    "PhoneNumberInvalidError": "phone_number_invalid",
+    "PhoneNumberBannedError": "phone_number_banned",
+    "PhoneNumberFloodError": "phone_login_limited",
+    "PhonePasswordFloodError": "two_factor_limited",
+    "PasswordHashInvalidError": "two_factor_password_invalid",
+    "SessionPasswordNeededError": "two_factor_required",
+    "ApiIdInvalidError": "app_credentials_rejected",
+    "ApiIdPublishedFloodError": "app_credentials_limited",
+    "AuthRestartError": "login_restart_required",
+    "AuthKeyUnregisteredError": "session_not_authorized",
+    "SessionRevokedError": "session_revoked",
+    "SessionExpiredError": "session_expired",
+    "UserDeactivatedError": "account_unavailable",
+    "UserDeactivatedBanError": "account_unavailable",
+}
 
 
 class ProbeError(ValueError):
@@ -87,38 +106,50 @@ async def probe_telegram(config):
     if not sys.stdin.isatty():
         raise ProbeError("Telegram login requires an interactive terminal")
     # No SQLite file, exported session, entity cache, updates or automatic flood sleeping.
-    logging.getLogger("telethon").disabled = True
-    logging.getLogger("telethon").addHandler(logging.NullHandler())
+    logger = logging.getLogger("lochin.probe.telegram")
+    logger.handlers = [logging.NullHandler()]
+    logger.propagate = False
     session = MemorySession()
     session.save_entities = False
     client = TelegramClient(session, int(telegram["api_id"]), telegram["api_hash"],
                             receive_updates=False, request_retries=0, connection_retries=0,
-                            auto_reconnect=False, flood_sleep_threshold=0, timeout=15)
+                            auto_reconnect=False, flood_sleep_threshold=0, timeout=15,
+                            base_logger=logger)
     result = {"provider": "telegram", "method": "payments.getStarGifts", "client_layer": LAYER,
-              "status": "unavailable", "catalog_request_count": 0, "logout": "not_needed"}
+              "status": "unavailable", "catalog_request_count": 0, "logout": "not_needed",
+              "stage": "connect"}
     authenticated = False
     try:
         await asyncio.wait_for(client.connect(), 30)
-        phone = getpass.getpass("Dedicated Telegram phone (hidden): ")
+        result["stage"] = "request_login_code"
+        phone = getpass.getpass("Dedicated Telegram phone with country code (hidden): ").strip()
         sent = await asyncio.wait_for(client.send_code_request(phone), 30)
-        code = getpass.getpass("Telegram login code (hidden): ")
+        result["stage"] = "sign_in"
+        code = getpass.getpass("Latest Telegram login code (hidden): ").strip()
         try:
             await asyncio.wait_for(client.sign_in(phone, code, phone_code_hash=sent.phone_code_hash), 30)
         except errors.SessionPasswordNeededError:
+            result["stage"] = "two_factor"
             password = getpass.getpass("Telegram 2FA password (hidden): ")
             await asyncio.wait_for(client.sign_in(password=password), 30)
         authenticated = True
+        result["stage"] = "catalog"
         started = time.perf_counter()
         result["catalog_request_count"] = 1
         catalog = await asyncio.wait_for(client(functions.payments.GetStarGiftsRequest(hash=0)), 30)
         result["elapsed_ms"] = round((time.perf_counter() - started) * 1000, 2)
         gifts = getattr(catalog, "gifts", None)
         if isinstance(gifts, list):
-            result.update(status="connected", catalog_count=len(gifts))
+            result.update(status="connected", catalog_count=len(gifts), stage="completed")
     except errors.FloodWaitError as error:
-        result.update(status="flood_wait", wait_seconds=error.seconds)
-    except (errors.RPCError, OSError, asyncio.TimeoutError):
-        pass
+        result.update(status="flood_wait", error_code="flood_wait", wait_seconds=error.seconds)
+    except errors.RPCError as error:
+        # Never stringify exceptions: they may include phone/request/account values.
+        result["error_code"] = RPC_FAILURES.get(type(error).__name__, "telegram_rpc_error")
+    except asyncio.TimeoutError:
+        result["error_code"] = "timeout"
+    except OSError:
+        result["error_code"] = "connection_failed"
     finally:
         if authenticated:
             result["logout"] = "unconfirmed"

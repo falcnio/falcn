@@ -55,7 +55,7 @@ class SourceProbeTests(unittest.TestCase):
 
 
 class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
-    async def test_transient_login_discards_payload_and_logs_out(self):
+    async def exercise_login(self, failure=None):
         client = AsyncMock()
         client.send_code_request.return_value = SimpleNamespace(phone_code_hash="PRIVATE")
         client.return_value = SimpleNamespace(gifts=["PRIVATE", "PRIVATE"])
@@ -66,6 +66,8 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
         errors = SimpleNamespace(RPCError=rpc_error,
                                  FloodWaitError=type("FloodWaitError", (rpc_error,), {}),
                                  SessionPasswordNeededError=type("SessionPasswordNeededError", (rpc_error,), {}))
+        if failure:
+            client.sign_in.side_effect = type(failure, (rpc_error,), {})("PRIVATE PHONE/CODE")
         telethon = ModuleType("telethon")
         telethon.TelegramClient, telethon.errors = factory, errors
         request = MagicMock(return_value="SYNTHETIC_REQUEST")
@@ -79,6 +81,10 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, modules), patch.object(sys.stdin, "isatty", return_value=True), \
                 patch.object(probe.getpass, "getpass", side_effect=["PRIVATE_PHONE", "PRIVATE_CODE"]):
             result = await probe.probe_telegram(config)
+        return result, client, session, request, factory
+
+    async def test_transient_login_discards_payload_and_logs_out(self):
+        result, client, session, request, factory = await self.exercise_login()
         self.assertEqual(result["status"], "connected")
         self.assertEqual(result["catalog_count"], 2)
         self.assertEqual(result["logout"], "confirmed")
@@ -93,6 +99,22 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(options["request_retries"], 0)
         self.assertEqual(options["flood_sleep_threshold"], 0)
         self.assertFalse(options["receive_updates"])
+
+    async def test_login_failure_exposes_only_allowlisted_error_and_stage(self):
+        for error, expected in [("PhoneCodeInvalidError", "login_code_invalid"),
+                                ("PhoneCodeExpiredError", "login_code_expired"),
+                                ("UnexpectedPrivateClass", "telegram_rpc_error")]:
+            with self.subTest(error=error):
+                result, client, session, request, factory = await self.exercise_login(error)
+                self.assertEqual(result["status"], "unavailable")
+                self.assertEqual(result["error_code"], expected)
+                self.assertEqual(result["stage"], "sign_in")
+                self.assertEqual(result["catalog_request_count"], 0)
+                self.assertNotIn("PRIVATE", json.dumps(result))
+                self.assertNotIn("UnexpectedPrivateClass", json.dumps(result))
+                client.assert_not_awaited()
+                client.log_out.assert_not_awaited()
+                client.disconnect.assert_awaited_once()
 
 
 if __name__ == "__main__":

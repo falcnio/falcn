@@ -13,7 +13,7 @@ does not invent a layer number absent from the JSON source.
 
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
-| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Not run; app credentials configured externally; interactive memory-only connection probe prepared; four authorized encrypted persistent sessions remain open |
+| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | User-run one-call catalog smoke succeeded: 151 returned entries, 558.53 ms, logout confirmed; sustained/per-method budgets and encrypted persistent sessions remain open |
 | B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | One Toncenter connection smoke check passed (HTTP 200, one row, aggregates only); decoding, budgets, comparison, mapping and share still unmeasured; TonAPI key still needed |
 | C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
 | D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |

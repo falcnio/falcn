@@ -1,0 +1,87 @@
+2026-12-03T07:22:06Z
+Source revision: 94688ef
+{
+  "status": "verified",
+  "symbol_count": 38,
+  "selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e"
+}
+test_all_synthetic_observations_match_the_contract (test_source_fixtures.SourceFixtureContract.test_all_synthetic_observations_match_the_contract) ... ok
+test_missing_observations_cannot_default_to_zero_or_end_of_feed (test_source_fixtures.SourceFixtureContract.test_missing_observations_cannot_default_to_zero_or_end_of_feed) ... ok
+test_money_style_integer_precision_and_rarity_shapes (test_source_fixtures.SourceFixtureContract.test_money_style_integer_precision_and_rarity_shapes) ... ok
+test_private_and_unknown_fields_are_not_in_the_contract (test_source_fixtures.SourceFixtureContract.test_private_and_unknown_fields_are_not_in_the_contract) ... ok
+test_errors_redirects_malformed_and_oversized_responses_do_not_retry (test_source_probes.SourceProbeTests.test_errors_redirects_malformed_and_oversized_responses_do_not_retry) ... ok
+test_one_fixed_host_request_and_aggregate_output (test_source_probes.SourceProbeTests.test_one_fixed_host_request_and_aggregate_output) ... ok
+test_wrong_provider_never_sends_key (test_source_probes.SourceProbeTests.test_wrong_provider_never_sends_key) ... ok
+test_transient_login_discards_payload_and_logs_out (test_source_probes.TelegramProbeTests.test_transient_login_discards_payload_and_logs_out) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.134s
+
+OK
+test_cli_exit_codes_and_active_pin_survives_errors (test_telegram_schema_watch.TelegramSchemaWatchTests.test_cli_exit_codes_and_active_pin_survives_errors) ... ok
+test_malformed_and_duplicate_schema_is_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_malformed_and_duplicate_schema_is_rejected) ... ok
+test_network_unavailability_is_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_network_unavailability_is_not_drift) ... ok
+test_new_union_variant_and_missing_symbols_are_detected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_new_union_variant_and_missing_symbols_are_detected) ... ok
+test_pin_integrity_and_private_constructor_exclusion (test_telegram_schema_watch.TelegramSchemaWatchTests.test_pin_integrity_and_private_constructor_exclusion) ... ok
+test_tampered_pin_and_config_are_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_tampered_pin_and_config_are_rejected) ... ok
+test_unrelated_changes_order_and_id_sign_do_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_unrelated_changes_order_and_id_sign_do_not_drift) ... ok
+test_used_id_parameter_order_type_and_optional_bit_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_used_id_parameter_order_type_and_optional_bit_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.031s
+
+OK
+?   	github.com/lochin-app/lochin/api	[no test files]
+ok  	github.com/lochin-app/lochin/libs/coverage	1.038s
+ok  	github.com/lochin-app/lochin/libs/events	1.020s
+ok  	github.com/lochin-app/lochin/libs/freshness	1.017s
+ok  	github.com/lochin-app/lochin/libs/ids	1.026s
+ok  	github.com/lochin-app/lochin/libs/money	1.024s
+ok  	github.com/lochin-app/lochin/libs/sources	1.052s
+ok  	github.com/lochin-app/lochin/services/api-gateway	1.044s
+?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+ok  	github.com/lochin-app/lochin/tests/fakes	1.189s
+?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+DO
+ROLLBACK
+          version          |          applied_at           
+---------------------------+-------------------------------
+ 001_foundation            | 2026-12-03 05:28:04.010937+00
+ 002_name_identifier_shape | 2026-12-03 05:39:09.373068+00
+(2 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+Deployed synthetic catalog, gift, chain pagination/finality and fault contracts passed.
+Eight services running; published ports verified on loopback.
+Schema-watch server checks passed; no credentials or live responses were uploaded.
+2026-12-03T07:24:08Z

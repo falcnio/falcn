@@ -39,7 +39,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | First source contracts | Closed normalized catalog, gift and transfer DTOs; required/nullable facts, private-field rejection, decimal-string IDs, provider-independent chain identity | §5.1, §6, §7.2, §16 |
 | Synthetic Telegram/TON harness | Three fictional gifts and three chain observations; hash checks, case-sensitive lookup, pagination, pending/final pair and fault injection; opt-in `fixtures` profile | §15.1, §18 |
 | Telegram schema watch | 38 selected TL definitions pinned from official JSON; offline integrity/field contracts, nightly drift artifacts and draft-PR path; no runtime parser yet | §18.2, Appendix C |
-| Source connection probes | One Toncenter read returned HTTP 200; aggregates only. Interactive memory-only Telegram probe prepared; account login not performed | §20.2 A/B prerequisites |
+| Source connection probes | One Toncenter read returned HTTP 200; user-run memory-only Telegram probe returned 151 catalog entries and confirmed logout; aggregates only | §20.2 A/B prerequisites |
 
 Offers, auctions, sales, partner tables, source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
@@ -146,7 +146,7 @@ See the [decision records](decisions/0001-foundation.md).
 - Reread §16, §18.2, §20.2 and Appendix C after completing this slice. The original
   plan is unchanged. See [ADR 0004](decisions/0004-source-schema-watch.md) and
   [the runbook](../ops/runbooks/source-checks.md).
-- Passed locally: Go vet and all Go tests; 20 Python tests, including real HTTP
+- Passed locally: Go vet and all Go tests; 21 Python tests, including real HTTP
   OpenAPI checks, synthetic sources, schema drift/error cases, protected pin paths,
   credential routing and memory-only Telegram login/logout control flow with mocks.
 - Passed: actionlint v1.7.12 and offline pin verification. The live schema check
@@ -163,11 +163,28 @@ See the [decision records](decisions/0001-foundation.md).
   no cross-account IAM resources were changed.
 - Telethon 1.46.0 imports and exposes the catalog request; its reported client
   layer is 233. The public schema pin has no layer field. Neither fact proves
-  live client/parser compatibility; interactive account authorization is pending.
+  live client/parser compatibility. The user's terminal result at
+  `2026-12-03T07:23:38Z` was `unavailable`, with zero catalog requests and
+  `logout=not_needed`. The cause was not exposed by the first helper version;
+  allow-listed error codes and operation stages were added, with a mock regression
+  check that exception text and private values cannot enter reports. Successful
+  interactive authorization then succeeded in the user's terminal at
+  `2026-12-03T07:27:05Z`: one catalog request, 151 returned entries, 558.53 ms,
+  confirmed logout. See [the user-run aggregate result](verification/2026-12-03-telegram-connection.json).
+  This is one list response, not a measured full universe or sustained budget;
+  the plan's 125-collection estimate is preserved pending a catalog inventory.
+  Four encrypted persistent sessions are still not provisioned.
 - Nightly scheduling and automatic drift-PR publication require this workflow
   on `main`. At the user's explicit request, GitHub's combined Actions PR
   creation/approval setting was enabled for `lochin-app` and this repository;
   default token permissions remain read-only. `LOCHIN_SCHEMA_AUTOPR=true` is set.
   The workflow only creates draft PRs; live drift publication is not yet verified.
-- Linux race, current-head CI and server verification will be recorded with the
-  completed review checkpoint. No storage migration or public route changed.
+- Implementation `94688ef` passed [PR #3 CI](https://github.com/lochin-app/lochin/actions/runs/47057262529)
+  on Windows, Ubuntu (including race detector) and the full 8-service platform.
+  The diagnostic refinement requires its own current-head checks.
+- Server verification of `94688ef` exited 0 at `2026-12-03T07:24:08Z`: 16 Python
+  source/schema tests, Go vet and Linux race tests in an isolated SDK container,
+  deployed HTTP/fixture checks, existing/fresh database integrity checks and all
+  eight service port bindings. See [the server log](verification/2026-12-03-schema-watch-server.txt).
+  SDK mounts contained only allow-listed Go sources; no credential file was
+  uploaded. No storage migration or public route changed, and no volume was reset.

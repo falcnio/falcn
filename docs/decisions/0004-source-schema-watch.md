@@ -29,7 +29,8 @@ the user's terminal and uses memory-only authorization with logout attempted.
 Neither tool persists raw source or account payloads.
 
 One successful Toncenter request is connectivity evidence, not provider budget,
-authorization tier, chain-decoder correctness or gift coverage. Interactive
-Telegram login and four persistent encrypted sessions remain outstanding, as do
-all complete Phase 0 spikes. No new public API routes or storage migrations are
+authorization tier, chain-decoder correctness or gift coverage. The subsequent
+user-run Telegram connection returned a catalog count and confirmed logout;
+four persistent encrypted sessions remain outstanding, as do all complete
+Phase 0 spikes. No new public API routes or storage migrations are
 introduced. See the [source-check runbook](../../ops/runbooks/source-checks.md).

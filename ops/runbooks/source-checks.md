@@ -101,7 +101,15 @@ disables entity persistence and updates, calls `payments.getStarGifts(hash=0)`
 once, emits only count/timing/client layer, then attempts to log out. A report
 explicitly distinguishes confirmed and unconfirmed logout. No session file or
 session string is exported. It stops on flood waits without sleeping/retrying.
-Interactive login has not been performed by the agent.
+Errors expose only a fixed `error_code` and operation `stage`, never exception
+text or login input. `login_code_invalid`/`login_code_expired` requires the newest
+code from the current attempt. `two_factor_password_invalid` refers to the
+account's 2FA password. Stop on rate/flood codes and respect the reported wait.
+Interactive login is performed by the user. The first attempt returned unavailable
+before the catalog call. After the diagnostic refinement, the user-run probe
+returned 151 catalog entries in 558.53 ms at `2026-12-03T07:27:05Z`, with logout
+confirmed. Only this aggregate terminal result was shared. A one-call smoke check
+does not establish a complete inventory, all-method compatibility or a rate budget.
 
 This transient probe does not provision the four persistent dedicated sessions
 needed for Spike A. Session encryption/lifecycle, compatible sanitized wire

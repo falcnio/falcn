@@ -328,3 +328,31 @@ See the [decision records](decisions/0001-foundation.md).
   No credentials or sessions were uploaded and no volume was reset. Later
   evidence-only commits change no code; [PR #6](https://github.com/lochin-app/lochin/pull/6)
   retains current-head results.
+
+## Telegram budget measurement checkpoint
+
+- PR #6 merged as `83a51c0`. Reread plan §6.2.1–6.2.4, §16, §17.1
+  and §20.2 before this Spike A slice and after implementing its bounded tool.
+  The original plan and applied migrations are unchanged.
+- Added a single-session, aggregate-only experiment for catalog, resale, detail
+  and value info. One monotonic pacing gate spans methods and rate stages;
+  default targets are 1 then 3 requests/s, 20 calls per method/rate, with a
+  162-read cap including catalog/resale discovery. The callback window is 180 s;
+  initial catalog discovery and interactive login/logout are outside that window.
+- Every response passes the existing constructor/public-fact validators before
+  counting as a success. Only counts, timings, safe errors and pin/machine metadata
+  are retained. There are no gift slugs, item facts, owner/account identifiers,
+  raw errors or persisted sessions in the closed report contract. Known wait
+  variants preserve seconds; any wait, auth failure, timeout, schema error or
+  deadline stops subsequent reads. Successful RPC percentiles use nearest rank;
+  zero samples remain null. No safe rate or session count is inferred.
+- Subagents independently reviewed the plan and measurement behavior and added
+  offline tests. Local Go vet/tests, offline schema verification and all 60
+  Python HTTP/source/privacy contracts passed, including global pacing, partial
+  failures, wait variants, timeout cancellation and report consistency.
+- Live workstation measurements and Ubuntu verification are pending at this
+  checkpoint. See [the runbook](../ops/runbooks/telegram-measurements.md).
+  One collection, one detail/value item, conditional catalog and resale pages of
+  one do not model production traffic. Four dedicated encrypted sessions,
+  sustained representative trials, per-account/IP limits and session-count
+  decisions remain open; Spike A and Phase 0 are not complete.

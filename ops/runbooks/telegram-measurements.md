@@ -85,6 +85,12 @@ spaces request starts by at least `1 / target_rps`; it does not accumulate
 credits or issue catch-up bursts after a slow call. Calls remain sequential, so
 network latency can prevent the target rate from being reached.
 
+The tool uses the monotonic high-resolution `perf_counter` clock and rechecks
+the required start time after every wake, since an operating-system timer can
+wake early. The first recorded `2026-12-03-telegram-budget.json` baseline predates
+that correction and used a 15.625 ms-resolution Windows clock. Its nominal rates
+and quantized timings are retained as observed, with no claim of strict spacing.
+
 - `achieved_start_rps` is `(attempts - 1) / (last_start - first_start)` and is
   null with fewer than two attempts.
 - `successes_per_second` is successful calls divided by the entire row's elapsed

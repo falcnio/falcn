@@ -33,6 +33,13 @@ class Clock:
         self.now += seconds
 
 
+class EarlyWakeClock(Clock):
+    async def sleep(self, seconds):
+        self.sleeps.append(seconds)
+        # Every first sleep wakes halfway through; the next reaches its target.
+        self.now += seconds / 2 if len(self.sleeps) % 2 else seconds
+
+
 class Client:
     def __init__(self, clock, *, delay=.05, fail_at=None, error=None, not_modified=False):
         self.clock, self.delay = clock, delay
@@ -133,6 +140,21 @@ class MeasurementFlowTests(unittest.IsolatedAsyncioTestCase):
         for row in report["measurements"]:
             self.assertLess(row["achieved_start_rps"], 1)
             self.assertEqual(row["success_latency_ms"]["p95"], 1200)
+
+    async def test_early_timer_wakeups_recheck_the_shared_spacing_target(self):
+        clock = EarlyWakeClock()
+        client = Client(clock)
+        runner = measurement.Measurement(measurement.config((3,), 2, 60), clock=clock, sleep=clock.sleep)
+        result = await runner(client, client.catalog)
+        report = runner.report(connection(result["status"]))
+        measurement.validate_report(report)
+        self.assertEqual(report["outcome"], "completed")
+        self.assertEqual(len(client.requests), 9)
+        self.assertGreaterEqual(client.starts[0], 1)
+        self.assertGreaterEqual(len(clock.sleeps), 2 * len(client.requests))
+        for previous, current in zip(client.starts, client.starts[1:]):
+            self.assertGreaterEqual(current - previous + 1e-9, 1 / 3)
+        self.assertTrue(all(row["achieved_start_rps"] <= 3 for row in report["measurements"]))
 
     async def test_first_flood_wait_keeps_partial_counts_and_stops_every_later_method(self):
         _, client, _, report = await self.run_experiment(fail_at=3, error=errors.FloodWaitError(None, capture=61))
@@ -315,6 +337,20 @@ class MeasurementReportTests(unittest.TestCase):
                 path.write_text(data, encoding="utf-8")
                 with self.subTest(prefix=data[:35]), self.assertRaises(ValueError):
                     measurement.load_report(path)
+
+    def test_committed_aggregate_report_is_closed_and_count_consistent_when_present(self):
+        path = ROOT / "docs/verification/2026-12-03-telegram-budget.json"
+        if not path.exists():
+            self.skipTest("The optional recorded aggregate report is not present")
+        report = measurement.load_report(path)
+        discovery_count = report["discovery"]["catalog_attempts"] + report["discovery"]["resale_attempts"]
+        self.assertEqual(report["source_calls"], discovery_count + sum(row["attempts"] for row in report["measurements"]))
+        for row in report["measurements"]:
+            self.assertEqual(row["attempts"], row["successes"] + row["errors"])
+        changed = copy.deepcopy(report)
+        changed["unexpected_private_field"] = "PRIVATE_SECRET"
+        with self.assertRaises(ValidationError):
+            measurement.validate_report(changed)
 
 
 if __name__ == "__main__":

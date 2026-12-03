@@ -1,0 +1,198 @@
+{
+  "schema_version": 1,
+  "provider": "telegram",
+  "scope": "bounded_single_session_measurement",
+  "started_at": "2026-12-03T12:47:27Z",
+  "finished_at": "2026-12-03T12:49:47Z",
+  "client_layer": 233,
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "fiat_registry_sha256": "cd19362b9e4b3517f27abfec96b4f6b944d38703702d994d0cadc41f86375e9a",
+  "machine": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "logical_cpus": 12
+  },
+  "config": {
+    "rates_rps": [
+      1,
+      3
+    ],
+    "samples_per_method": 20,
+    "max_measurement_seconds": 180,
+    "request_timeout_seconds": 15,
+    "max_source_calls": 162
+  },
+  "session_count": 1,
+  "session_storage": "memory_only",
+  "logout": "confirmed",
+  "workload": {
+    "catalog": "conditional_hash",
+    "resale_limit": 1,
+    "resale_offset": "first_page",
+    "resale_attributes_hash": 0,
+    "collection_count": 1,
+    "item_count": 1
+  },
+  "outcome": "completed",
+  "error_code": null,
+  "stop_method": null,
+  "wait_seconds": null,
+  "measurement_seconds": 119.75,
+  "discovery": {
+    "catalog_attempts": 1,
+    "resale_attempts": 1,
+    "catalog_elapsed_ms": 675.9,
+    "resale_elapsed_ms": 688.0
+  },
+  "measurements": [
+    {
+      "method": "payments.getStarGifts",
+      "target_rps": 1,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 19.672,
+      "achieved_start_rps": 0.991856,
+      "successes_per_second": 1.016673,
+      "success_latency_ms": {
+        "p50": 187.0,
+        "p95": 578.0,
+        "p99": 797.0,
+        "max": 797.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getResaleStarGifts",
+      "target_rps": 1,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 23.234,
+      "achieved_start_rps": 0.87232,
+      "successes_per_second": 0.860807,
+      "success_latency_ms": {
+        "p50": 750.0,
+        "p95": 1562.0,
+        "p99": 1610.0,
+        "max": 1610.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getUniqueStarGift",
+      "target_rps": 1,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 19.656,
+      "achieved_start_rps": 0.994296,
+      "successes_per_second": 1.017501,
+      "success_latency_ms": {
+        "p50": 187.0,
+        "p95": 391.0,
+        "p99": 781.0,
+        "max": 781.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getUniqueStarGiftValueInfo",
+      "target_rps": 1,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 20.453,
+      "achieved_start_rps": 0.998371,
+      "successes_per_second": 0.977852,
+      "success_latency_ms": {
+        "p50": 188.0,
+        "p95": 266.0,
+        "p99": 578.0,
+        "max": 578.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getStarGifts",
+      "target_rps": 3,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 6.625,
+      "achieved_start_rps": 2.951227,
+      "successes_per_second": 3.018868,
+      "success_latency_ms": {
+        "p50": 188.0,
+        "p95": 203.0,
+        "p99": 218.0,
+        "max": 218.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getResaleStarGifts",
+      "target_rps": 3,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 14.547,
+      "achieved_start_rps": 1.389702,
+      "successes_per_second": 1.374854,
+      "success_latency_ms": {
+        "p50": 718.0,
+        "p95": 828.0,
+        "p99": 828.0,
+        "max": 828.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getUniqueStarGift",
+      "target_rps": 3,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 6.922,
+      "achieved_start_rps": 2.827802,
+      "successes_per_second": 2.889338,
+      "success_latency_ms": {
+        "p50": 188.0,
+        "p95": 375.0,
+        "p99": 546.0,
+        "max": 546.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    },
+    {
+      "method": "payments.getUniqueStarGiftValueInfo",
+      "target_rps": 3,
+      "attempts": 20,
+      "successes": 20,
+      "errors": 0,
+      "elapsed_seconds": 6.953,
+      "achieved_start_rps": 2.909202,
+      "successes_per_second": 2.876456,
+      "success_latency_ms": {
+        "p50": 188.0,
+        "p95": 313.0,
+        "p99": 360.0,
+        "max": 360.0
+      },
+      "flood_wait_seconds": 0,
+      "termination": "completed"
+    }
+  ],
+  "source_calls": 162,
+  "percentile_definition": "nearest_rank_successful_rpc_duration",
+  "safe_rate_rps": null,
+  "required_session_count": null,
+  "spike_a_complete": false
+}

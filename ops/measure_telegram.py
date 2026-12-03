@@ -68,7 +68,7 @@ def percentiles(values):
 
 
 class Measurement:
-    def __init__(self, settings, clock=time.monotonic, sleep=asyncio.sleep):
+    def __init__(self, settings, clock=time.perf_counter, sleep=asyncio.sleep):
         self.settings, self.clock, self.sleep = settings, clock, sleep
         self.adapter = Adapter()
         self.values = ValueAdapter(self.adapter)
@@ -90,14 +90,17 @@ class Measurement:
         self.measurement_seconds = None
 
     async def pace(self, rate):
-        now = self.clock()
-        delay = max(0, self.last_start + 1 / rate - now) if self.last_start is not None else 0
-        if now + delay >= self.deadline:
-            raise Stop("deadline", "measurement_deadline")
-        if delay:
+        next_start = self.last_start + 1 / rate if self.last_start is not None else self.clock()
+        while True:
+            now = self.clock()
+            if now >= self.deadline or next_start >= self.deadline:
+                raise Stop("deadline", "measurement_deadline")
+            delay = next_start - now
+            if delay <= 0:
+                break
+            # Event-loop timers can wake early. Recheck the high-resolution
+            # monotonic clock rather than treating one sleep as the rate gate.
             await self.sleep(delay)
-        if self.clock() >= self.deadline:
-            raise Stop("deadline", "measurement_deadline")
         if self.source_calls >= self.settings["max_source_calls"]:
             raise Stop("deadline", "source_call_cap")
         self.last_start = self.clock()

@@ -115,5 +115,42 @@ This transient probe does not provision the four persistent dedicated sessions
 needed for Spike A. Session encryption/lifecycle, compatible sanitized wire
 fixtures, per-method budgets and the production adapter remain separate work.
 
+## Sanitized Telegram replay sample
+
+After the privacy/adapter tests pass, the dedicated-account operator can run:
+
+```powershell
+.\.venv\Scripts\python.exe ops/capture_telegram.py --output tests/recorded/telegram/2026-12-03-public-sample.json
+```
+
+The output path must be new; existing evidence and credentials cannot be
+overwritten. This uses the same memory-only login/logout helper and makes at
+most three source requests: catalog; one resale item from an observed collection;
+then that exact observed slug's detail. Flood waits stop the attempt without
+sleeping/retrying. No gift numbers, collection IDs or slug prefixes are guessed.
+
+The adapter selects public fields before serialization, verifies used constructor
+IDs against the pin, and discards private envelope/attribute data completely.
+The bundle includes a closed wire projection and expected normalized observations,
+plus method, UTC time, client layer, per-call timing and digests. It contains no
+original raw TL frame, credentials, sessions, owner/host identity, users/chats,
+sender/recipient/message/bidder data, document access references or downloaded media.
+
+Catalog `issued` is explicitly null. Remaining base stock does not establish
+collectible issued supply. Unavailable title/total are also null. Consumers must
+not coerce null into zero, a guessed label or fresh/complete coverage.
+
+```powershell
+.\.venv\Scripts\python.exe ops/capture_telegram.py --replay tests/recorded/telegram/2026-12-03-public-sample.json
+.\.venv\Scripts\python.exe -m unittest discover -s tests/contract -v
+go test ./libs/sources
+```
+
+Python normalizes the wire projection again and compares it with the recorded
+expected observation. Go independently decodes and validates that observation.
+This is a sampled parser check, not the plan's full 24-hour replay or an upstream
+rate benchmark. Unsupported required constructors/attributes fail the capture;
+no unsafe raw dump or partial successful bundle is retained.
+
 References: [Telethon session storage](https://docs.telethon.dev/en/stable/concepts/sessions.html)
 and [Telegram catalog method](https://core.telegram.org/method/payments.getStarGifts).

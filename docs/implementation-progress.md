@@ -5,7 +5,7 @@ Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
-**Phase 0 — foundations, source contracts and schema-watch slice built.**
+**Phase 0 — source schema and Telegram adapter slice in progress.**
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
 Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
@@ -121,10 +121,10 @@ target is inferred from these foundation checks.
 
 ## Next work, in plan order
 
-1. Extend the first source-contract slice with recorded sanitized upstream
-   fixtures and remaining method coverage. The deterministic test servers are
-   implemented; the schema-watch slice is built, but a compatible live parser
-   and runtime quarantine/privacy integration remain open.
+1. Extend the recorded sanitized Telegram catalog/gift slice to the remaining
+   method families and TON wire decoders. The bounded first parser and replay
+   sample are built; production polling, broader compatibility fixtures and
+   runtime quarantine/privacy integration remain open.
 2. Complete the evidence register in [`phase-0-spikes.md`](phase-0-spikes.md).
    Authorized dedicated sessions/provider credentials are prerequisites for live
    budget measurements; do not embed credentials in this repository.
@@ -194,3 +194,38 @@ See the [decision records](decisions/0001-foundation.md).
 - The diagnostic implementation `7455bdb` also passed all 17 source/schema Python
   checks and pin verification on the server. See [the follow-up log](verification/2026-12-03-schema-watch-update-server.txt).
   Its Go sources, public HTTP behavior and database migrations are unchanged.
+
+## Telegram adapter checkpoint
+
+- Reread §6.2, §7.2/§7.7, §16 and §18 for this slice. PR #3 was merged as
+  `8aa6b57`; this slice targets `main`. Its schema-watch workflow was manually
+  dispatched successfully after merge in [run 47061351240](https://github.com/lochin-app/lochin/actions/runs/47061351240).
+  The live check was unchanged; automatic publication on real drift remains untested.
+- Added a constructor-ID-gated MTProto boundary for catalog and unique gifts,
+  including gifts returned by a one-item resale sample. It selects fields before
+  serialization, discards complete original-details attributes and never walks
+  users/chats, owner/host fields, messages or document access references.
+- Added a bounded three-method capture and offline replay path: catalog, one
+  observed collection's resale item, then that exact item's detail. No slug
+  guessing, pagination sweep, background poller, raw dump or durable event write.
+- Corrected the normalized collection contract: title, issued and total remain
+  required keys but may be explicitly null. `getStarGifts` stock remaining is
+  not collectible issued supply; it must never become fabricated coverage.
+  Existing synthetic fixtures keep their observed integer counts. No applied
+  migration or gateway/public API contract is changed.
+- Initial verification passed: 32 Python contracts, including real HTTP checks,
+  actual SDK object shapes with synthetic private fields, CRC-checked addresses,
+  malformed/unknown constructors, closed replay, hash integrity and bounded call
+  flow. Go source/fake tests also passed, including nullable-fact and Python-to-Go
+  replay checks. A subsequent user-run capture saved the three-method public
+  sample at `2026-12-03T07:48:58Z`–`07:48:59Z`, with logout confirmed.
+  Python replay and Go validation passed for that recorded sample. It contains
+  151 catalog rows (all collectible issued counts unavailable) and one observed
+  gift sampled through resale and exact-slug detail; it is not 151 measured
+  collectible universes. The 64,026-byte bundle's record digest is
+  `4950adec9829b14178b113402c7248a53444a61fd2c25f8b2efd0b0c55106c01`.
+  Per-call workstation timings were 542.43 / 839.38 / 137.89 ms; these single
+  samples are not a latency distribution or sustained budget.
+- Remaining method families, broader recorded compatibility, sustained budgets,
+  encrypted persistent sessions, runtime quarantine/event publication and the
+  Phase 0 exit criteria remain open. No production ingest is claimed.

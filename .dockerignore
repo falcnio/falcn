@@ -9,3 +9,11 @@
 !tests/
 !tests/fakes/
 !tests/fakes/**
+!tests/fixtures/
+!tests/fixtures/telegram/
+!tests/fixtures/telegram/*.json
+!tests/recorded/
+!tests/recorded/telegram/
+!tests/recorded/telegram/*.json
+!tests/recorded/telegram/README.md
+**/__pycache__/**

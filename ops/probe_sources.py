@@ -94,7 +94,7 @@ def probe_toncenter(config):
         connection.close()
 
 
-async def probe_telegram(config):
+async def probe_telegram(config, after_catalog=None):
     # Import only for an explicitly requested interactive probe.
     from telethon import TelegramClient, errors, functions
     from telethon.sessions import MemorySession
@@ -141,6 +141,11 @@ async def probe_telegram(config):
         gifts = getattr(catalog, "gifts", None)
         if isinstance(gifts, list):
             result.update(status="connected", catalog_count=len(gifts), stage="completed")
+            if after_catalog is not None:
+                result.update(status="unavailable", stage="sanitize_capture")
+                result.update(await after_catalog(client, catalog))
+                if result["status"] == "connected":
+                    result["stage"] = "completed"
     except errors.FloodWaitError as error:
         result.update(status="flood_wait", error_code="flood_wait", wait_seconds=error.seconds)
     except errors.RPCError as error:

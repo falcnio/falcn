@@ -81,6 +81,7 @@ go test -count=1 -cover ./...
 python ops/telegram_schema_watch.py verify
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-probes.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests/contract -v
 ```
 

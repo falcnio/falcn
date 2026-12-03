@@ -112,7 +112,7 @@ confirmed. Only this aggregate terminal result was shared. A one-call smoke chec
 does not establish a complete inventory, all-method compatibility or a rate budget.
 
 This transient probe does not provision the four persistent dedicated sessions
-needed for Spike A. Session encryption/lifecycle, compatible sanitized wire
+needed for Spike A. Session encryption/lifecycle, broader sanitized wire
 fixtures, per-method budgets and the production adapter remain separate work.
 
 ## Sanitized Telegram replay sample

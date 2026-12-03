@@ -81,7 +81,8 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
         with patch.dict(sys.modules, modules), patch.object(sys.stdin, "isatty", return_value=True), \
                 patch.object(probe.getpass, "getpass", side_effect=["PRIVATE_PHONE", "PRIVATE_CODE"]):
             async def observer(client, catalog):
-                raise rpc_error("PRIVATE PHONE/CODE")
+                error = RuntimeError if observer_failure == "unexpected" else rpc_error
+                raise error("PRIVATE PHONE/CODE/RAW RESPONSE")
             result = await probe.probe_telegram(config, after_catalog=observer if observer_failure else None)
         return result, client, session, request, factory
 
@@ -119,11 +120,12 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
                 client.disconnect.assert_awaited_once()
 
     async def test_capture_failure_cannot_report_connected_from_catalog_alone(self):
-        result, client, session, request, factory = await self.exercise_login(observer_failure=True)
-        self.assertEqual(result["status"], "unavailable")
-        self.assertEqual(result["stage"], "sanitize_capture")
-        self.assertEqual(result["logout"], "confirmed")
-        self.assertNotIn("PRIVATE", json.dumps(result))
+        for failure in (True, "unexpected"):
+            result, client, session, request, factory = await self.exercise_login(observer_failure=failure)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["stage"], "sanitize_capture")
+            self.assertEqual(result["logout"], "confirmed")
+            self.assertNotIn("PRIVATE", json.dumps(result))
 
 
 if __name__ == "__main__":

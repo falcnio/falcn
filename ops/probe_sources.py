@@ -1,4 +1,4 @@
-"""Opt-in connection checks. Only aggregate results leave memory; no source ingestion."""
+"""Opt-in source checks; default reports are aggregate-only, capture hooks filter public facts."""
 
 import argparse
 import asyncio
@@ -155,15 +155,22 @@ async def probe_telegram(config, after_catalog=None):
         result["error_code"] = "timeout"
     except OSError:
         result["error_code"] = "connection_failed"
+    except Exception:
+        # SDK decoder errors may include remaining raw bytes in their text.
+        # Keep that text out of terminal reports as well as persistent logs.
+        result.update(status="unavailable", error_code="unsupported_client_response")
     finally:
         if authenticated:
             result["logout"] = "unconfirmed"
             try:
                 if await asyncio.wait_for(client.log_out(), 15):
                     result["logout"] = "confirmed"
-            except (errors.RPCError, OSError, asyncio.TimeoutError):
+            except Exception:
                 pass
-        await client.disconnect()
+        try:
+            await client.disconnect()
+        except Exception:
+            result["disconnect"] = "unconfirmed"
     return result
 
 

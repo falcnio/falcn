@@ -152,5 +152,29 @@ This is a sampled parser check, not the plan's full 24-hour replay or an upstrea
 rate benchmark. Unsupported required constructors/attributes fail the capture;
 no unsafe raw dump or partial successful bundle is retained.
 
+## Localized Telegram value-info sample
+
+After adapter/privacy tests pass, opt in to one extra value-info request:
+
+```powershell
+.\.venv\Scripts\python.exe ops/capture_telegram.py --include-value --output tests/recorded/telegram/2026-12-03-value-sample.json
+.\.venv\Scripts\python.exe ops/capture_telegram.py --replay tests/recorded/telegram/2026-12-03-value-sample.json
+```
+
+This makes four read calls in the same memory-only login: catalog, one resale
+gift, that exact slug's detail, then value info for that slug. Logout is attempted
+as before; flood waits stop the attempt. The output path must be new.
+
+V2 bundles retain localized source currency/minor units and pin the verified
+currency-exponent table. They do not infer USD, FX, ownership, recommendations or
+fresh/complete coverage. Unknown currency units and absent optional facts stay
+unavailable. Prices are decimal strings; a known zero is distinct from null.
+The default command and v1 fixtures keep their three-method behavior. Source
+estimate/last-sale/floor/average amounts are reported separately from initial Stars.
+
+The current user-run sample returned UZS (exponent 2). Only public asset facts
+were retained; owner/profile data and Fragment URLs are omitted. See
+[ADR 0007](../../docs/decisions/0007-telegram-localized-value-units.md).
+
 References: [Telethon session storage](https://docs.telethon.dev/en/stable/concepts/sessions.html)
 and [Telegram catalog method](https://core.telegram.org/method/payments.getStarGifts).

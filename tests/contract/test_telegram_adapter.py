@@ -201,7 +201,7 @@ class TelegramAdapterTests(unittest.TestCase):
                 bundle = load_bundle(path)
                 values = replay(bundle, self.adapter)
                 for value in values:
-                    self.validate("Catalog" if "collections" in value else "Gift", value)
+                    self.validate("Catalog" if "collections" in value else "GiftValue" if "estimate" in value else "Gift", value)
 
 
 class CaptureFlowTests(unittest.IsolatedAsyncioTestCase):

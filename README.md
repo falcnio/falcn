@@ -80,6 +80,10 @@ with public-fact fixtures and deterministic replay. It retains no wallet or
 message-body payload and publishes no ownership events. See
 [Toncenter samples](ops/runbooks/toncenter-samples.md).
 
+The optional `--include-value` Telegram capture adds localized value info with
+exact source minor units and a verified currency-exponent table. It retains UZS,
+USD or another returned currency explicitly, and assumes no FX conversion.
+
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...

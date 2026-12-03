@@ -33,7 +33,7 @@ func TestTelegramSanitizedReplayObservations(t *testing.T) {
 					Observation json.RawMessage `json:"observation"`
 				} `json:"records"`
 			}
-			if json.Unmarshal(data, &bundle) != nil || len(bundle.Records) != 3 || (bundle.Dataset != "synthetic-telegram-wire-v1" && bundle.Dataset != "recorded-sanitized-telegram-v1") {
+			if json.Unmarshal(data, &bundle) != nil || (len(bundle.Records) != 3 && len(bundle.Records) != 4) || (bundle.Dataset != "synthetic-telegram-wire-v1" && bundle.Dataset != "recorded-sanitized-telegram-v1" && bundle.Dataset != "synthetic-telegram-wire-v2" && bundle.Dataset != "recorded-sanitized-telegram-v2") {
 				t.Fatal("unexpected replay fixture")
 			}
 			for index, record := range bundle.Records {
@@ -47,10 +47,15 @@ func TestTelegramSanitizedReplayObservations(t *testing.T) {
 							t.Fatal("catalog stock fabricated collectible issued supply")
 						}
 					}
-				} else {
+				} else if index < 3 {
 					var gift Gift
 					if json.Unmarshal(record.Observation, &gift) != nil || gift.Validate(time.Now().UTC()) != nil {
 						t.Fatal("gift replay violates the Go consumer contract")
+					}
+				} else {
+					var value GiftValue
+					if json.Unmarshal(record.Observation, &value) != nil || value.Validate(time.Now().UTC()) != nil {
+						t.Fatal("value replay violates the Go consumer contract")
 					}
 				}
 			}

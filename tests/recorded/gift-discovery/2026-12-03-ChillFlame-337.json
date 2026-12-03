@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-toncenter-gift-discovery-v1",
+  "privacy": "asset-binding-facts-only-v1",
+  "calls": [
+    {
+      "endpoint": "/api/v3/nft/items",
+      "observed_at": "2026-12-03T13:13:43.7015674Z",
+      "elapsed_ms": 409.54
+    },
+    {
+      "endpoint": "/api/v3/nft/collections",
+      "observed_at": "2026-12-03T13:13:43.8829349Z",
+      "elapsed_ms": 181.37
+    }
+  ],
+  "snapshot": {
+    "reference": {
+      "schema_version": 1,
+      "dataset": "recorded-telegram-gift-reference-v1",
+      "source_bundle_sha256": "f35335cc44ccc3ee93da75fe671e4f35bf9127a83d0c8eebe5922f7b7daec1a3",
+      "source_records_sha256": "fa589031fb8082e6d0d49617a9eeab71d4c7e0da014bb3148aaa4c56a9d3c61d",
+      "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+      "client_layer": 233,
+      "observed_at": "2026-12-03T12:27:09Z",
+      "gift_id": "5999277561060787166",
+      "title": "Chill Flame",
+      "slug": "ChillFlame-337",
+      "num": 337,
+      "nft_address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e"
+    },
+    "item": {
+      "address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e",
+      "initialized": true,
+      "index": "15514274551188286990811809436266046921216055656763923755406317684790849329458",
+      "collection_address": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b",
+      "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+      "data_hash": "d2446b0f0d91939b0b81d2524a9991d7dd2d93d79e4532b3b567fe4f084dd0b0",
+      "last_transaction_lt": "119625046000015",
+      "name_matches": null
+    },
+    "collection": {
+      "address": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b",
+      "code_hash": "88410c220f822181668269ce83eb9cc0d3b39c21999c8b55de03360a20e7c282",
+      "data_hash": "41e1971575ac3d5a42f417a0fb350d37d556f955e7e3173e529968162a939d07",
+      "next_item_index": "-1",
+      "last_transaction_lt": "120725047000015"
+    }
+  },
+  "snapshot_sha256": "c5664b6876b7f292e9dab94858e0dc53c1ff5098e976a7b89ec235e980c0eb83",
+  "facts": {
+    "nft_binding": "provider_reported",
+    "collection_binding": "provider_reported",
+    "name_matches": null,
+    "reason": "provider_item_and_collection_binding"
+  }
+}

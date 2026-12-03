@@ -11,6 +11,9 @@ assigned only after matching the transaction, NFT account, non-bounced message
 and TEP-62 transfer opcode. Missing evidence stays null. No pending observation
 is invented from absent finality data.
 
-The sample is a generic NFT transfer. It has not been linked to a Telegram gift,
-sale contract, collectible name or venue. No ownership event is published; that
-still requires the typed encrypted ownership payload and durable event path.
+The initial samples are generic NFT transfers. The `ChillFlame-337` transfer is
+filtered by the exact NFT address from the validated Telegram reference and
+matches the [discovered parent](../gift-discovery/2026-12-03-ChillFlame-337.json).
+It establishes no sale contract, collectible name or venue classification.
+No ownership event is published; that still requires the typed encrypted
+ownership payload and durable event path.

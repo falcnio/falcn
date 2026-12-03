@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-telegram-gift-reference-v1",
+  "source_bundle_sha256": "f35335cc44ccc3ee93da75fe671e4f35bf9127a83d0c8eebe5922f7b7daec1a3",
+  "source_records_sha256": "fa589031fb8082e6d0d49617a9eeab71d4c7e0da014bb3148aaa4c56a9d3c61d",
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "client_layer": 233,
+  "observed_at": "2026-12-03T12:27:09Z",
+  "gift_id": "5999277561060787166",
+  "title": "Chill Flame",
+  "slug": "ChillFlame-337",
+  "num": 337,
+  "nft_address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e"
+}

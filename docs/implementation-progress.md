@@ -400,3 +400,51 @@ See the [decision records](decisions/0001-foundation.md).
   and [its CI results](https://github.com/lochin-app/lochin/actions/runs/47110165675).
   Later evidence-only commits change no runtime code. Current-head workflow
   results remain available on the branch/PR; no complete Phase 0 claim is made.
+
+
+## Observed gift chain-discovery checkpoint
+
+- PR #7 merged as `df01112`. Reread §6.3.2–6.3.4, §7.7, §16, §18 and
+  §20.2 before and after this Spike B slice. Original plan and applied migrations
+  are unchanged. See [ADR 0008](decisions/0008-observed-gift-chain-binding.md)
+  and [the runbook](../ops/runbooks/gift-discovery.md).
+- Added offline export of one exact observed gift reference after full Telegram
+  replay and resale/detail identity/address agreement. It preserves source-file,
+  record and schema hashes; no new Telegram login or slug guessing is involved.
+  Missing NFT addresses remain null. The Go consumer validates the closed reference.
+- Added at most two fixed-provider reads for the NFT and its reported parent,
+  strict returned-address binding, typed public asset/code/data hashes and exact
+  indexes/logical times. Owners, arbitrary metadata, URLs and raw bodies never
+  enter persisted bundles. A supplied content name is compared then discarded;
+  absent name evidence remains null. No media or linked metadata is fetched.
+- Live `ChillFlame-337` discovery completed at `2026-12-03T13:13:43.8829349Z`:
+  both address relationships are provider-reported; calls took 409.54 / 181.37 ms.
+  Name evidence is unavailable. The NFT index differs from Telegram serial 337;
+  its collection reports the exact non-sequential `next_item_index="-1"` sentinel.
+  Neither index is used as a supply or coverage denominator. Snapshot digest:
+  `c5664b6876b7f292e9dab94858e0dc53c1ff5098e976a7b89ec235e980c0eb83`.
+- The first two-call attempt stopped at the unsupported collection sentinel and
+  wrote no output. Verified TEP-62, corrected the contract, added negative/sentinel
+  tests, then made a separate two-call capture. No automatic retry or raw-data
+  dump was used. This slice made seven live reads including the transfer below.
+- Added an exact `item_address` transfer filter, checked before transaction/head
+  enrichment. A three-call gift-specific sample completed at
+  `2026-12-03T13:17:20.8714484Z` (421.97 / 202.32 / 160.75 ms). Explicit
+  non-emulation, verified inbound coordinate 0 and provider-reported masterchain
+  inclusion qualify for candidate final identity; this publishes no ownership
+  event. Snapshot digest:
+  `9bd8205fbdcb76ddfb1720886960af1d9ad03db36430c7d3a8ca77bae9d0f7f8`.
+  Fixture checks link reference, discovery and transfer to the same NFT/parent.
+- Three focused subagents implemented/reviewed the bridge/CLI, schema and Go
+  tests. Checks cover uint256 precision, -1 semantics, source provenance,
+  duplicate/case aliases, nullable evidence, dropped identities/metadata,
+  mismatch stopping, zero/one/two-call bounds, 429s and cancellation. The latter
+  caught a context boundary issue; the shared HTTP client now checks cancellation
+  before transport and before consuming a successful response.
+- Local Go vet/tests, the real HTTP/source contracts and offline schema checks
+  passed; final Ubuntu/Docker verification is pending at this checkpoint.
+  Single-call timings are not distributions or rate budgets. No database write,
+  new public route, approved ABI, general name-to-slug parser, independent
+  collection-member proof, on-chain share or production freshness is claimed.
+  Provider comparison, sale/auction/P2P decoding and remaining Spike B/Phase 0
+  gates remain open. Credentials stay outside the source and containers.

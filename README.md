@@ -80,6 +80,12 @@ with public-fact fixtures and deterministic replay. It retains no wallet or
 message-body payload and publishes no ownership events. See
 [Toncenter samples](ops/runbooks/toncenter-samples.md).
 
+The [gift discovery tool](ops/runbooks/gift-discovery.md) starts from an existing
+validated Telegram gift address, checks its exact NFT and reported parent through
+Toncenter, and keeps only typed public asset facts. NFT indexes remain distinct
+from Telegram gift numbers; this does not establish collection coverage or a
+general name-to-slug parser.
+
 The optional `--include-value` Telegram capture adds localized value info with
 exact source minor units and a verified currency-exponent table. It retains UZS,
 USD or another returned currency explicitly, and assumes no FX conversion.

@@ -1,0 +1,113 @@
+package toncenter
+
+import (
+	"context"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"time"
+
+	"github.com/lochin-app/lochin/libs/sources"
+)
+
+type APIError struct {
+	Code              string  `json:"code"`
+	HTTPStatus        int     `json:"http_status"`
+	RetryAfterSeconds *uint32 `json:"retry_after_seconds"`
+}
+
+func (e *APIError) Error() string { return "Toncenter request unavailable" }
+
+type Client struct {
+	apiKey string
+	http   *http.Client
+	now    func() time.Time
+}
+
+func (c *Client) String() string   { return "ToncenterClient(redacted)" }
+func (c *Client) GoString() string { return c.String() }
+
+func NewClient(apiKey string) (*Client, error) {
+	if !regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`).MatchString(apiKey) {
+		return nil, ErrInvalid
+	}
+	return &Client{apiKey: apiKey, http: &http.Client{
+		Timeout:       20 * time.Second,
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}, now: func() time.Time { return time.Now().UTC() }}, nil
+}
+
+func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]byte, Call, error) {
+	call := Call{Endpoint: endpoint}
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://toncenter.com"+endpoint+"?"+query.Encode(), nil)
+	if err != nil {
+		return nil, call, ErrInvalid
+	}
+	request.Header.Set("X-API-Key", c.apiKey)
+	request.Header.Set("Accept", "application/json")
+	request.Header.Set("User-Agent", "Lochin-Toncenter-Sample/1")
+	started := time.Now()
+	response, err := c.http.Do(request)
+	call.ObservedAt = c.now().UTC()
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, call, ctx.Err()
+		}
+		return nil, call, &APIError{Code: "TRANSPORT_UNAVAILABLE"}
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		failure := &APIError{Code: "HTTP_UNAVAILABLE", HTTPStatus: response.StatusCode}
+		if response.StatusCode == http.StatusTooManyRequests {
+			failure.Code = "RATE_LIMITED"
+			if seconds, err := strconv.ParseUint(response.Header.Get("Retry-After"), 10, 32); err == nil && seconds > 0 && seconds <= 86400 {
+				value := uint32(seconds)
+				failure.RetryAfterSeconds = &value
+			}
+		}
+		return nil, call, failure
+	}
+	data, err := io.ReadAll(io.LimitReader(response.Body, sources.MaxObservationBytes+1))
+	call.ElapsedMS = math.Round(time.Since(started).Seconds()*100000) / 100
+	if err != nil || len(data) > sources.MaxObservationBytes {
+		return nil, call, ErrInvalid
+	}
+	return data, call, nil
+}
+
+// Capture performs three bounded, read-only requests with no redirects/retries.
+// It returns only a typed asset-fact projection, never owner identities or bodies.
+func (c *Client) Capture(ctx context.Context) (Bundle, error) {
+	data, first, err := c.get(ctx, "/api/v3/nft/transfers", url.Values{"limit": {"1"}, "sort": {"desc"}})
+	if err != nil {
+		return Bundle{}, err
+	}
+	transfers, err := DecodeTransfers(data)
+	if err != nil {
+		return Bundle{}, &APIError{Code: "TRANSFER_DECODE_UNAVAILABLE"}
+	}
+	if len(transfers) != 1 {
+		return Bundle{}, &APIError{Code: "SAMPLE_UNAVAILABLE"}
+	}
+	transfer := transfers[0]
+	data, second, err := c.get(ctx, "/api/v3/transactions", url.Values{"hash": {transfer.TxHash}, "account": {transfer.NFTAddress}, "limit": {"1"}})
+	if err != nil {
+		return Bundle{}, err
+	}
+	tx, err := DecodeTransaction(data, transfer)
+	if err != nil {
+		return Bundle{}, &APIError{Code: "TRANSACTION_DECODE_UNAVAILABLE"}
+	}
+	data, third, err := c.get(ctx, "/api/v3/masterchainInfo", nil)
+	if err != nil {
+		return Bundle{}, err
+	}
+	head, err := DecodeHead(data)
+	if err != nil {
+		return Bundle{}, &APIError{Code: "HEAD_DECODE_UNAVAILABLE"}
+	}
+	return NewBundle(Snapshot{transfer, tx, head}, []Call{first, second, third}, "recorded-toncenter-v1")
+}

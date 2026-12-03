@@ -75,6 +75,11 @@ it offline in CI. The nightly workflow proposes drift for review after merge.
 Opt-in connection probes use external credentials and emit aggregates only.
 See [source checks and Telegram login](ops/runbooks/source-checks.md).
 
+The next TON slice adds a bounded Toncenter NFT/transaction/inclusion decoder,
+with public-fact fixtures and deterministic replay. It retains no wallet or
+message-body payload and publishes no ownership events. See
+[Toncenter samples](ops/runbooks/toncenter-samples.md).
+
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...

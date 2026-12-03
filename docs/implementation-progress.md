@@ -5,14 +5,15 @@ Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
-**Phase 0 — source schema and bounded Telegram adapter slice built.**
+**Phase 0 — bounded Telegram and Toncenter source slices built.**
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
 Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
 merged the typed catalog/gift/transfer observations and isolated synthetic source
 servers as `d286d87`. PR #3 merged schema pinning, drift review and source probes
-as `8aa6b57`. The next slice adds a public-fact Telegram parser and a sanitized
-catalog/resale/detail replay sample. This is not complete live source integration.
+as `8aa6b57`. PR #4 merged the public-fact Telegram parser and sanitized replay
+as `a1de16d`. The current TON slice adds public NFT transfer/transaction decoding
+and provider-reported inclusion checks. This is not complete live source integration.
 The Phase 0 exit criteria are not met: no upstream budget measurements,
 12 M-document benchmark, renderer decision, legal sign-off, or partner route
 validation has been completed. No production data or public MVP is claimed.
@@ -41,6 +42,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Telegram schema watch | 38 selected TL definitions pinned from official JSON; offline integrity/field contracts, nightly drift artifacts and draft-PR path; no runtime parser yet | §18.2, Appendix C |
 | Source connection probes | One Toncenter read returned HTTP 200; user-run memory-only Telegram probe returned 151 catalog entries and confirmed logout; aggregates only | §20.2 A/B prerequisites |
 | Bounded Telegram adapter | Constructor-ID checks, public-field selection, sanitized catalog/resale/detail sample, Python replay and Go consumer checks; nullable unavailable catalog facts | §6.2, §16, §18 |
+| Toncenter NFT fact decoder | Bounded transfer/transaction/head capture; private-field omission; exact coordinates, non-emulation and provider-reported inclusion gates; no ownership event publication | §6.3, §7.7, §16 |
 
 Offers, auctions, sales, partner tables, production source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
@@ -244,3 +246,47 @@ See the [decision records](decisions/0001-foundation.md).
   [Its CI run](https://github.com/lochin-app/lochin/actions/runs/47062422733) and
   [PR #4](https://github.com/lochin-app/lochin/pull/4) retain implementation and
   current-head results respectively.
+
+## Toncenter decoder checkpoint
+
+- Reread §6.3, §7.7, §16 and §18 after the decoding slice. Original plan and
+  applied migrations are preserved. See [ADR 0006](decisions/0006-toncenter-transfer-evidence.md)
+  and [the runbook](../ops/runbooks/toncenter-samples.md).
+- Added Go decoding and a three-request sample tool for NFT transfers, the exact
+  NFT transaction and masterchain head. Only typed public asset facts are retained;
+  owner/source wallets, arbitrary destinations, bodies/comments, payloads,
+  metadata, address books and account state never enter fixtures.
+- Inbound-message coordinate v1 uses index 0 only after binding transaction hash,
+  uint64 logical time, NFT account, event time, message hash, destination match,
+  TEP-62 opcode, non-bounced/non-aborted flags and explicit non-emulation.
+  Finality additionally requires provider-reported masterchain inclusion. This
+  is not cryptographic proof verification. Missing evidence stays null, not pending.
+- Added the shared TON coordinate-ID helper without changing legacy identity.
+  Tests confirm TonAPI/Toncenter identity agreement and distinct pending/final IDs.
+  No canonical ownership event, global sequence or supersedes link is published;
+  the encrypted ownership payload and real failover adapters remain required.
+- Two recorded generic NFT samples replay. The first projection omitted the
+  emulation flag, so that uncaptured field is explicitly null and coordinates /
+  finality remain unavailable. No false value was guessed. The checked sample at
+  `2026-12-03T12:07:04Z` contains explicit `emulated=false` and qualifies for the
+  provider-reported final coordinate. Its snapshot digest is
+  `7892d614950a7821f4d6909ab076ed7f5421ef6534328173a84853f6ae7b4a4a`.
+  Per-call workstation times were 414.23 / 203.71 / 182.89 ms. These single samples
+  do not establish latency distributions, provider budgets or gift coverage.
+- Passed locally: Go vet and all Go tests; all 36 Python contracts; synthetic and
+  both recorded replay fixtures. Tests cover exact uint64 strings, private-field
+  omission, duplicate/case aliases, invalid JSON/ranges, missing/mismatched evidence,
+  emulation, snapshot integrity, fixed credential routing, redirects, rate limits
+  and cancellation. External credential loading also checks cross-volume Windows
+  paths and rejects wrong-provider or ambiguous credential configurations.
+- Generic NFT-to-gift mapping, sale/auction/P2P ABIs, pending streaming, TonAPI
+  integration, sustained budgets, on-chain share, encrypted ownership persistence
+  and all complete Phase 0 spikes remain open. No new public route is introduced.
+  Implementation `ed64ba9` passed [Windows, Ubuntu/race and platform CI](https://github.com/lochin-app/lochin/actions/runs/47103000038).
+  Dedicated-server verification exited 0 at `2026-12-03T12:12:16Z`: 32 Python
+  source/schema checks, Go vet/race, both recorded replays in a network-disabled
+  SDK container, full image builds, existing/fresh database integrity and all
+  eight loopback-bound services. See [the server log](verification/2026-12-03-toncenter-decoder-server.txt).
+  No live credentials, wallets or message bodies were uploaded. Later evidence-only
+  commits change no code; [PR #5](https://github.com/lochin-app/lochin/pull/5)
+  retains current-head results.

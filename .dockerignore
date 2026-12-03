@@ -12,8 +12,13 @@
 !tests/fixtures/
 !tests/fixtures/telegram/
 !tests/fixtures/telegram/*.json
+!tests/fixtures/toncenter/
+!tests/fixtures/toncenter/*.json
 !tests/recorded/
 !tests/recorded/telegram/
 !tests/recorded/telegram/*.json
 !tests/recorded/telegram/README.md
+!tests/recorded/toncenter/
+!tests/recorded/toncenter/*.json
+!tests/recorded/toncenter/README.md
 **/__pycache__/**

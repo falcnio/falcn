@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-v1",
+  "privacy": "asset-facts-only-v1",
+  "calls": [
+    {
+      "endpoint": "/api/v3/nft/transfers",
+      "observed_at": "2026-12-01T00:01:40Z",
+      "elapsed_ms": 0
+    },
+    {
+      "endpoint": "/api/v3/transactions",
+      "observed_at": "2026-12-01T00:01:41Z",
+      "elapsed_ms": 0
+    },
+    {
+      "endpoint": "/api/v3/masterchainInfo",
+      "observed_at": "2026-12-01T00:01:42Z",
+      "elapsed_ms": 0
+    }
+  ],
+  "snapshot": {
+    "transfer": {
+      "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "lt": "18446744073709551615",
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "collection_address": null,
+      "event_time_unix": 1796083200,
+      "aborted": false
+    },
+    "transaction": {
+      "tx_hash": "1111111111111111111111111111111111111111111111111111111111111111",
+      "lt": "18446744073709551615",
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "event_time_unix": 1796083200,
+      "aborted": false,
+      "emulated": false,
+      "mc_seqno": 50,
+      "incoming": {
+        "hash": "2222222222222222222222222222222222222222222222222222222222222222",
+        "destination_matches_account": true,
+        "opcode": 1607220500,
+        "bounced": false
+      }
+    },
+    "head": {
+      "workchain": -1,
+      "seqno": 51,
+      "root_hash": "3333333333333333333333333333333333333333333333333333333333333333"
+    }
+  },
+  "snapshot_sha256": "165326b261aac380f1a3de03c5ab1127018b35f81456e8928c31e845118b2911",
+  "facts": {
+    "msg_index": 0,
+    "finality": "final",
+    "observation_id": "d0fc89ae82691cec65001779f40c98eb2f540ab48d3a767f5d6a7132bc2dbd3a",
+    "reason": "provider_masterchain_inclusion"
+  }
+}

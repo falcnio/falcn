@@ -55,7 +55,7 @@ class SourceProbeTests(unittest.TestCase):
 
 
 class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
-    async def exercise_login(self, failure=None):
+    async def exercise_login(self, failure=None, observer_failure=False):
         client = AsyncMock()
         client.send_code_request.return_value = SimpleNamespace(phone_code_hash="PRIVATE")
         client.return_value = SimpleNamespace(gifts=["PRIVATE", "PRIVATE"])
@@ -80,7 +80,10 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
         modules = {"telethon": telethon, "telethon.sessions": sessions, "telethon.tl.alltlobjects": tl}
         with patch.dict(sys.modules, modules), patch.object(sys.stdin, "isatty", return_value=True), \
                 patch.object(probe.getpass, "getpass", side_effect=["PRIVATE_PHONE", "PRIVATE_CODE"]):
-            result = await probe.probe_telegram(config)
+            async def observer(client, catalog):
+                error = RuntimeError if observer_failure == "unexpected" else rpc_error
+                raise error("PRIVATE PHONE/CODE/RAW RESPONSE")
+            result = await probe.probe_telegram(config, after_catalog=observer if observer_failure else None)
         return result, client, session, request, factory
 
     async def test_transient_login_discards_payload_and_logs_out(self):
@@ -115,6 +118,14 @@ class TelegramProbeTests(unittest.IsolatedAsyncioTestCase):
                 client.assert_not_awaited()
                 client.log_out.assert_not_awaited()
                 client.disconnect.assert_awaited_once()
+
+    async def test_capture_failure_cannot_report_connected_from_catalog_alone(self):
+        for failure in (True, "unexpected"):
+            result, client, session, request, factory = await self.exercise_login(observer_failure=failure)
+            self.assertEqual(result["status"], "unavailable")
+            self.assertEqual(result["stage"], "sanitize_capture")
+            self.assertEqual(result["logout"], "confirmed")
+            self.assertNotIn("PRIVATE", json.dumps(result))
 
 
 if __name__ == "__main__":

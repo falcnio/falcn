@@ -1,0 +1,2185 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-sanitized-telegram-v1",
+  "privacy_policy": "gift-public-facts-v1",
+  "client_layer": 233,
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "records_sha256": "4950adec9829b14178b113402c7248a53444a61fd2c25f8b2efd0b0c55106c01",
+  "records": [
+    {
+      "method": "payments.getStarGifts",
+      "observed_at": "2026-12-03T07:48:58Z",
+      "elapsed_ms": 542.43,
+      "wire": {
+        "kind": "catalog",
+        "constructor_id": "2ed82995",
+        "hash": "-121789574",
+        "gifts": [
+          {
+            "constructor_id": "313a9547",
+            "id": "5170145012310081615",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170233102089322756",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170250947678437525",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5168103777563050263",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170144170496491616",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170314324215857265",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170564780938756245",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5168043875654172773",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170690322832818290",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170521118301225164",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6028601630662853006",
+            "title": null,
+            "availability_total": null,
+            "availability_remains": null
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5999277561060787166",
+            "title": "Chill Flame",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5898012527257715797",
+            "title": "Vice Cream",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5775966332847654507",
+            "title": "Myth Mask",
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6014591077976114307",
+            "title": "Snoop Dogg",
+            "availability_total": 600000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5999298447486747746",
+            "title": "Liberty Figure",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6005564615793050414",
+            "title": "Instant Ramen",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5170594532177215681",
+            "title": "Lol Pop",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5913351908466098791",
+            "title": "Mirage Lamp",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5900177027566142759",
+            "title": "Ice Cream",
+            "availability_total": 350000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5832644211639321671",
+            "title": "Pool Float",
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5886756255493523118",
+            "title": "Mood Pack",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6012607142387778152",
+            "title": "Swag Bag",
+            "availability_total": 240000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933543975653737112",
+            "title": "Whip Cupcake",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6006064678835323371",
+            "title": "Happy Brownie",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6028426950047957932",
+            "title": "Lunar Snake",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003767644426076664",
+            "title": "Xmas Stocking",
+            "availability_total": 600000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003373314888696650",
+            "title": "Candy Cane",
+            "availability_total": 600000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5960747083030856414",
+            "title": "Clover Pin",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5895603153683874485",
+            "title": "Fresh Socks",
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6023679164349940429",
+            "title": "Snake Box",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5782984811920491178",
+            "title": "B-Day Candle",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6023917088358269866",
+            "title": "Pet Snake",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5935877878062253519",
+            "title": "Mousse Cake",
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5773725897517433693",
+            "title": "Spring Basket",
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5897581235231785485",
+            "title": "Light Sword",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003456431095808759",
+            "title": "Faith Amulet",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6001538689543439169",
+            "title": "Cookie Heart",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5983484377902875708",
+            "title": "Ginger Cookie",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933590374185435592",
+            "title": "Jester Hat",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003643167683903930",
+            "title": "Party Sparkler",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933737850477478635",
+            "title": "Pretty Posy",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6012435906336654262",
+            "title": "Snoop Cigar",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870972044522291836",
+            "title": "Input Key",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5783075783622787539",
+            "title": "Homemade Cake",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5830340739074097859",
+            "title": "Victory Medal",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6042113507581755979",
+            "title": "Stellar Rocket",
+            "availability_total": 180000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870784783948186838",
+            "title": "Restless Jar",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5886387158889005864",
+            "title": "Timeless Book",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5998981470310368313",
+            "title": "Moon Pendant",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5782988952268964995",
+            "title": "Desk Calendar",
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5821261908354794038",
+            "title": "Spy Agaric",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5871002671934079382",
+            "title": "Lush Bouquet",
+            "availability_total": 180000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5825480571261813595",
+            "title": "Evil Eye",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6005880141270483700",
+            "title": "Jolly Chimp",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6023752243218481939",
+            "title": "Tama Gadget",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870862540036113469",
+            "title": "Joyful Bundle",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5882260270843168924",
+            "title": "UFC Strike",
+            "availability_total": 60000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5915502858152706668",
+            "title": "Jelly Bunny",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5872744075014177223",
+            "title": "Lucky Locket",
+            "availability_total": 80000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003735372041814769",
+            "title": "Holiday Drink",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5913442287462908725",
+            "title": "Spiced Wine",
+            "availability_total": 400000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6028283532500009446",
+            "title": "Big Year",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5773668482394620318",
+            "title": "Easter Egg",
+            "availability_total": 180000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5882129648002794519",
+            "title": "Fine Pen",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5983259145522906006",
+            "title": "Winter Wreath",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5825895989088617224",
+            "title": "Hypno Lollipop",
+            "availability_total": 300000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5963238670868677492",
+            "title": "Money Pot",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6005659564635063386",
+            "title": "Jack-in-the-Box",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5936017773737018241",
+            "title": "Star Notepad",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5167939598143193218",
+            "title": "Sakura Flower",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5956308547863052791",
+            "title": "Hoarse Horse",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5983471780763796287",
+            "title": "Santa Hat",
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5825801628657124140",
+            "title": "Hex Pot",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5821384757304362229",
+            "title": "Witch Hat",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5895544372761461960",
+            "title": "Bow Tie",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5981132629905245483",
+            "title": "Snow Globe",
+            "availability_total": 120000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5832497899283415733",
+            "title": "Surge Board",
+            "availability_total": 40000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5882252952218894938",
+            "title": "Berry Box",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5935936766358847989",
+            "title": "Bunny Muffin",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5821205665758053411",
+            "title": "Eternal Candle",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5915733223018594841",
+            "title": "Hanging Star",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6001473264306619020",
+            "title": "Jingle Bells",
+            "availability_total": 200000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5897593557492957738",
+            "title": "Top Hat",
+            "availability_total": 40000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5841336413697606412",
+            "title": "Crystal Ball",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870947077877400011",
+            "title": "Sky Stilettos",
+            "availability_total": 70000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868595669182186720",
+            "title": "Valentine Box",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5980789805615678057",
+            "title": "Snow Mittens",
+            "availability_total": 90000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5839094187366024301",
+            "title": "Khabib’s Papakha",
+            "availability_total": 29000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868348541058942091",
+            "title": "Love Potion",
+            "availability_total": 35000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868561433997870501",
+            "title": "Cupid Charm",
+            "availability_total": 40000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5882125812596999035",
+            "title": "Eternal Rose",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933937398953018107",
+            "title": "Ionic Dryer",
+            "availability_total": 40000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868503709637411929",
+            "title": "Diamond Ring",
+            "availability_total": 35000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5841391256135008713",
+            "title": "Trapped Heart",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5915550639663874519",
+            "title": "Love Candle",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5839038009193792264",
+            "title": "Skull Flower",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5837063436634161765",
+            "title": "Flying Broom",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5841632504448025405",
+            "title": "Mad Pumpkin",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5999116401002939514",
+            "title": "Rare Bird",
+            "availability_total": 15000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868220813026526561",
+            "title": "Toy Bear",
+            "availability_total": 60000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5856973938650776169",
+            "title": "Record Player",
+            "availability_total": 100000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5981026247860290310",
+            "title": "Sleigh Bell",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5857140566201991735",
+            "title": "Vintage Cigar",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5936085638515261992",
+            "title": "Signet Ring",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5836780359634649414",
+            "title": "Voodoo Doll",
+            "availability_total": 30000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933793770951673155",
+            "title": "Neko Helmet",
+            "availability_total": 18000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5902339509239940491",
+            "title": "Bling Binky",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5841689550203650524",
+            "title": "Sharp Tongue",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5936043693864651359",
+            "title": "Swiss Watch",
+            "availability_total": 50000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5846192273657692751",
+            "title": "Electric Skull",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5843762284240831056",
+            "title": "Ion Gem",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6014675319464657779",
+            "title": "Low Rider",
+            "availability_total": 24000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5845776576658015084",
+            "title": "Kissed Frog",
+            "availability_total": 15000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5859442703032386168",
+            "title": "Gem Signet",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933629604416717361",
+            "title": "Astral Shard",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870661333703197240",
+            "title": "Bonded Ring",
+            "availability_total": 9000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5832279504491381684",
+            "title": "Resistance Dog",
+            "availability_total": 20000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6014697240977737490",
+            "title": "Westside Sign",
+            "availability_total": 12000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5837059369300132790",
+            "title": "Scared Cat",
+            "availability_total": 20000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5913517067138499193",
+            "title": "Perfume Bottle",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933531623327795414",
+            "title": "Genie Lamp",
+            "availability_total": 15000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868659926187901653",
+            "title": "Loot Bag",
+            "availability_total": 15000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5870720080265871962",
+            "title": "Nail Bracelet",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5879737836550226478",
+            "title": "Mini Oscar",
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5834651202612102354",
+            "title": "Durov’s Glasses",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6005797617768858105",
+            "title": "Artisan Brick",
+            "availability_total": 7000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5846226946928673709",
+            "title": "Magic Potion",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5895328365971244193",
+            "title": "Heroic Helmet",
+            "availability_total": 8000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5895518353849582541",
+            "title": "Mighty Arm",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933671725160989227",
+            "title": "Precious Peach",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5915521180483191380",
+            "title": "Durov’s Cap",
+            "availability_total": 5000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5868455043362980631",
+            "title": "Heart Locket",
+            "availability_total": 2000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6050827940390765935",
+            "title": "Algorithm Cup",
+            "availability_total": 188,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6046499901846586791",
+            "title": "Intelligence Cup",
+            "availability_total": 220,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5936013938331222567",
+            "title": "Plush Pepe",
+            "availability_total": 3000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5818708013426410448",
+            "title": "Telegram Pin",
+            "availability_total": 1000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5775955135867913556",
+            "title": null,
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5776227780391864916",
+            "title": null,
+            "availability_total": 40000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6003477390536213997",
+            "title": null,
+            "availability_total": 4100,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6001425315291727333",
+            "title": null,
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "6001229799790478558",
+            "title": null,
+            "availability_total": 10000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5884080014126745057",
+            "title": null,
+            "availability_total": 25000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5834918435477259676",
+            "title": null,
+            "availability_total": 150000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5832371318007268701",
+            "title": null,
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5897607679345427347",
+            "title": null,
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5830323722413671504",
+            "title": null,
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5832325860073407546",
+            "title": null,
+            "availability_total": 250000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5807641025165919973",
+            "title": null,
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5773791997064119815",
+            "title": null,
+            "availability_total": 500000,
+            "availability_remains": 0
+          },
+          {
+            "constructor_id": "313a9547",
+            "id": "5933770397739647689",
+            "title": null,
+            "availability_total": 150000,
+            "availability_remains": 0
+          }
+        ]
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-03T07:48:58Z",
+        "hash": "-121789574",
+        "not_modified": false,
+        "collections": [
+          {
+            "gift_id": "5170145012310081615",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170233102089322756",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170250947678437525",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5168103777563050263",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170144170496491616",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170314324215857265",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170564780938756245",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5168043875654172773",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170690322832818290",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5170521118301225164",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "6028601630662853006",
+            "title": null,
+            "issued": null,
+            "total": null
+          },
+          {
+            "gift_id": "5999277561060787166",
+            "title": "Chill Flame",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5898012527257715797",
+            "title": "Vice Cream",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5775966332847654507",
+            "title": "Myth Mask",
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "6014591077976114307",
+            "title": "Snoop Dogg",
+            "issued": null,
+            "total": 600000
+          },
+          {
+            "gift_id": "5999298447486747746",
+            "title": "Liberty Figure",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "6005564615793050414",
+            "title": "Instant Ramen",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5170594532177215681",
+            "title": "Lol Pop",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5913351908466098791",
+            "title": "Mirage Lamp",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "5900177027566142759",
+            "title": "Ice Cream",
+            "issued": null,
+            "total": 350000
+          },
+          {
+            "gift_id": "5832644211639321671",
+            "title": "Pool Float",
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "5886756255493523118",
+            "title": "Mood Pack",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "6012607142387778152",
+            "title": "Swag Bag",
+            "issued": null,
+            "total": 240000
+          },
+          {
+            "gift_id": "5933543975653737112",
+            "title": "Whip Cupcake",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "6006064678835323371",
+            "title": "Happy Brownie",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "6028426950047957932",
+            "title": "Lunar Snake",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "6003767644426076664",
+            "title": "Xmas Stocking",
+            "issued": null,
+            "total": 600000
+          },
+          {
+            "gift_id": "6003373314888696650",
+            "title": "Candy Cane",
+            "issued": null,
+            "total": 600000
+          },
+          {
+            "gift_id": "5960747083030856414",
+            "title": "Clover Pin",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "5895603153683874485",
+            "title": "Fresh Socks",
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "6023679164349940429",
+            "title": "Snake Box",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "5782984811920491178",
+            "title": "B-Day Candle",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "6023917088358269866",
+            "title": "Pet Snake",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "5935877878062253519",
+            "title": "Mousse Cake",
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "5773725897517433693",
+            "title": "Spring Basket",
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "5897581235231785485",
+            "title": "Light Sword",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "6003456431095808759",
+            "title": "Faith Amulet",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "6001538689543439169",
+            "title": "Cookie Heart",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "5983484377902875708",
+            "title": "Ginger Cookie",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "5933590374185435592",
+            "title": "Jester Hat",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "6003643167683903930",
+            "title": "Party Sparkler",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "5933737850477478635",
+            "title": "Pretty Posy",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "6012435906336654262",
+            "title": "Snoop Cigar",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "5870972044522291836",
+            "title": "Input Key",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5783075783622787539",
+            "title": "Homemade Cake",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5830340739074097859",
+            "title": "Victory Medal",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "6042113507581755979",
+            "title": "Stellar Rocket",
+            "issued": null,
+            "total": 180000
+          },
+          {
+            "gift_id": "5870784783948186838",
+            "title": "Restless Jar",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "5886387158889005864",
+            "title": "Timeless Book",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5998981470310368313",
+            "title": "Moon Pendant",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "5782988952268964995",
+            "title": "Desk Calendar",
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5821261908354794038",
+            "title": "Spy Agaric",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5871002671934079382",
+            "title": "Lush Bouquet",
+            "issued": null,
+            "total": 180000
+          },
+          {
+            "gift_id": "5825480571261813595",
+            "title": "Evil Eye",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "6005880141270483700",
+            "title": "Jolly Chimp",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "6023752243218481939",
+            "title": "Tama Gadget",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5870862540036113469",
+            "title": "Joyful Bundle",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "5882260270843168924",
+            "title": "UFC Strike",
+            "issued": null,
+            "total": 60000
+          },
+          {
+            "gift_id": "5915502858152706668",
+            "title": "Jelly Bunny",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5872744075014177223",
+            "title": "Lucky Locket",
+            "issued": null,
+            "total": 80000
+          },
+          {
+            "gift_id": "6003735372041814769",
+            "title": "Holiday Drink",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5913442287462908725",
+            "title": "Spiced Wine",
+            "issued": null,
+            "total": 400000
+          },
+          {
+            "gift_id": "6028283532500009446",
+            "title": "Big Year",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5773668482394620318",
+            "title": "Easter Egg",
+            "issued": null,
+            "total": 180000
+          },
+          {
+            "gift_id": "5882129648002794519",
+            "title": "Fine Pen",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5983259145522906006",
+            "title": "Winter Wreath",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5825895989088617224",
+            "title": "Hypno Lollipop",
+            "issued": null,
+            "total": 300000
+          },
+          {
+            "gift_id": "5963238670868677492",
+            "title": "Money Pot",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "6005659564635063386",
+            "title": "Jack-in-the-Box",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5936017773737018241",
+            "title": "Star Notepad",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5167939598143193218",
+            "title": "Sakura Flower",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5956308547863052791",
+            "title": "Hoarse Horse",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5983471780763796287",
+            "title": "Santa Hat",
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "5825801628657124140",
+            "title": "Hex Pot",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "5821384757304362229",
+            "title": "Witch Hat",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5895544372761461960",
+            "title": "Bow Tie",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5981132629905245483",
+            "title": "Snow Globe",
+            "issued": null,
+            "total": 120000
+          },
+          {
+            "gift_id": "5832497899283415733",
+            "title": "Surge Board",
+            "issued": null,
+            "total": 40000
+          },
+          {
+            "gift_id": "5882252952218894938",
+            "title": "Berry Box",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5935936766358847989",
+            "title": "Bunny Muffin",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5821205665758053411",
+            "title": "Eternal Candle",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5915733223018594841",
+            "title": "Hanging Star",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "6001473264306619020",
+            "title": "Jingle Bells",
+            "issued": null,
+            "total": 200000
+          },
+          {
+            "gift_id": "5897593557492957738",
+            "title": "Top Hat",
+            "issued": null,
+            "total": 40000
+          },
+          {
+            "gift_id": "5841336413697606412",
+            "title": "Crystal Ball",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5870947077877400011",
+            "title": "Sky Stilettos",
+            "issued": null,
+            "total": 70000
+          },
+          {
+            "gift_id": "5868595669182186720",
+            "title": "Valentine Box",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5980789805615678057",
+            "title": "Snow Mittens",
+            "issued": null,
+            "total": 90000
+          },
+          {
+            "gift_id": "5839094187366024301",
+            "title": "Khabib’s Papakha",
+            "issued": null,
+            "total": 29000
+          },
+          {
+            "gift_id": "5868348541058942091",
+            "title": "Love Potion",
+            "issued": null,
+            "total": 35000
+          },
+          {
+            "gift_id": "5868561433997870501",
+            "title": "Cupid Charm",
+            "issued": null,
+            "total": 40000
+          },
+          {
+            "gift_id": "5882125812596999035",
+            "title": "Eternal Rose",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5933937398953018107",
+            "title": "Ionic Dryer",
+            "issued": null,
+            "total": 40000
+          },
+          {
+            "gift_id": "5868503709637411929",
+            "title": "Diamond Ring",
+            "issued": null,
+            "total": 35000
+          },
+          {
+            "gift_id": "5841391256135008713",
+            "title": "Trapped Heart",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5915550639663874519",
+            "title": "Love Candle",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5839038009193792264",
+            "title": "Skull Flower",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5837063436634161765",
+            "title": "Flying Broom",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5841632504448025405",
+            "title": "Mad Pumpkin",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5999116401002939514",
+            "title": "Rare Bird",
+            "issued": null,
+            "total": 15000
+          },
+          {
+            "gift_id": "5868220813026526561",
+            "title": "Toy Bear",
+            "issued": null,
+            "total": 60000
+          },
+          {
+            "gift_id": "5856973938650776169",
+            "title": "Record Player",
+            "issued": null,
+            "total": 100000
+          },
+          {
+            "gift_id": "5981026247860290310",
+            "title": "Sleigh Bell",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5857140566201991735",
+            "title": "Vintage Cigar",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5936085638515261992",
+            "title": "Signet Ring",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5836780359634649414",
+            "title": "Voodoo Doll",
+            "issued": null,
+            "total": 30000
+          },
+          {
+            "gift_id": "5933793770951673155",
+            "title": "Neko Helmet",
+            "issued": null,
+            "total": 18000
+          },
+          {
+            "gift_id": "5902339509239940491",
+            "title": "Bling Binky",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5841689550203650524",
+            "title": "Sharp Tongue",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5936043693864651359",
+            "title": "Swiss Watch",
+            "issued": null,
+            "total": 50000
+          },
+          {
+            "gift_id": "5846192273657692751",
+            "title": "Electric Skull",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5843762284240831056",
+            "title": "Ion Gem",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "6014675319464657779",
+            "title": "Low Rider",
+            "issued": null,
+            "total": 24000
+          },
+          {
+            "gift_id": "5845776576658015084",
+            "title": "Kissed Frog",
+            "issued": null,
+            "total": 15000
+          },
+          {
+            "gift_id": "5859442703032386168",
+            "title": "Gem Signet",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5933629604416717361",
+            "title": "Astral Shard",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5870661333703197240",
+            "title": "Bonded Ring",
+            "issued": null,
+            "total": 9000
+          },
+          {
+            "gift_id": "5832279504491381684",
+            "title": "Resistance Dog",
+            "issued": null,
+            "total": 20000
+          },
+          {
+            "gift_id": "6014697240977737490",
+            "title": "Westside Sign",
+            "issued": null,
+            "total": 12000
+          },
+          {
+            "gift_id": "5837059369300132790",
+            "title": "Scared Cat",
+            "issued": null,
+            "total": 20000
+          },
+          {
+            "gift_id": "5913517067138499193",
+            "title": "Perfume Bottle",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5933531623327795414",
+            "title": "Genie Lamp",
+            "issued": null,
+            "total": 15000
+          },
+          {
+            "gift_id": "5868659926187901653",
+            "title": "Loot Bag",
+            "issued": null,
+            "total": 15000
+          },
+          {
+            "gift_id": "5870720080265871962",
+            "title": "Nail Bracelet",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "5879737836550226478",
+            "title": "Mini Oscar",
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5834651202612102354",
+            "title": "Durov’s Glasses",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "6005797617768858105",
+            "title": "Artisan Brick",
+            "issued": null,
+            "total": 7000
+          },
+          {
+            "gift_id": "5846226946928673709",
+            "title": "Magic Potion",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "5895328365971244193",
+            "title": "Heroic Helmet",
+            "issued": null,
+            "total": 8000
+          },
+          {
+            "gift_id": "5895518353849582541",
+            "title": "Mighty Arm",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "5933671725160989227",
+            "title": "Precious Peach",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "5915521180483191380",
+            "title": "Durov’s Cap",
+            "issued": null,
+            "total": 5000
+          },
+          {
+            "gift_id": "5868455043362980631",
+            "title": "Heart Locket",
+            "issued": null,
+            "total": 2000
+          },
+          {
+            "gift_id": "6050827940390765935",
+            "title": "Algorithm Cup",
+            "issued": null,
+            "total": 188
+          },
+          {
+            "gift_id": "6046499901846586791",
+            "title": "Intelligence Cup",
+            "issued": null,
+            "total": 220
+          },
+          {
+            "gift_id": "5936013938331222567",
+            "title": "Plush Pepe",
+            "issued": null,
+            "total": 3000
+          },
+          {
+            "gift_id": "5818708013426410448",
+            "title": "Telegram Pin",
+            "issued": null,
+            "total": 1000
+          },
+          {
+            "gift_id": "5775955135867913556",
+            "title": null,
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5776227780391864916",
+            "title": null,
+            "issued": null,
+            "total": 40000
+          },
+          {
+            "gift_id": "6003477390536213997",
+            "title": null,
+            "issued": null,
+            "total": 4100
+          },
+          {
+            "gift_id": "6001425315291727333",
+            "title": null,
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "6001229799790478558",
+            "title": null,
+            "issued": null,
+            "total": 10000
+          },
+          {
+            "gift_id": "5884080014126745057",
+            "title": null,
+            "issued": null,
+            "total": 25000
+          },
+          {
+            "gift_id": "5834918435477259676",
+            "title": null,
+            "issued": null,
+            "total": 150000
+          },
+          {
+            "gift_id": "5832371318007268701",
+            "title": null,
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5897607679345427347",
+            "title": null,
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "5830323722413671504",
+            "title": null,
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5832325860073407546",
+            "title": null,
+            "issued": null,
+            "total": 250000
+          },
+          {
+            "gift_id": "5807641025165919973",
+            "title": null,
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5773791997064119815",
+            "title": null,
+            "issued": null,
+            "total": 500000
+          },
+          {
+            "gift_id": "5933770397739647689",
+            "title": null,
+            "issued": null,
+            "total": 150000
+          }
+        ]
+      }
+    },
+    {
+      "method": "payments.getResaleStarGifts",
+      "observed_at": "2026-12-03T07:48:59Z",
+      "elapsed_ms": 839.38,
+      "wire": {
+        "kind": "gift",
+        "constructor_id": "85f0a9cd",
+        "id": "5918217745635213914",
+        "gift_id": "5999277561060787166",
+        "title": "Chill Flame",
+        "slug": "ChillFlame-151908",
+        "num": 151908,
+        "availability_issued": 450475,
+        "availability_total": 482271,
+        "gift_address": null,
+        "attributes": [
+          {
+            "constructor_id": "565251e2",
+            "name": "Druid Flame",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 30
+            },
+            "document_id": "5276158222653231249"
+          },
+          {
+            "constructor_id": "4e7085ea",
+            "name": "Hamburger",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 4
+            },
+            "document_id": "5440896293201272329"
+          },
+          {
+            "constructor_id": "9f2504e4",
+            "name": "Electric Indigo",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 10
+            },
+            "backdrop_id": 4,
+            "colors": {
+              "center": 11108595,
+              "edge": 5989080,
+              "pattern": 3613355,
+              "text": 14211327
+            }
+          }
+        ],
+        "crafted": false,
+        "burned": false
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-03T07:48:59Z",
+        "gift_id": "5999277561060787166",
+        "slug": "ChillFlame-151908",
+        "num": 151908,
+        "nft_address": null,
+        "attributes": {
+          "model": {
+            "name": "Druid Flame",
+            "rarity": {
+              "permille": 30
+            },
+            "document_id": "5276158222653231249"
+          },
+          "pattern": {
+            "name": "Hamburger",
+            "rarity": {
+              "permille": 4
+            },
+            "document_id": "5440896293201272329"
+          },
+          "backdrop": {
+            "name": "Electric Indigo",
+            "rarity": {
+              "permille": 10
+            },
+            "backdrop_id": 4,
+            "colors": {
+              "center": "#a980f3",
+              "edge": "#5b62d8",
+              "pattern": "#3722ab",
+              "text": "#d8d8ff"
+            }
+          }
+        },
+        "crafted": false,
+        "burned": false
+      }
+    },
+    {
+      "method": "payments.getUniqueStarGift",
+      "observed_at": "2026-12-03T07:48:59Z",
+      "elapsed_ms": 137.89,
+      "wire": {
+        "kind": "gift",
+        "constructor_id": "85f0a9cd",
+        "id": "5918217745635213914",
+        "gift_id": "5999277561060787166",
+        "title": "Chill Flame",
+        "slug": "ChillFlame-151908",
+        "num": 151908,
+        "availability_issued": 450475,
+        "availability_total": 482271,
+        "gift_address": null,
+        "attributes": [
+          {
+            "constructor_id": "565251e2",
+            "name": "Druid Flame",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 30
+            },
+            "document_id": "5276158222653231249"
+          },
+          {
+            "constructor_id": "4e7085ea",
+            "name": "Hamburger",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 4
+            },
+            "document_id": "5440896293201272329"
+          },
+          {
+            "constructor_id": "9f2504e4",
+            "name": "Electric Indigo",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 10
+            },
+            "backdrop_id": 4,
+            "colors": {
+              "center": 11108595,
+              "edge": 5989080,
+              "pattern": 3613355,
+              "text": 14211327
+            }
+          }
+        ],
+        "crafted": false,
+        "burned": false
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-03T07:48:59Z",
+        "gift_id": "5999277561060787166",
+        "slug": "ChillFlame-151908",
+        "num": 151908,
+        "nft_address": null,
+        "attributes": {
+          "model": {
+            "name": "Druid Flame",
+            "rarity": {
+              "permille": 30
+            },
+            "document_id": "5276158222653231249"
+          },
+          "pattern": {
+            "name": "Hamburger",
+            "rarity": {
+              "permille": 4
+            },
+            "document_id": "5440896293201272329"
+          },
+          "backdrop": {
+            "name": "Electric Indigo",
+            "rarity": {
+              "permille": 10
+            },
+            "backdrop_id": 4,
+            "colors": {
+              "center": "#a980f3",
+              "edge": "#5b62d8",
+              "pattern": "#3722ab",
+              "text": "#d8d8ff"
+            }
+          }
+        },
+        "crafted": false,
+        "burned": false
+      }
+    }
+  ]
+}

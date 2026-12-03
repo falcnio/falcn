@@ -1,0 +1,44 @@
+2026-12-03T07:59:13Z
+Privacy guard revision: b3a67f2
+test_all_synthetic_observations_match_the_contract (test_source_fixtures.SourceFixtureContract.test_all_synthetic_observations_match_the_contract) ... ok
+test_missing_observations_cannot_default_to_zero_or_end_of_feed (test_source_fixtures.SourceFixtureContract.test_missing_observations_cannot_default_to_zero_or_end_of_feed) ... ok
+test_money_style_integer_precision_and_rarity_shapes (test_source_fixtures.SourceFixtureContract.test_money_style_integer_precision_and_rarity_shapes) ... ok
+test_private_and_unknown_fields_are_not_in_the_contract (test_source_fixtures.SourceFixtureContract.test_private_and_unknown_fields_are_not_in_the_contract) ... ok
+test_errors_redirects_malformed_and_oversized_responses_do_not_retry (test_source_probes.SourceProbeTests.test_errors_redirects_malformed_and_oversized_responses_do_not_retry) ... ok
+test_one_fixed_host_request_and_aggregate_output (test_source_probes.SourceProbeTests.test_one_fixed_host_request_and_aggregate_output) ... ok
+test_wrong_provider_never_sends_key (test_source_probes.SourceProbeTests.test_wrong_provider_never_sends_key) ... ok
+test_capture_failure_cannot_report_connected_from_catalog_alone (test_source_probes.TelegramProbeTests.test_capture_failure_cannot_report_connected_from_catalog_alone) ... ok
+test_login_failure_exposes_only_allowlisted_error_and_stage (test_source_probes.TelegramProbeTests.test_login_failure_exposes_only_allowlisted_error_and_stage) ... ok
+test_transient_login_discards_payload_and_logs_out (test_source_probes.TelegramProbeTests.test_transient_login_discards_payload_and_logs_out) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.100s
+
+OK
+test_capture_is_bounded_and_discards_resale_envelope_identities (test_telegram_adapter.CaptureFlowTests.test_capture_is_bounded_and_discards_resale_envelope_identities) ... ok
+test_wrong_collection_stops_before_detail_and_writes_no_bundle (test_telegram_adapter.CaptureFlowTests.test_wrong_collection_stops_before_detail_and_writes_no_bundle) ... ok
+test_address_crc_tag_and_workchain_are_verified (test_telegram_adapter.TelegramAdapterTests.test_address_crc_tag_and_workchain_are_verified) ... ok
+test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero (test_telegram_adapter.TelegramAdapterTests.test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero) ... ok
+test_committed_wire_bundles_are_closed_and_replayable (test_telegram_adapter.TelegramAdapterTests.test_committed_wire_bundles_are_closed_and_replayable) ... ok
+test_cross_method_identity_and_complete_capture_are_required (test_telegram_adapter.TelegramAdapterTests.test_cross_method_identity_and_complete_capture_are_required) ... ok
+test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids (test_telegram_adapter.TelegramAdapterTests.test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids) ... ok
+test_required_constructor_and_attribute_changes_fail_closed (test_telegram_adapter.TelegramAdapterTests.test_required_constructor_and_attribute_changes_fail_closed) ... ok
+test_sanitized_bundle_replays_and_tampering_is_detected (test_telegram_adapter.TelegramAdapterTests.test_sanitized_bundle_replays_and_tampering_is_detected) ... ok
+test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize (test_telegram_adapter.TelegramAdapterTests.test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize) ... ok
+test_cli_exit_codes_and_active_pin_survives_errors (test_telegram_schema_watch.TelegramSchemaWatchTests.test_cli_exit_codes_and_active_pin_survives_errors) ... ok
+test_malformed_and_duplicate_schema_is_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_malformed_and_duplicate_schema_is_rejected) ... ok
+test_network_unavailability_is_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_network_unavailability_is_not_drift) ... ok
+test_new_union_variant_and_missing_symbols_are_detected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_new_union_variant_and_missing_symbols_are_detected) ... ok
+test_pin_integrity_and_private_constructor_exclusion (test_telegram_schema_watch.TelegramSchemaWatchTests.test_pin_integrity_and_private_constructor_exclusion) ... ok
+test_tampered_pin_and_config_are_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_tampered_pin_and_config_are_rejected) ... ok
+test_unrelated_changes_order_and_id_sign_do_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_unrelated_changes_order_and_id_sign_do_not_drift) ... ok
+test_used_id_parameter_order_type_and_optional_bit_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_used_id_parameter_order_type_and_optional_bit_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.060s
+
+OK
+{
+  "status": "replayed",
+  "observation_count": 3
+}

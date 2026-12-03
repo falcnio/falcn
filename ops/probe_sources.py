@@ -1,4 +1,4 @@
-"""Opt-in connection checks. Only aggregate results leave memory; no source ingestion."""
+"""Opt-in source checks; default reports are aggregate-only, capture hooks filter public facts."""
 
 import argparse
 import asyncio
@@ -94,7 +94,7 @@ def probe_toncenter(config):
         connection.close()
 
 
-async def probe_telegram(config):
+async def probe_telegram(config, after_catalog=None):
     # Import only for an explicitly requested interactive probe.
     from telethon import TelegramClient, errors, functions
     from telethon.sessions import MemorySession
@@ -141,6 +141,11 @@ async def probe_telegram(config):
         gifts = getattr(catalog, "gifts", None)
         if isinstance(gifts, list):
             result.update(status="connected", catalog_count=len(gifts), stage="completed")
+            if after_catalog is not None:
+                result.update(status="unavailable", stage="sanitize_capture")
+                result.update(await after_catalog(client, catalog))
+                if result["status"] == "connected":
+                    result["stage"] = "completed"
     except errors.FloodWaitError as error:
         result.update(status="flood_wait", error_code="flood_wait", wait_seconds=error.seconds)
     except errors.RPCError as error:
@@ -150,15 +155,22 @@ async def probe_telegram(config):
         result["error_code"] = "timeout"
     except OSError:
         result["error_code"] = "connection_failed"
+    except Exception:
+        # SDK decoder errors may include remaining raw bytes in their text.
+        # Keep that text out of terminal reports as well as persistent logs.
+        result.update(status="unavailable", error_code="unsupported_client_response")
     finally:
         if authenticated:
             result["logout"] = "unconfirmed"
             try:
                 if await asyncio.wait_for(client.log_out(), 15):
                     result["logout"] = "confirmed"
-            except (errors.RPCError, OSError, asyncio.TimeoutError):
+            except Exception:
                 pass
-        await client.disconnect()
+        try:
+            await client.disconnect()
+        except Exception:
+            result["disconnect"] = "unconfirmed"
     return result
 
 

@@ -48,11 +48,14 @@ func TestTelegramFixtureCatalogAndObservedSlugs(t *testing.T) {
 		t.Fatal(err)
 	}
 	observedSlug, _ := ids.ParseGiftSlug(first.Slug)
-	if observedSlug.Prefix != "FixtureBloom" || catalog.Collections[0].Title == observedSlug.Prefix {
+	if observedSlug.Prefix != "FixtureBloom" || catalog.Collections[0].Title == nil || *catalog.Collections[0].Title == observedSlug.Prefix {
 		t.Fatal("fixture does not exercise observed-prefix learning")
 	}
 	var known []uint32
-	for num := uint32(1); num <= catalog.Collections[0].Issued; num++ {
+	if catalog.Collections[0].Issued == nil {
+		t.Fatal("synthetic fixture must have measured supply")
+	}
+	for num := uint32(1); num <= *catalog.Collections[0].Issued; num++ {
 		slug, _ := ids.GiftSlugFor(observedSlug.Prefix, num)
 		gift, err := client.Gift(t.Context(), slug)
 		if err != nil {

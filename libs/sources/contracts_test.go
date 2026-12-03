@@ -89,8 +89,25 @@ func TestMissingZeroValuedFactsDoNotBecomeObservations(t *testing.T) {
 	}
 }
 
+func TestCatalogUnknownSupplyIsExplicitAndDistinctFromZero(t *testing.T) {
+	var unknown, zero Collection
+	if json.Unmarshal([]byte(`{"gift_id":"1","title":null,"issued":null,"total":null}`), &unknown) != nil || unknown.Validate() != nil || unknown.Issued != nil || unknown.Title != nil || unknown.Total != nil {
+		t.Fatal("unavailable catalog facts were fabricated or rejected")
+	}
+	if json.Unmarshal([]byte(`{"gift_id":"1","title":"Measured","issued":0,"total":0}`), &zero) != nil || zero.Validate() != nil || zero.Issued == nil || *zero.Issued != 0 {
+		t.Fatal("observed zero supply lost its meaning")
+	}
+	if strings.Contains(string(mustJSON(t, unknown)), `"issued":0`) {
+		t.Fatal("unavailable supply serialized as an observed zero")
+	}
+	zero.Issued = pointer(uint32(1))
+	if zero.Validate() == nil {
+		t.Fatal("issued supply exceeded known total")
+	}
+}
+
 func TestSourceValidityAndCatalogHashSemantics(t *testing.T) {
-	catalog := Catalog{Meta: Meta{1, "telegram", "telegram", observed}, Hash: "h1", Collections: []Collection{{GiftID: "1", Title: "Title", Issued: 1, Total: 1}}}
+	catalog := Catalog{Meta: Meta{1, "telegram", "telegram", observed}, Hash: "h1", Collections: []Collection{{GiftID: "1", Title: pointer("Title"), Issued: pointer(uint32(1)), Total: pointer(uint32(1))}}}
 	if catalog.Validate(testNow) != nil {
 		t.Fatal("valid catalog rejected")
 	}
@@ -103,7 +120,7 @@ func TestSourceValidityAndCatalogHashSemantics(t *testing.T) {
 		t.Fatal("conditional catalog rejected")
 	}
 	catalog.NotModified = false
-	catalog.Collections = []Collection{{GiftID: "1", Title: "Title", Issued: 1, Total: 1}, {GiftID: "1", Title: "Title", Issued: 1, Total: 1}}
+	catalog.Collections = []Collection{{GiftID: "1", Title: pointer("Title"), Issued: pointer(uint32(1)), Total: pointer(uint32(1))}, {GiftID: "1", Title: pointer("Title"), Issued: pointer(uint32(1)), Total: pointer(uint32(1))}}
 	if catalog.Validate(testNow) == nil {
 		t.Fatal("duplicate collection accepted")
 	}

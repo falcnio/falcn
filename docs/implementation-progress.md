@@ -5,14 +5,14 @@ Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
-**Phase 0 — foundations, source contracts and schema-watch slice built.**
+**Phase 0 — source schema and bounded Telegram adapter slice built.**
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
 Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
 merged the typed catalog/gift/transfer observations and isolated synthetic source
-servers as `d286d87`. The current schema-watch slice adds a pinned upstream
-metadata contract, drift workflow and opt-in source connection checks. It is
-not complete live source integration.
+servers as `d286d87`. PR #3 merged schema pinning, drift review and source probes
+as `8aa6b57`. The next slice adds a public-fact Telegram parser and a sanitized
+catalog/resale/detail replay sample. This is not complete live source integration.
 The Phase 0 exit criteria are not met: no upstream budget measurements,
 12 M-document benchmark, renderer decision, legal sign-off, or partner route
 validation has been completed. No production data or public MVP is claimed.
@@ -40,8 +40,9 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Synthetic Telegram/TON harness | Three fictional gifts and three chain observations; hash checks, case-sensitive lookup, pagination, pending/final pair and fault injection; opt-in `fixtures` profile | §15.1, §18 |
 | Telegram schema watch | 38 selected TL definitions pinned from official JSON; offline integrity/field contracts, nightly drift artifacts and draft-PR path; no runtime parser yet | §18.2, Appendix C |
 | Source connection probes | One Toncenter read returned HTTP 200; user-run memory-only Telegram probe returned 151 catalog entries and confirmed logout; aggregates only | §20.2 A/B prerequisites |
+| Bounded Telegram adapter | Constructor-ID checks, public-field selection, sanitized catalog/resale/detail sample, Python replay and Go consumer checks; nullable unavailable catalog facts | §6.2, §16, §18 |
 
-Offers, auctions, sales, partner tables, source adapters, complete event payloads,
+Offers, auctions, sales, partner tables, production source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
 media processing and encryption/key lifecycle are still future work. The storage
 baseline and event metadata are not the complete canonical model.
@@ -121,10 +122,10 @@ target is inferred from these foundation checks.
 
 ## Next work, in plan order
 
-1. Extend the first source-contract slice with recorded sanitized upstream
-   fixtures and remaining method coverage. The deterministic test servers are
-   implemented; the schema-watch slice is built, but a compatible live parser
-   and runtime quarantine/privacy integration remain open.
+1. Extend the recorded sanitized Telegram catalog/gift slice to the remaining
+   method families and TON wire decoders. The bounded first parser and replay
+   sample are built; production polling, broader compatibility fixtures and
+   runtime quarantine/privacy integration remain open.
 2. Complete the evidence register in [`phase-0-spikes.md`](phase-0-spikes.md).
    Authorized dedicated sessions/provider credentials are prerequisites for live
    budget measurements; do not embed credentials in this repository.
@@ -194,3 +195,52 @@ See the [decision records](decisions/0001-foundation.md).
 - The diagnostic implementation `7455bdb` also passed all 17 source/schema Python
   checks and pin verification on the server. See [the follow-up log](verification/2026-12-03-schema-watch-update-server.txt).
   Its Go sources, public HTTP behavior and database migrations are unchanged.
+
+## Telegram adapter checkpoint
+
+- Reread §6.2, §7.2/§7.7, §16 and §18 for this slice. PR #3 was merged as
+  `8aa6b57`; this slice targets `main`. Its schema-watch workflow was manually
+  dispatched successfully after merge in [run 47061351240](https://github.com/lochin-app/lochin/actions/runs/47061351240).
+  The live check was unchanged; automatic publication on real drift remains untested.
+- Added a constructor-ID-gated MTProto boundary for catalog and unique gifts,
+  including gifts returned by a one-item resale sample. It selects fields before
+  serialization, discards complete original-details attributes and never walks
+  users/chats, owner/host fields, messages or document access references.
+- Added a bounded three-method capture and offline replay path: catalog, one
+  observed collection's resale item, then that exact item's detail. No slug
+  guessing, pagination sweep, background poller, raw dump or durable event write.
+- Corrected the normalized collection contract: title, issued and total remain
+  required keys but may be explicitly null. `getStarGifts` stock remaining is
+  not collectible issued supply; it must never become fabricated coverage.
+  Existing synthetic fixtures keep their observed integer counts. No applied
+  migration or gateway/public API contract is changed.
+- Initial verification passed: 32 Python contracts, including real HTTP checks,
+  actual SDK object shapes with synthetic private fields, CRC-checked addresses,
+  malformed/unknown constructors, closed replay, hash integrity and bounded call
+  flow. Go source/fake tests also passed, including nullable-fact and Python-to-Go
+  replay checks. A subsequent user-run capture saved the three-method public
+  sample at `2026-12-03T07:48:58Z`–`07:48:59Z`, with logout confirmed.
+  Python replay and Go validation passed for that recorded sample. It contains
+  151 catalog rows (all collectible issued counts unavailable) and one observed
+  gift sampled through resale and exact-slug detail; it is not 151 measured
+  collectible universes. The 64,026-byte bundle's record digest is
+  `4950adec9829b14178b113402c7248a53444a61fd2c25f8b2efd0b0c55106c01`.
+  Per-call workstation timings were 542.43 / 839.38 / 137.89 ms; these single
+  samples are not a latency distribution or sustained budget.
+- Remaining method families, broader recorded compatibility, sustained budgets,
+  encrypted persistent sessions, runtime quarantine/event publication and the
+  Phase 0 exit criteria remain open. No production ingest is claimed.
+- Implementation `8c48df1` passed [PR #4 CI](https://github.com/lochin-app/lochin/actions/runs/47061912243):
+  Windows, Ubuntu/race and the 8-service platform. The server verifier exited 0
+  at `2026-12-03T07:56:19Z`, including 28 source/schema Python tests, recorded replay,
+  Go vet/race, image builds, existing/fresh database integrity and loopback checks.
+  See [the server log](verification/2026-12-03-telegram-adapter-server.txt).
+  No volume was reset and both applied migrations remain unchanged.
+- A final privacy guard converts unexpected SDK/decoder errors into a fixed safe
+  code, since their exception text can contain raw response bytes. Mock regression
+  checks pass. Revision `b3a67f2` passed all 28 source/schema Python tests and the
+  recorded replay on Ubuntu; see [the follow-up log](verification/2026-12-03-telegram-adapter-update-server.txt).
+  Go sources, migrations and gateway behavior are unchanged by this refinement.
+  [Its CI run](https://github.com/lochin-app/lochin/actions/runs/47062422733) and
+  [PR #4](https://github.com/lochin-app/lochin/pull/4) retain implementation and
+  current-head results respectively.

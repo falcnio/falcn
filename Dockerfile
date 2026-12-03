@@ -6,6 +6,8 @@ COPY api ./api
 COPY libs ./libs
 COPY services ./services
 COPY tests/fakes ./tests/fakes
+COPY tests/fixtures ./tests/fixtures
+COPY tests/recorded ./tests/recorded
 RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture
 
 FROM scratch AS source-fixture

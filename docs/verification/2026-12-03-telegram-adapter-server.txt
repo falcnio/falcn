@@ -1,0 +1,294 @@
+2026-12-03T07:55:46Z
+Source revision: 8c48df1
+Requirement already satisfied: jsonschema==4.26.0 in ./.venv/lib/python3.12/site-packages (from -r requirements-dev.txt (line 2)) (4.26.0)
+Requirement already satisfied: openapi-spec-validator==0.9.0 in ./.venv/lib/python3.12/site-packages (from -r requirements-dev.txt (line 3)) (0.9.0)
+Requirement already satisfied: PyYAML==6.0.3 in ./.venv/lib/python3.12/site-packages (from -r requirements-dev.txt (line 4)) (6.0.3)
+Collecting Telethon==1.46.0 (from -r requirements-probes.txt (line 2))
+  Downloading telethon-1.46.0-py3-none-any.whl.metadata (4.2 kB)
+Requirement already satisfied: attrs>=22.2.0 in ./.venv/lib/python3.12/site-packages (from jsonschema==4.26.0->-r requirements-dev.txt (line 2)) (26.1.0)
+Requirement already satisfied: jsonschema-specifications>=2023.03.6 in ./.venv/lib/python3.12/site-packages (from jsonschema==4.26.0->-r requirements-dev.txt (line 2)) (2025.9.1)
+Requirement already satisfied: referencing>=0.28.4 in ./.venv/lib/python3.12/site-packages (from jsonschema==4.26.0->-r requirements-dev.txt (line 2)) (0.37.0)
+Requirement already satisfied: rpds-py>=0.25.0 in ./.venv/lib/python3.12/site-packages (from jsonschema==4.26.0->-r requirements-dev.txt (line 2)) (2026.9.1)
+Requirement already satisfied: jsonschema-path<0.6.0,>=0.5.0 in ./.venv/lib/python3.12/site-packages (from openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.5.0)
+Requirement already satisfied: lazy-object-proxy<2.0,>=1.7.1 in ./.venv/lib/python3.12/site-packages (from openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (1.13.0)
+Requirement already satisfied: openapi-schema-validator<0.10.0,>=0.9.0 in ./.venv/lib/python3.12/site-packages (from openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.9.0)
+Requirement already satisfied: pydantic<3.0.0,>=2.0.0 in ./.venv/lib/python3.12/site-packages (from openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (2.14.4)
+Requirement already satisfied: pydantic-settings<3.0.0,>=2.0.0 in ./.venv/lib/python3.12/site-packages (from openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (2.16.3)
+Collecting pyaes (from Telethon==1.46.0->-r requirements-probes.txt (line 2))
+  Downloading pyaes-1.6.1.tar.gz (28 kB)
+  Installing build dependencies: started
+  Installing build dependencies: finished with status 'done'
+  Getting requirements to build wheel: started
+  Getting requirements to build wheel: finished with status 'done'
+  Preparing metadata (pyproject.toml): started
+  Preparing metadata (pyproject.toml): finished with status 'done'
+Collecting rsa (from Telethon==1.46.0->-r requirements-probes.txt (line 2))
+  Downloading rsa-4.9.1-py3-none-any.whl.metadata (5.6 kB)
+Requirement already satisfied: pathable<0.7.0,>=0.6.0 in ./.venv/lib/python3.12/site-packages (from jsonschema-path<0.6.0,>=0.5.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.6.0)
+Requirement already satisfied: rfc3339-validator in ./.venv/lib/python3.12/site-packages (from openapi-schema-validator<0.10.0,>=0.9.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.1.4)
+Requirement already satisfied: annotated-types>=0.6.0 in ./.venv/lib/python3.12/site-packages (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.8.0)
+Requirement already satisfied: pydantic-core==2.50.5 in ./.venv/lib/python3.12/site-packages (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (2.50.5)
+Requirement already satisfied: typing-extensions>=4.16.0 in ./.venv/lib/python3.12/site-packages (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (4.16.0)
+Requirement already satisfied: typing-inspection>=0.4.4 in ./.venv/lib/python3.12/site-packages (from pydantic<3.0.0,>=2.0.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (0.4.5)
+Requirement already satisfied: python-dotenv>=1.2.2 in ./.venv/lib/python3.12/site-packages (from pydantic-settings<3.0.0,>=2.0.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (1.2.4)
+Collecting pyasn1>=0.1.3 (from rsa->Telethon==1.46.0->-r requirements-probes.txt (line 2))
+  Downloading pyasn1-0.6.5-py3-none-any.whl.metadata (8.4 kB)
+Requirement already satisfied: six in ./.venv/lib/python3.12/site-packages (from rfc3339-validator->openapi-schema-validator<0.10.0,>=0.9.0->openapi-spec-validator==0.9.0->-r requirements-dev.txt (line 3)) (1.17.0)
+Downloading telethon-1.46.0-py3-none-any.whl (836 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 836.2/836.2 kB 36.0 MB/s eta 0:00:00
+Downloading rsa-4.9.1-py3-none-any.whl (34 kB)
+Downloading pyasn1-0.6.5-py3-none-any.whl (84 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 84.8/84.8 kB 7.8 MB/s eta 0:00:00
+Building wheels for collected packages: pyaes
+  Building wheel for pyaes (pyproject.toml): started
+  Building wheel for pyaes (pyproject.toml): finished with status 'done'
+  Created wheel for pyaes: filename=pyaes-1.6.1-py3-none-any.whl size=26422 sha256=e319ecc0fa657c14f8057b9ea16a2e1072a7226ffb587d5d6face5f195db156e
+  Stored in directory: /home/ubuntu/.cache/pip/wheels/d9/43/32/ec313dd557e88e419489b9df40c04dad7b99576bde162496f8
+Successfully built pyaes
+Installing collected packages: pyaes, pyasn1, rsa, Telethon
+Successfully installed Telethon-1.46.0 pyaes-1.6.1 pyasn1-0.6.5 rsa-4.9.1
+{
+  "status": "verified",
+  "symbol_count": 38,
+  "selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e"
+}
+test_all_synthetic_observations_match_the_contract (test_source_fixtures.SourceFixtureContract.test_all_synthetic_observations_match_the_contract) ... ok
+test_missing_observations_cannot_default_to_zero_or_end_of_feed (test_source_fixtures.SourceFixtureContract.test_missing_observations_cannot_default_to_zero_or_end_of_feed) ... ok
+test_money_style_integer_precision_and_rarity_shapes (test_source_fixtures.SourceFixtureContract.test_money_style_integer_precision_and_rarity_shapes) ... ok
+test_private_and_unknown_fields_are_not_in_the_contract (test_source_fixtures.SourceFixtureContract.test_private_and_unknown_fields_are_not_in_the_contract) ... ok
+test_errors_redirects_malformed_and_oversized_responses_do_not_retry (test_source_probes.SourceProbeTests.test_errors_redirects_malformed_and_oversized_responses_do_not_retry) ... ok
+test_one_fixed_host_request_and_aggregate_output (test_source_probes.SourceProbeTests.test_one_fixed_host_request_and_aggregate_output) ... ok
+test_wrong_provider_never_sends_key (test_source_probes.SourceProbeTests.test_wrong_provider_never_sends_key) ... ok
+test_capture_failure_cannot_report_connected_from_catalog_alone (test_source_probes.TelegramProbeTests.test_capture_failure_cannot_report_connected_from_catalog_alone) ... ok
+test_login_failure_exposes_only_allowlisted_error_and_stage (test_source_probes.TelegramProbeTests.test_login_failure_exposes_only_allowlisted_error_and_stage) ... ok
+test_transient_login_discards_payload_and_logs_out (test_source_probes.TelegramProbeTests.test_transient_login_discards_payload_and_logs_out) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.148s
+
+OK
+test_capture_is_bounded_and_discards_resale_envelope_identities (test_telegram_adapter.CaptureFlowTests.test_capture_is_bounded_and_discards_resale_envelope_identities) ... ok
+test_wrong_collection_stops_before_detail_and_writes_no_bundle (test_telegram_adapter.CaptureFlowTests.test_wrong_collection_stops_before_detail_and_writes_no_bundle) ... ok
+test_address_crc_tag_and_workchain_are_verified (test_telegram_adapter.TelegramAdapterTests.test_address_crc_tag_and_workchain_are_verified) ... ok
+test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero (test_telegram_adapter.TelegramAdapterTests.test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero) ... ok
+test_committed_wire_bundles_are_closed_and_replayable (test_telegram_adapter.TelegramAdapterTests.test_committed_wire_bundles_are_closed_and_replayable) ... ok
+test_cross_method_identity_and_complete_capture_are_required (test_telegram_adapter.TelegramAdapterTests.test_cross_method_identity_and_complete_capture_are_required) ... ok
+test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids (test_telegram_adapter.TelegramAdapterTests.test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids) ... ok
+test_required_constructor_and_attribute_changes_fail_closed (test_telegram_adapter.TelegramAdapterTests.test_required_constructor_and_attribute_changes_fail_closed) ... ok
+test_sanitized_bundle_replays_and_tampering_is_detected (test_telegram_adapter.TelegramAdapterTests.test_sanitized_bundle_replays_and_tampering_is_detected) ... ok
+test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize (test_telegram_adapter.TelegramAdapterTests.test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize) ... ok
+test_cli_exit_codes_and_active_pin_survives_errors (test_telegram_schema_watch.TelegramSchemaWatchTests.test_cli_exit_codes_and_active_pin_survives_errors) ... ok
+test_malformed_and_duplicate_schema_is_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_malformed_and_duplicate_schema_is_rejected) ... ok
+test_network_unavailability_is_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_network_unavailability_is_not_drift) ... ok
+test_new_union_variant_and_missing_symbols_are_detected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_new_union_variant_and_missing_symbols_are_detected) ... ok
+test_pin_integrity_and_private_constructor_exclusion (test_telegram_schema_watch.TelegramSchemaWatchTests.test_pin_integrity_and_private_constructor_exclusion) ... ok
+test_tampered_pin_and_config_are_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_tampered_pin_and_config_are_rejected) ... ok
+test_unrelated_changes_order_and_id_sign_do_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_unrelated_changes_order_and_id_sign_do_not_drift) ... ok
+test_used_id_parameter_order_type_and_optional_bit_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_used_id_parameter_order_type_and_optional_bit_drift) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.062s
+
+OK
+{
+  "status": "replayed",
+  "observation_count": 3
+}
+?   	github.com/lochin-app/lochin/api	[no test files]
+ok  	github.com/lochin-app/lochin/libs/coverage	1.019s
+ok  	github.com/lochin-app/lochin/libs/events	1.020s
+ok  	github.com/lochin-app/lochin/libs/freshness	1.023s
+ok  	github.com/lochin-app/lochin/libs/ids	1.016s
+ok  	github.com/lochin-app/lochin/libs/money	1.085s
+ok  	github.com/lochin-app/lochin/libs/sources	1.115s
+ok  	github.com/lochin-app/lochin/services/api-gateway	1.034s
+?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+ok  	github.com/lochin-app/lochin/tests/fakes	1.145s
+?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+ Image lochin-testing-gateway Building 
+ Image lochin-testing-fake-telegram Building 
+ Image lochin-testing-fake-ton Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.49kB done
+#1 DONE 0.0s
+
+#2 [fake-telegram internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.12kB done
+#2 DONE 0.0s
+
+#3 [fake-ton internal] load metadata for docker.io/library/golang:1.26.5-alpine
+#3 DONE 0.6s
+
+#4 [gateway internal] load .dockerignore
+#4 transferring context: 347B done
+#4 DONE 0.0s
+
+#5 [fake-telegram build  1/10] FROM docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2
+#5 resolve docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 0.0s done
+#5 DONE 0.1s
+
+#6 [fake-telegram internal] load build context
+#6 transferring context: 243.69kB 0.0s done
+#6 DONE 0.0s
+
+#7 [fake-ton build  2/10] WORKDIR /src
+#7 CACHED
+
+#8 [fake-ton build  3/10] COPY go.mod ./
+#8 CACHED
+
+#9 [fake-ton build  4/10] COPY api ./api
+#9 DONE 0.1s
+
+#10 [fake-ton build  5/10] COPY libs ./libs
+#10 DONE 0.1s
+
+#11 [fake-ton build  6/10] COPY services ./services
+#11 DONE 0.1s
+
+#12 [gateway build  7/10] COPY tests/fakes ./tests/fakes
+#12 DONE 0.1s
+
+#13 [fake-telegram build  8/10] COPY tests/fixtures ./tests/fixtures
+#13 DONE 0.1s
+
+#14 [fake-telegram build  9/10] COPY tests/recorded ./tests/recorded
+#14 DONE 0.1s
+
+#15 [gateway build 10/10] RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture
+#15 0.804 ?   	github.com/lochin-app/lochin/api	[no test files]
+#15 1.031 ok  	github.com/lochin-app/lochin/libs/coverage	(cached)
+#15 1.077 ok  	github.com/lochin-app/lochin/libs/events	(cached)
+#15 1.083 ok  	github.com/lochin-app/lochin/libs/freshness	(cached)
+#15 1.095 ok  	github.com/lochin-app/lochin/libs/ids	(cached)
+#15 1.101 ok  	github.com/lochin-app/lochin/libs/money	(cached)
+#15 2.428 ok  	github.com/lochin-app/lochin/libs/sources	0.035s
+#15 2.429 ok  	github.com/lochin-app/lochin/services/api-gateway	(cached)
+#15 2.429 ?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+#15 3.223 ok  	github.com/lochin-app/lochin/tests/fakes	0.045s
+#15 3.225 ?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+#15 DONE 4.5s
+
+#16 [gateway gateway 1/2] COPY --from=build /gateway /gateway
+#16 CACHED
+
+#17 [fake-telegram source-fixture 1/2] COPY --from=build /source-fixture /source-fixture
+#17 DONE 0.1s
+
+#18 [gateway] exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:d632d20911482ba07c6f5bd29d391905ad78f35a5be8edbbb34b8232f7e07958 done
+#18 exporting config sha256:c95fa02de54c13007573f9c138aef3619f9b3ba84bdbf5099be33ed299bbdab7 done
+#18 exporting attestation manifest sha256:b27ee0684a2976c6b027f61cd8ce85b9589509e4412c6f84cc7f974734f44ced 0.0s done
+#18 exporting manifest list sha256:8a58dbce0230c837db3111e053035f7dc0965f445d3ff3b090c24f6cc0246d52 0.0s done
+#18 naming to docker.io/library/lochin-testing-gateway:latest
+#18 naming to docker.io/library/lochin-testing-gateway:latest done
+#18 unpacking to docker.io/library/lochin-testing-gateway:latest 0.0s done
+#18 DONE 0.1s
+
+#19 [gateway] resolving provenance for metadata file
+#19 DONE 0.0s
+
+#20 [fake-telegram] exporting to image
+#20 exporting layers 0.6s done
+#20 exporting manifest sha256:3f22c8d253129508372e33d8cbdeaa151570c571279fce51639f742eef631432 0.0s done
+#20 exporting config sha256:cc9de5a840a71b804ff1d78f10c40f364cf93bd70ff7e1a4b6b2516e83685726 0.0s done
+#20 exporting attestation manifest sha256:227f48be1f4e316c1779718607af688d7a437e70cee3d0b35029a95dea9c3e3d
+#20 exporting attestation manifest sha256:227f48be1f4e316c1779718607af688d7a437e70cee3d0b35029a95dea9c3e3d 0.1s done
+#20 exporting manifest list sha256:27534ee79f9cc5511bcee321422bb89d0aa58f8554a64de5580bdb540ef44ffa 0.0s done
+#20 naming to docker.io/library/lochin-testing-fake-telegram:latest done
+#20 unpacking to docker.io/library/lochin-testing-fake-telegram:latest
+#20 unpacking to docker.io/library/lochin-testing-fake-telegram:latest 0.2s done
+#20 DONE 1.0s
+
+#21 [fake-ton] exporting to image
+#21 exporting layers 0.6s done
+#21 exporting manifest sha256:bf79a3fc348dc9c118a3bfce9333d68fbe0d4f0ba790e1309d337f2d7fc7ecf5 0.0s done
+#21 exporting config sha256:70a6f8eec1504599a1f1cb5e6e5c96c71f305253023cbde73d37acac7e260587 0.0s done
+#21 exporting attestation manifest sha256:c3bfde43bffd46e00b21ce4ab6e1c164fa3c255de747dc954f1bd317e574d462 0.0s done
+#21 exporting manifest list sha256:a32ddc08304393b7e6f821ec6a1df9fe6d4cc25280a381f2e70ae056ee87099b 0.0s done
+#21 naming to docker.io/library/lochin-testing-fake-ton:latest done
+#21 unpacking to docker.io/library/lochin-testing-fake-ton:latest 0.2s done
+#21 DONE 1.0s
+
+#22 [fake-ton] resolving provenance for metadata file
+#22 DONE 0.1s
+
+#23 [fake-telegram] resolving provenance for metadata file
+#23 DONE 0.0s
+ Image lochin-testing-fake-telegram Built 
+ Image lochin-testing-fake-ton Built 
+ Image lochin-testing-gateway Built 
+ Container lochin-testing-redis-1 Running 
+ Container lochin-testing-typesense-1 Running 
+ Container lochin-testing-clickhouse-1 Running 
+ Container lochin-testing-redpanda-1 Running 
+ Container lochin-testing-gateway-1 Running 
+ Container lochin-testing-postgres-1 Running 
+ Container lochin-testing-fake-telegram-1 Recreate 
+ Container lochin-testing-fake-ton-1 Recreate 
+ Container lochin-testing-fake-ton-1 Recreated 
+ Container lochin-testing-fake-telegram-1 Recreated 
+ Container lochin-testing-fake-ton-1 Starting 
+ Container lochin-testing-fake-telegram-1 Starting 
+ Container lochin-testing-fake-ton-1 Started 
+ Container lochin-testing-fake-telegram-1 Started 
+ Container lochin-testing-fake-ton-1 Waiting 
+ Container lochin-testing-postgres-1 Waiting 
+ Container lochin-testing-redis-1 Waiting 
+ Container lochin-testing-typesense-1 Waiting 
+ Container lochin-testing-clickhouse-1 Waiting 
+ Container lochin-testing-redpanda-1 Waiting 
+ Container lochin-testing-gateway-1 Waiting 
+ Container lochin-testing-fake-telegram-1 Waiting 
+ Container lochin-testing-redis-1 Healthy 
+ Container lochin-testing-postgres-1 Healthy 
+ Container lochin-testing-typesense-1 Healthy 
+ Container lochin-testing-clickhouse-1 Healthy 
+ Container lochin-testing-gateway-1 Healthy 
+ Container lochin-testing-redpanda-1 Healthy 
+ Container lochin-testing-fake-ton-1 Healthy 
+ Container lochin-testing-fake-telegram-1 Healthy 
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+DO
+ROLLBACK
+          version          |          applied_at           
+---------------------------+-------------------------------
+ 001_foundation            | 2026-12-03 05:28:04.010937+00
+ 002_name_identifier_shape | 2026-12-03 05:39:09.373068+00
+(2 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+Deployed synthetic catalog, gift, chain pagination/finality and fault contracts passed.
+Eight services running; published ports verified on loopback.
+Telegram adapter server checks passed. Only sanitized public fixtures were uploaded; no credentials or sessions.
+2026-12-03T07:56:19Z

@@ -172,7 +172,7 @@ func (c *Catalog) UnmarshalJSON(data []byte) error {
 func (c *Collection) UnmarshalJSON(data []byte) error {
 	type plain Collection
 	var value plain
-	if DecodeObject(data, &value, []string{"gift_id", "title", "issued", "total"}, nil) != nil {
+	if DecodeObject(data, &value, []string{"gift_id", "title", "issued", "total"}, []string{"title", "issued", "total"}) != nil {
 		return ErrInvalidObservation
 	}
 	*c = Collection(value)

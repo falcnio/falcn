@@ -1,0 +1,235 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-telegram-wire-v1",
+  "privacy_policy": "gift-public-facts-v1",
+  "client_layer": 233,
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "records_sha256": "f0a9dfa1e3c76faeb9bbf77d0ad846d6674bbaf063de10afc54d105afdd383e7",
+  "records": [
+    {
+      "method": "payments.getStarGifts",
+      "observed_at": "2026-12-01T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "catalog",
+        "constructor_id": "2ed82995",
+        "hash": "-1",
+        "gifts": [
+          {
+            "constructor_id": "313a9547",
+            "id": "5000000000000000001",
+            "title": null,
+            "availability_total": 100,
+            "availability_remains": 90
+          }
+        ]
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "hash": "-1",
+        "not_modified": false,
+        "collections": [
+          {
+            "gift_id": "5000000000000000001",
+            "title": null,
+            "issued": null,
+            "total": 100
+          }
+        ]
+      }
+    },
+    {
+      "method": "payments.getResaleStarGifts",
+      "observed_at": "2026-12-01T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "gift",
+        "constructor_id": "85f0a9cd",
+        "id": "7000000000000000001",
+        "gift_id": "5000000000000000001",
+        "title": "A display name",
+        "slug": "FixtureBloom-1",
+        "num": 1,
+        "availability_issued": 3,
+        "availability_total": 100,
+        "gift_address": "0:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "attributes": [
+          {
+            "constructor_id": "565251e2",
+            "name": "Alpha",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 15
+            },
+            "document_id": "6000000000000000001"
+          },
+          {
+            "constructor_id": "4e7085ea",
+            "name": "Orbit",
+            "rarity": {
+              "constructor_id": "f08d516b",
+              "tier": "rare"
+            },
+            "document_id": "6000000000000000001"
+          },
+          {
+            "constructor_id": "9f2504e4",
+            "name": "Charcoal",
+            "rarity": {
+              "constructor_id": "cef7e7a8",
+              "tier": "legendary"
+            },
+            "backdrop_id": 77,
+            "colors": {
+              "center": 2894892,
+              "edge": 723723,
+              "pattern": 4868682,
+              "text": 16777215
+            }
+          }
+        ],
+        "crafted": false,
+        "burned": false
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "gift_id": "5000000000000000001",
+        "slug": "FixtureBloom-1",
+        "num": 1,
+        "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "attributes": {
+          "model": {
+            "name": "Alpha",
+            "rarity": {
+              "permille": 15
+            },
+            "document_id": "6000000000000000001"
+          },
+          "pattern": {
+            "name": "Orbit",
+            "rarity": {
+              "tier": "rare"
+            },
+            "document_id": "6000000000000000001"
+          },
+          "backdrop": {
+            "name": "Charcoal",
+            "rarity": {
+              "tier": "legendary"
+            },
+            "backdrop_id": 77,
+            "colors": {
+              "center": "#2c2c2c",
+              "edge": "#0b0b0b",
+              "pattern": "#4a4a4a",
+              "text": "#ffffff"
+            }
+          }
+        },
+        "crafted": false,
+        "burned": false
+      }
+    },
+    {
+      "method": "payments.getUniqueStarGift",
+      "observed_at": "2026-12-01T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "gift",
+        "constructor_id": "85f0a9cd",
+        "id": "7000000000000000001",
+        "gift_id": "5000000000000000001",
+        "title": "A display name",
+        "slug": "FixtureBloom-1",
+        "num": 1,
+        "availability_issued": 3,
+        "availability_total": 100,
+        "gift_address": "0:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "attributes": [
+          {
+            "constructor_id": "565251e2",
+            "name": "Alpha",
+            "rarity": {
+              "constructor_id": "36437737",
+              "permille": 15
+            },
+            "document_id": "6000000000000000001"
+          },
+          {
+            "constructor_id": "4e7085ea",
+            "name": "Orbit",
+            "rarity": {
+              "constructor_id": "f08d516b",
+              "tier": "rare"
+            },
+            "document_id": "6000000000000000001"
+          },
+          {
+            "constructor_id": "9f2504e4",
+            "name": "Charcoal",
+            "rarity": {
+              "constructor_id": "cef7e7a8",
+              "tier": "legendary"
+            },
+            "backdrop_id": 77,
+            "colors": {
+              "center": 2894892,
+              "edge": 723723,
+              "pattern": 4868682,
+              "text": 16777215
+            }
+          }
+        ],
+        "crafted": false,
+        "burned": false
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "gift_id": "5000000000000000001",
+        "slug": "FixtureBloom-1",
+        "num": 1,
+        "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "attributes": {
+          "model": {
+            "name": "Alpha",
+            "rarity": {
+              "permille": 15
+            },
+            "document_id": "6000000000000000001"
+          },
+          "pattern": {
+            "name": "Orbit",
+            "rarity": {
+              "tier": "rare"
+            },
+            "document_id": "6000000000000000001"
+          },
+          "backdrop": {
+            "name": "Charcoal",
+            "rarity": {
+              "tier": "legendary"
+            },
+            "backdrop_id": 77,
+            "colors": {
+              "center": "#2c2c2c",
+              "edge": "#0b0b0b",
+              "pattern": "#4a4a4a",
+              "text": "#ffffff"
+            }
+          }
+        },
+        "crafted": false,
+        "burned": false
+      }
+    }
+  ]
+}

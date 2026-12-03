@@ -36,15 +36,17 @@ func (m Meta) Validate(now time.Time, source string) error {
 
 // Collection does not contain a guessed slug prefix. A prefix can only be
 // learned when a Gift observation supplies an actual case-sensitive slug.
+// Null is unavailable, including catalog methods that do not expose issued
+// collectible supply. Remaining base-gift stock must not be used as issued.
 type Collection struct {
-	GiftID string `json:"gift_id"`
-	Title  string `json:"title"`
-	Issued uint32 `json:"issued"`
-	Total  uint32 `json:"total"`
+	GiftID string  `json:"gift_id"`
+	Title  *string `json:"title"`
+	Issued *uint32 `json:"issued"`
+	Total  *uint32 `json:"total"`
 }
 
 func (c Collection) Validate() error {
-	if !positiveID(c.GiftID) || !validName(c.Title) || c.Issued > 2147483647 || c.Total > 2147483647 || c.Total < c.Issued {
+	if !positiveID(c.GiftID) || c.Title != nil && !validName(*c.Title) || c.Issued != nil && *c.Issued > 2147483647 || c.Total != nil && *c.Total > 2147483647 || c.Total != nil && c.Issued != nil && *c.Total < *c.Issued {
 		return ErrInvalidObservation
 	}
 	return nil

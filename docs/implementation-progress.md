@@ -442,7 +442,7 @@ See the [decision records](decisions/0001-foundation.md).
   caught a context boundary issue; the shared HTTP client now checks cancellation
   before transport and before consuming a successful response.
 - Local Go vet/tests, the real HTTP/source contracts and offline schema checks
-  passed; final Ubuntu/Docker verification is pending at this checkpoint.
+  passed; the completed Ubuntu/Docker verification is recorded below.
   Single-call timings are not distributions or rate budgets. No database write,
   new public route, approved ABI, general name-to-slug parser, independent
   collection-member proof, on-chain share or production freshness is claimed.
@@ -454,3 +454,12 @@ See the [decision records](decisions/0001-foundation.md).
   and its reference. Deterministic file-replacement and relabeling regressions
   pass. All 80 local Python contracts and final Go vet/tests pass; the recorded
   provider fixtures are unchanged and no extra live requests were made.
+- Corrected implementation `580fc3c` passed dedicated-server verification at
+  `2026-12-03T13:25:36Z`: 76 Python source/schema contracts, Go vet/race, both
+  recorded replays in a network-disabled SDK container, full Docker image builds,
+  existing/fresh database integrity and all eight loopback-bound services.
+  See [the server log](verification/2026-12-03-gift-discovery-server.txt) and
+  [implementation CI](https://github.com/lochin-app/lochin/actions/runs/47115364396).
+  No credentials/sessions were uploaded, no data volume was reset and the applied
+  migrations remain unchanged. Later evidence-only commits change no runtime code;
+  branch/PR checks retain the final-head results.

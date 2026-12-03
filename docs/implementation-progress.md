@@ -282,4 +282,11 @@ See the [decision records](decisions/0001-foundation.md).
 - Generic NFT-to-gift mapping, sale/auction/P2P ABIs, pending streaming, TonAPI
   integration, sustained budgets, on-chain share, encrypted ownership persistence
   and all complete Phase 0 spikes remain open. No new public route is introduced.
-  Current-head CI and dedicated-server verification still need recording.
+  Implementation `ed64ba9` passed [Windows, Ubuntu/race and platform CI](https://github.com/lochin-app/lochin/actions/runs/47103000038).
+  Dedicated-server verification exited 0 at `2026-12-03T12:12:16Z`: 32 Python
+  source/schema checks, Go vet/race, both recorded replays in a network-disabled
+  SDK container, full image builds, existing/fresh database integrity and all
+  eight loopback-bound services. See [the server log](verification/2026-12-03-toncenter-decoder-server.txt).
+  No live credentials, wallets or message bodies were uploaded. Later evidence-only
+  commits change no code; [PR #5](https://github.com/lochin-app/lochin/pull/5)
+  retains current-head results.

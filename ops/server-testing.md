@@ -1,0 +1,51 @@
+# Dedicated Ubuntu test server
+
+The user authorized `ubuntu@63.185.87.94` for Docker and project testing on
+2026-12-03. Source directory: `/home/ubuntu/lochin-testing`.
+Compose project: `lochin-testing`. No cloud resources or inbound rules are needed.
+
+Use the user-supplied PEM from outside the repository. Do not copy the key into
+the source archive, `.env`, Docker context, container, logs, or version control.
+If OpenSSH rejects its Windows ACLs, use a temporary copy in an owner-only
+directory; keep host verification enabled and remove the temporary copy after use.
+
+The server was initially Ubuntu 24.04, x86-64, 2 CPUs, approximately 8 GB RAM and
+154 GB root storage, with no existing Docker workloads. Docker Engine and Compose
+were installed through Docker's signed official Ubuntu package repository.
+The `ubuntu` account uses `sudo docker`; no broad Docker-group grant is required.
+
+Upload an explicitly allow-listed source archive. Never archive the entire
+working directory: it may contain `.venv`, session files or credentials.
+Maintain the same source paths as the local checkout. Do not overwrite server
+data volumes when synchronizing source.
+
+On the server:
+
+```sh
+cd /home/ubuntu/lochin-testing
+sudo docker compose -p lochin-testing --profile platform config --quiet
+sudo docker compose -p lochin-testing --profile platform up -d --build --wait --wait-timeout 180
+sudo docker compose -p lochin-testing exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin < tests/integration/postgres_constraints.sql
+sudo docker compose -p lochin-testing --profile platform ps
+sudo bash ops/check-foundation.sh lochin-testing
+```
+
+All service ports bind to server loopback, including the gateway. To inspect it
+from a workstation, use an SSH tunnel:
+
+```sh
+ssh -i <path-to-private-key> -N -L 18080:127.0.0.1:8080 ubuntu@63.185.87.94
+```
+
+Then open `http://127.0.0.1:18080/v1/status`. This is an isolated test foundation,
+not a production deployment. Source credentials, live ingest, remote CI deploys,
+TLS/domain setup, AWS IAM/security groups, cloud hosting and legal sign-off have
+not been configured by this test-server setup.
+
+To stop this project's containers while retaining test data:
+
+```sh
+sudo docker compose -p lochin-testing --profile platform down
+```
+
+The server and Docker installation remain available for later work.

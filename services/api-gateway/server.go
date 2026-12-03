@@ -1,0 +1,281 @@
+package gateway
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/lochin-app/lochin/api"
+	"github.com/lochin-app/lochin/libs/coverage"
+)
+
+type CoverageSnapshot struct {
+	Report   coverage.Report
+	IndexSeq uint64
+	LagMS    int64
+}
+
+// CoverageSource must read a consistent projection at one watermark and obey
+// context cancellation. No production implementation is wired in Phase 0.
+type CoverageSource interface {
+	Ready(context.Context) error
+	Coverage(context.Context) (CoverageSnapshot, error)
+}
+
+type Options struct {
+	Coverage       CoverageSource
+	EnableCoverage bool
+	Logger         *slog.Logger
+	Now            func() time.Time
+}
+
+type Server struct {
+	options    Options
+	mux        *http.ServeMux
+	metrics    metrics
+	started    time.Time
+	schemaETag string
+}
+
+func New(options Options) *Server {
+	if options.Now == nil {
+		options.Now = time.Now
+	}
+	if options.Logger == nil {
+		options.Logger = slog.Default()
+	}
+	hash := sha256.Sum256(api.OpenAPI)
+	s := &Server{options: options, mux: http.NewServeMux(), started: options.Now(), schemaETag: `"` + hex.EncodeToString(hash[:]) + `"`}
+	s.metrics.requests = make(map[metricKey]uint64)
+	s.mux.HandleFunc("GET /health/live", s.live)
+	s.mux.HandleFunc("GET /health/ready", s.ready)
+	s.mux.HandleFunc("GET /v1/status", s.status)
+	s.mux.HandleFunc("GET /v1/coverage", s.coverage)
+	s.mux.HandleFunc("GET /v1/schema", s.schema)
+	s.mux.HandleFunc("GET /metrics", s.prometheus)
+	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet && r.Method != http.MethodHead && isKnownPath(r.URL.Path) {
+			w.Header().Set("Allow", "GET, HEAD")
+			s.problem(w, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "This endpoint accepts GET and HEAD.")
+			return
+		}
+		s.problem(w, http.StatusNotFound, "NOT_FOUND", "No implemented endpoint matches this request.")
+	})
+	return s
+}
+
+func isKnownPath(path string) bool {
+	switch path {
+	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics":
+		return true
+	}
+	return false
+}
+
+type responseWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *responseWriter) WriteHeader(status int) {
+	if w.status != 0 {
+		return
+	}
+	w.status = status
+	w.ResponseWriter.WriteHeader(status)
+}
+func (w *responseWriter) Write(data []byte) (int, error) {
+	if w.status == 0 {
+		w.WriteHeader(http.StatusOK)
+	}
+	return w.ResponseWriter.Write(data)
+}
+
+func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	started := time.Now()
+	requestID := make([]byte, 16)
+	if _, err := rand.Read(requestID); err != nil {
+		http.Error(w, "request identity unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Lochin-Request-Id", hex.EncodeToString(requestID))
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	tracked := &responseWriter{ResponseWriter: w}
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			// Log neither request bodies, URLs nor panic values: upstream errors
+			// can contain session strings, peer identifiers or credentials.
+			s.options.Logger.Error("request panic", "request_id", w.Header().Get("Lochin-Request-Id"))
+			if tracked.status == 0 {
+				s.problem(tracked, 500, "INTERNAL_ERROR", "The request could not be completed.")
+			}
+		}
+		if tracked.status == 0 {
+			tracked.status = http.StatusOK
+		}
+		route := r.Pattern
+		if route == "" || route == "/" {
+			route = "unmatched"
+		}
+		s.metrics.record(route, tracked.status, time.Since(started))
+	}()
+	s.mux.ServeHTTP(tracked, r)
+}
+
+func (s *Server) live(w http.ResponseWriter, _ *http.Request) {
+	s.json(w, 200, map[string]string{"status": "ok"})
+}
+
+func (s *Server) sourceReady(ctx context.Context) bool {
+	if !s.options.EnableCoverage || s.options.Coverage == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	return s.options.Coverage.Ready(ctx) == nil
+}
+
+func (s *Server) ready(w http.ResponseWriter, r *http.Request) {
+	if !s.sourceReady(r.Context()) {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Data projections are not connected and ready.")
+		return
+	}
+	s.json(w, 200, map[string]string{"status": "ready"})
+}
+
+func (s *Server) status(w http.ResponseWriter, r *http.Request) {
+	ready := s.sourceReady(r.Context())
+	state := "degraded"
+	if ready {
+		state = "ok"
+	}
+	s.json(w, 200, map[string]any{
+		"status": state, "mode": "foundation", "version": "0.1.0",
+		"as_of":    s.options.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
+		"features": map[string]bool{"coverage": ready, "live_ingestion": false, "search": false, "media_mirroring": false},
+	})
+}
+
+func (s *Server) coverage(w http.ResponseWriter, r *http.Request) {
+	if !s.options.EnableCoverage || s.options.Coverage == nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Coverage requires a catalog and an item projection; neither is connected yet.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+	defer cancel()
+	if s.options.Coverage.Ready(ctx) != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Coverage projection is not ready.")
+		return
+	}
+	snapshot, err := s.options.Coverage.Coverage(ctx)
+	if err != nil || snapshot.LagMS < 0 || snapshot.Report.AsOf == "" || snapshot.Report.Collections == nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "A consistent coverage observation is unavailable.")
+		return
+	}
+	w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(snapshot.IndexSeq, 10))
+	w.Header().Set("Lochin-Index-Lag-Ms", strconv.FormatInt(snapshot.LagMS, 10))
+	s.json(w, 200, snapshot.Report)
+}
+
+func (s *Server) schema(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	w.Header().Set("ETag", s.schemaETag)
+	for _, tag := range strings.Split(r.Header.Get("If-None-Match"), ",") {
+		tag = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(tag), "W/"))
+		if tag == s.schemaETag || tag == "*" {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+	}
+	_, _ = w.Write(api.OpenAPI)
+}
+
+func (s *Server) json(w http.ResponseWriter, status int, body any) {
+	data, err := json.Marshal(body)
+	if err != nil {
+		s.problem(w, 500, "INTERNAL_ERROR", "The response could not be encoded.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_, _ = w.Write(append(data, '\n'))
+}
+
+func (s *Server) problem(w http.ResponseWriter, status int, code, detail string) {
+	w.Header().Set("Content-Type", "application/problem+json")
+	if status == 503 {
+		w.Header().Set("Retry-After", "5")
+	}
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"type":  "urn:lochin:problem:" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),
+		"title": http.StatusText(status), "status": status, "detail": detail, "code": code,
+		"request_id": w.Header().Get("Lochin-Request-Id"),
+	})
+}
+
+type metricKey struct {
+	route  string
+	status int
+}
+type metrics struct {
+	mu              sync.Mutex
+	requests        map[metricKey]uint64
+	durationSeconds float64
+	count           uint64
+	buckets         [9]uint64
+}
+
+var durationBounds = [9]float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 1, 2.5}
+
+func (m *metrics) record(route string, status int, elapsed time.Duration) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.requests[metricKey{route, status}]++
+	m.durationSeconds += elapsed.Seconds()
+	m.count++
+	for i, bound := range durationBounds {
+		if elapsed.Seconds() <= bound {
+			m.buckets[i]++
+		}
+	}
+}
+func (s *Server) prometheus(w http.ResponseWriter, r *http.Request) {
+	ready := 0
+	if s.sourceReady(r.Context()) {
+		ready = 1
+	}
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	s.metrics.mu.Lock()
+	defer s.metrics.mu.Unlock()
+	fmt.Fprintln(w, "# HELP lochin_http_requests_total Requests by bounded route and status.")
+	fmt.Fprintln(w, "# TYPE lochin_http_requests_total counter")
+	for key, value := range s.metrics.requests {
+		fmt.Fprintf(w, "lochin_http_requests_total{route=%q,status=%q} %d\n", key.route, strconv.Itoa(key.status), value)
+	}
+	fmt.Fprintln(w, "# HELP lochin_http_request_duration_seconds Request duration in seconds.")
+	fmt.Fprintln(w, "# TYPE lochin_http_request_duration_seconds histogram")
+	for i, bound := range durationBounds {
+		fmt.Fprintf(w, "lochin_http_request_duration_seconds_bucket{le=%q} %d\n", strconv.FormatFloat(bound, 'g', -1, 64), s.metrics.buckets[i])
+	}
+	fmt.Fprintf(w, "lochin_http_request_duration_seconds_bucket{le=\"+Inf\"} %d\n", s.metrics.count)
+	fmt.Fprintf(w, "lochin_http_request_duration_seconds_sum %g\nlochin_http_request_duration_seconds_count %d\n", s.metrics.durationSeconds, s.metrics.count)
+	fmt.Fprintln(w, "# HELP lochin_uptime_seconds Gateway process uptime.")
+	fmt.Fprintln(w, "# TYPE lochin_uptime_seconds gauge")
+	fmt.Fprintf(w, "lochin_uptime_seconds %g\n", s.options.Now().Sub(s.started).Seconds())
+	fmt.Fprintln(w, "# HELP lochin_projection_ready Whether a connected projection is ready.")
+	fmt.Fprintln(w, "# TYPE lochin_projection_ready gauge")
+	fmt.Fprintf(w, "lochin_projection_ready %d\n", ready)
+}

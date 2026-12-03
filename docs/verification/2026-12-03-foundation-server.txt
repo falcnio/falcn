@@ -1,0 +1,160 @@
+ Image lochin-testing-gateway Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 524B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile: 648B done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/golang:1.26.5-alpine
+#3 DONE 0.6s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 104B done
+#4 DONE 0.0s
+
+#5 [build 1/7] FROM docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2
+#5 resolve docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 0.0s done
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 8.61kB done
+#6 DONE 0.0s
+
+#7 [build 2/7] WORKDIR /src
+#7 CACHED
+
+#8 [build 3/7] COPY go.mod ./
+#8 CACHED
+
+#9 [build 4/7] COPY api ./api
+#9 CACHED
+
+#10 [build 5/7] COPY libs ./libs
+#10 DONE 0.1s
+
+#11 [build 6/7] COPY services ./services
+#11 DONE 0.0s
+
+#12 [build 7/7] RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway
+#12 12.01 ?   	lochin.local/platform/api	[no test files]
+#12 22.52 ok  	lochin.local/platform/libs/coverage	0.003s
+#12 23.08 ok  	lochin.local/platform/libs/events	0.004s
+#12 23.30 ok  	lochin.local/platform/libs/freshness	0.004s
+#12 23.48 ok  	lochin.local/platform/libs/ids	0.005s
+#12 23.94 ok  	lochin.local/platform/libs/money	0.005s
+#12 70.99 ok  	lochin.local/platform/services/api-gateway	0.011s
+#12 71.08 ?   	lochin.local/platform/services/api-gateway/cmd/gateway	[no test files]
+#12 DONE 74.3s
+
+#13 [stage-1 1/2] COPY --from=build /gateway /gateway
+#13 CACHED
+
+#14 exporting to image
+#14 exporting layers done
+#14 exporting manifest sha256:cf957529493c8c2d001d738938bde2713e6e06ea07909a49cbe66bafd59f6ac1 done
+#14 exporting config sha256:9ebec648b5779dcf61298ff7dc6f78c4102a8fe6e38bc9541185629813fd1a99 done
+#14 exporting attestation manifest sha256:a8a2d8b05f6ee512499f1fdf052935f5beb6a82f9c6102cecb09e598d5d05d36
+#14 exporting attestation manifest sha256:a8a2d8b05f6ee512499f1fdf052935f5beb6a82f9c6102cecb09e598d5d05d36 0.0s done
+#14 exporting manifest list sha256:ad1aff654accc9c152f53588ea2c318e2904cc749fe8c2913b3c58731bdcc0a7 0.1s done
+#14 naming to docker.io/library/lochin-testing-gateway:latest
+#14 naming to docker.io/library/lochin-testing-gateway:latest done
+#14 unpacking to docker.io/library/lochin-testing-gateway:latest 0.1s done
+#14 DONE 0.3s
+
+#15 resolving provenance for metadata file
+#15 DONE 0.1s
+ Image lochin-testing-gateway Built 
+ Container lochin-testing-redis-1 Running 
+ Container lochin-testing-typesense-1 Running 
+ Container lochin-testing-clickhouse-1 Running 
+ Container lochin-testing-redpanda-1 Running 
+ Container lochin-testing-gateway-1 Running 
+ Container lochin-testing-postgres-1 Recreate 
+ Container lochin-testing-postgres-1 Recreated 
+ Container lochin-testing-postgres-1 Starting 
+ Container lochin-testing-postgres-1 Started 
+ Container lochin-testing-redpanda-1 Waiting 
+ Container lochin-testing-gateway-1 Waiting 
+ Container lochin-testing-postgres-1 Waiting 
+ Container lochin-testing-redis-1 Waiting 
+ Container lochin-testing-typesense-1 Waiting 
+ Container lochin-testing-clickhouse-1 Waiting 
+ Container lochin-testing-gateway-1 Healthy 
+ Container lochin-testing-redpanda-1 Healthy 
+ Container lochin-testing-clickhouse-1 Healthy 
+ Container lochin-testing-typesense-1 Healthy 
+ Container lochin-testing-redis-1 Healthy 
+ Container lochin-testing-postgres-1 Healthy 
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+DO
+ROLLBACK
+          version          |          applied_at           
+---------------------------+-------------------------------
+ 001_foundation            | 2026-12-03 05:28:04.010937+00
+ 002_name_identifier_shape | 2026-12-03 05:39:09.373068+00
+(2 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+# HELP lochin_http_requests_total Requests by bounded route and status.
+# TYPE lochin_http_requests_total counter
+lochin_http_requests_total{route="GET /health/live",status="200"} 77
+lochin_http_requests_total{route="GET /health/ready",status="503"} 2
+lochin_http_requests_total{route="GET /v1/coverage",status="503"} 2
+# HELP lochin_http_request_duration_seconds Request duration in seconds.
+# TYPE lochin_http_request_duration_seconds histogram
+lochin_http_request_duration_seconds_bucket{le="0.001"} 80
+lochin_http_request_duration_seconds_bucket{le="0.005"} 80
+lochin_http_request_duration_seconds_bucket{le="0.01"} 80
+lochin_http_request_duration_seconds_bucket{le="0.025"} 80
+lochin_http_request_duration_seconds_bucket{le="0.05"} 80
+lochin_http_request_duration_seconds_bucket{le="0.1"} 81
+lochin_http_request_duration_seconds_bucket{le="0.25"} 81
+lochin_http_request_duration_seconds_bucket{le="1"} 81
+lochin_http_request_duration_seconds_bucket{le="2.5"} 81
+lochin_http_request_duration_seconds_bucket{le="+Inf"} 81
+lochin_http_request_duration_seconds_sum 0.058185291000000014
+lochin_http_request_duration_seconds_count 81
+# HELP lochin_uptime_seconds Gateway process uptime.
+# TYPE lochin_uptime_seconds gauge
+lochin_uptime_seconds 776.14827973
+# HELP lochin_projection_ready Whether a connected projection is ready.
+# TYPE lochin_projection_ready gauge
+lochin_projection_ready 0
+NAME                          IMAGE                                                                     COMMAND                  SERVICE      CREATED          STATUS                    PORTS
+lochin-testing-clickhouse-1   clickhouse/clickhouse-server:26.8.9.10                                    "/entrypoint.sh"         clickhouse   19 minutes ago   Up 19 minutes (healthy)   9000/tcp, 127.0.0.1:8123->8123/tcp, 9009/tcp
+lochin-testing-gateway-1      sha256:41e3b9cae87006050b6bda161eb9b8702f350b8d6405bcc956d109c1c5e4038f   "/gateway"               gateway      12 minutes ago   Up 12 minutes (healthy)   127.0.0.1:8080->8080/tcp
+lochin-testing-postgres-1     postgres:16.16-alpine                                                     "docker-entrypoint.s…"   postgres     11 seconds ago   Up 8 seconds (healthy)    127.0.0.1:5432->5432/tcp
+lochin-testing-redis-1        redis:8.12.0-alpine                                                       "docker-entrypoint.s…"   redis        19 minutes ago   Up 19 minutes (healthy)   127.0.0.1:6379->6379/tcp
+lochin-testing-redpanda-1     docker.redpanda.com/redpandadata/redpanda:v26.3.1                         "/entrypoint.sh redp…"   redpanda     19 minutes ago   Up 19 minutes (healthy)   8082/tcp, 9092/tcp, 127.0.0.1:19092->19092/tcp, 127.0.0.1:18081->8081/tcp, 127.0.0.1:19644->9644/tcp
+lochin-testing-typesense-1    typesense/typesense:30.1                                                  "/opt/typesense-serv…"   typesense    19 minutes ago   Up 19 minutes             127.0.0.1:8108->8108/tcp

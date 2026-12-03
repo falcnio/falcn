@@ -2,3 +2,5 @@
 *.png binary
 *.webp binary
 *.tgs binary
+# Preserve captured CLI whitespace in verification transcripts.
+docs/verification/*.txt whitespace=-blank-at-eol

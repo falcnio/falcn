@@ -1,0 +1,29 @@
+# Phase 0 measurement register
+
+Source: plan §20.2. All spikes below remain open. Foundation smoke tests do not
+replace measurements on upstream sources or the target datasets.
+
+| Spike | Evidence required for completion | Current state / prerequisite |
+|---|---|---|
+| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Not run; provision dedicated authorized sessions and API credentials through encrypted storage |
+| B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | Not run; official provider keys and a current source/contract review required |
+| C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
+| D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |
+| E — Compliance | Current terms review, data inventory, media rights, brand checks and privacy decisions | Initial data-boundary ADR written; legal/media and external name checks remain open |
+| F — Competitive teardown | Review actual public Swagger docs, record depth, filters, freshness, history and media evidence | Not run; do not infer capabilities from marketing claims |
+
+Every result should record UTC time, source URL or fixture hash, API/schema
+version, method and dataset, machine resources, commands, measured percentiles,
+errors, limitations and the specific plan estimate it replaces. Keep credentials,
+sessions, personal identifiers and account-specific responses out of reports.
+
+Before implementing snapshots, resolve the plan's sequence/time ambiguity:
+ingestion order is not event-time order, and late events can arrive after a UTC
+cut. Define a consistent commit watermark, an event-time cutoff, late-arrival
+policy and catalog-wide events before promising snapshot replay equivalence.
+
+Next development sequence: finish the source contracts and fake source fixtures;
+measure A/B with authorized credentials; establish normalization, transactional
+sequence allocation and idempotent projectors; connect catalog/item coverage;
+then proceed to the Phase 1 search/API/web slice. Reread the relevant plan
+sections at each checkpoint and update the implementation progress log.

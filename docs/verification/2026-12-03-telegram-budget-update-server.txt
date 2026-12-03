@@ -1,0 +1,82 @@
+Source revision: c575db4; Python follow-up only, no upstream calls
+Started: 2026-12-03T12:54:38Z
+test_all_synthetic_observations_match_the_contract (test_source_fixtures.SourceFixtureContract.test_all_synthetic_observations_match_the_contract) ... ok
+test_missing_observations_cannot_default_to_zero_or_end_of_feed (test_source_fixtures.SourceFixtureContract.test_missing_observations_cannot_default_to_zero_or_end_of_feed) ... ok
+test_money_style_integer_precision_and_rarity_shapes (test_source_fixtures.SourceFixtureContract.test_money_style_integer_precision_and_rarity_shapes) ... ok
+test_private_and_unknown_fields_are_not_in_the_contract (test_source_fixtures.SourceFixtureContract.test_private_and_unknown_fields_are_not_in_the_contract) ... ok
+test_errors_redirects_malformed_and_oversized_responses_do_not_retry (test_source_probes.SourceProbeTests.test_errors_redirects_malformed_and_oversized_responses_do_not_retry) ... ok
+test_one_fixed_host_request_and_aggregate_output (test_source_probes.SourceProbeTests.test_one_fixed_host_request_and_aggregate_output) ... ok
+test_wrong_provider_never_sends_key (test_source_probes.SourceProbeTests.test_wrong_provider_never_sends_key) ... ok
+test_capture_failure_cannot_report_connected_from_catalog_alone (test_source_probes.TelegramProbeTests.test_capture_failure_cannot_report_connected_from_catalog_alone) ... ok
+test_login_failure_exposes_only_allowlisted_error_and_stage (test_source_probes.TelegramProbeTests.test_login_failure_exposes_only_allowlisted_error_and_stage) ... ok
+test_transient_login_discards_payload_and_logs_out (test_source_probes.TelegramProbeTests.test_transient_login_discards_payload_and_logs_out) ... ok
+
+----------------------------------------------------------------------
+Ran 10 tests in 0.106s
+
+OK
+test_capture_is_bounded_and_discards_resale_envelope_identities (test_telegram_adapter.CaptureFlowTests.test_capture_is_bounded_and_discards_resale_envelope_identities) ... ok
+test_wrong_collection_stops_before_detail_and_writes_no_bundle (test_telegram_adapter.CaptureFlowTests.test_wrong_collection_stops_before_detail_and_writes_no_bundle) ... ok
+test_address_crc_tag_and_workchain_are_verified (test_telegram_adapter.TelegramAdapterTests.test_address_crc_tag_and_workchain_are_verified) ... ok
+test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero (test_telegram_adapter.TelegramAdapterTests.test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero) ... ok
+test_committed_wire_bundles_are_closed_and_replayable (test_telegram_adapter.TelegramAdapterTests.test_committed_wire_bundles_are_closed_and_replayable) ... ok
+test_cross_method_identity_and_complete_capture_are_required (test_telegram_adapter.TelegramAdapterTests.test_cross_method_identity_and_complete_capture_are_required) ... ok
+test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids (test_telegram_adapter.TelegramAdapterTests.test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids) ... ok
+test_required_constructor_and_attribute_changes_fail_closed (test_telegram_adapter.TelegramAdapterTests.test_required_constructor_and_attribute_changes_fail_closed) ... ok
+test_sanitized_bundle_replays_and_tampering_is_detected (test_telegram_adapter.TelegramAdapterTests.test_sanitized_bundle_replays_and_tampering_is_detected) ... ok
+test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize (test_telegram_adapter.TelegramAdapterTests.test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize) ... ok
+test_all_four_methods_at_each_rate_share_one_pacing_budget (test_telegram_measurement.MeasurementFlowTests.test_all_four_methods_at_each_rate_share_one_pacing_budget) ... ok
+test_conditional_catalog_accepts_not_modified_without_fabricating_rows (test_telegram_measurement.MeasurementFlowTests.test_conditional_catalog_accepts_not_modified_without_fabricating_rows) ... ok
+test_deadline_stops_without_starting_a_call_at_or_after_the_bound (test_telegram_measurement.MeasurementFlowTests.test_deadline_stops_without_starting_a_call_at_or_after_the_bound) ... ok
+test_discovery_failure_has_no_measured_samples (test_telegram_measurement.MeasurementFlowTests.test_discovery_failure_has_no_measured_samples) ... ok
+test_early_timeout_with_short_duration_is_not_a_deadline (test_telegram_measurement.MeasurementFlowTests.test_early_timeout_with_short_duration_is_not_a_deadline) ... ok
+test_early_timer_wakeups_recheck_the_shared_spacing_target (test_telegram_measurement.MeasurementFlowTests.test_early_timer_wakeups_recheck_the_shared_spacing_target) ... ok
+test_failure_codes_are_safe_and_no_later_calls_are_sent (test_telegram_measurement.MeasurementFlowTests.test_failure_codes_are_safe_and_no_later_calls_are_sent) ... ok
+test_first_flood_wait_keeps_partial_counts_and_stops_every_later_method (test_telegram_measurement.MeasurementFlowTests.test_first_flood_wait_keeps_partial_counts_and_stops_every_later_method) ... ok
+test_inflight_timeout_cancels_the_rpc (test_telegram_measurement.MeasurementFlowTests.test_inflight_timeout_cancels_the_rpc) ... ok
+test_schema_drift_stops_before_any_followup_read (test_telegram_measurement.MeasurementFlowTests.test_schema_drift_stops_before_any_followup_read) ... ok
+test_slow_requests_do_not_accumulate_catch_up_bursts (test_telegram_measurement.MeasurementFlowTests.test_slow_requests_do_not_accumulate_catch_up_bursts) ... ok
+test_source_call_cap_prevents_an_extra_client_call (test_telegram_measurement.MeasurementFlowTests.test_source_call_cap_prevents_an_extra_client_call) ... ok
+test_wait_variants_stop_without_automatic_retry_or_later_methods (test_telegram_measurement.MeasurementFlowTests.test_wait_variants_stop_without_automatic_retry_or_later_methods) ... ok
+test_committed_aggregate_report_is_closed_and_count_consistent_when_present (test_telegram_measurement.MeasurementReportTests.test_committed_aggregate_report_is_closed_and_count_consistent_when_present) ... ok
+test_duplicate_oversized_and_nonfinite_report_inputs_are_rejected (test_telegram_measurement.MeasurementReportTests.test_duplicate_oversized_and_nonfinite_report_inputs_are_rejected) ... ok
+test_initial_catalog_failure_is_attributed_without_inventing_samples (test_telegram_measurement.MeasurementReportTests.test_initial_catalog_failure_is_attributed_without_inventing_samples) ... ok
+test_invalid_configuration_is_rejected_before_requests (test_telegram_measurement.MeasurementReportTests.test_invalid_configuration_is_rejected_before_requests) ... ok
+test_missing_samples_are_null_and_login_failure_is_not_success (test_telegram_measurement.MeasurementReportTests.test_missing_samples_are_null_and_login_failure_is_not_success) ... ok
+test_report_round_trip_is_closed_and_rejects_inconsistent_claims (test_telegram_measurement.MeasurementReportTests.test_report_round_trip_is_closed_and_rejects_inconsistent_claims) ... ok
+test_cli_exit_codes_and_active_pin_survives_errors (test_telegram_schema_watch.TelegramSchemaWatchTests.test_cli_exit_codes_and_active_pin_survives_errors) ... ok
+test_malformed_and_duplicate_schema_is_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_malformed_and_duplicate_schema_is_rejected) ... ok
+test_network_unavailability_is_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_network_unavailability_is_not_drift) ... ok
+test_new_union_variant_and_missing_symbols_are_detected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_new_union_variant_and_missing_symbols_are_detected) ... ok
+test_pin_integrity_and_private_constructor_exclusion (test_telegram_schema_watch.TelegramSchemaWatchTests.test_pin_integrity_and_private_constructor_exclusion) ... ok
+test_tampered_pin_and_config_are_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_tampered_pin_and_config_are_rejected) ... ok
+test_unrelated_changes_order_and_id_sign_do_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_unrelated_changes_order_and_id_sign_do_not_drift) ... ok
+test_used_id_parameter_order_type_and_optional_bit_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_used_id_parameter_order_type_and_optional_bit_drift) ... ok
+test_currency_scale_is_not_assumed_or_converted_through_fx (test_telegram_values.TelegramValueTests.test_currency_scale_is_not_assumed_or_converted_through_fx) ... ok
+test_invalid_units_prices_constructors_and_missing_facts_fail (test_telegram_values.TelegramValueTests.test_invalid_units_prices_constructors_and_missing_facts_fail) ... ok
+test_null_and_observed_zero_remain_distinct (test_telegram_values.TelegramValueTests.test_null_and_observed_zero_remain_distinct) ... ok
+test_private_optional_fields_and_urls_are_never_serialized (test_telegram_values.TelegramValueTests.test_private_optional_fields_and_urls_are_never_serialized) ... ok
+test_usd_minor_units_are_exact_and_source_units_are_retained (test_telegram_values.TelegramValueTests.test_usd_minor_units_are_exact_and_source_units_are_retained) ... ok
+test_v1_remains_replayable_and_v2_binds_currency_pin_and_item (test_telegram_values.TelegramValueTests.test_v1_remains_replayable_and_v2_binds_currency_pin_and_item) ... ok
+test_opt_in_adds_exactly_one_bound_value_request (test_telegram_values.ValueCaptureTests.test_opt_in_adds_exactly_one_bound_value_request) ... ok
+
+----------------------------------------------------------------------
+Ran 44 tests in 0.319s
+
+OK
+test_all_synthetic_and_recorded_samples_match_the_closed_contract (test_toncenter_samples.ToncenterSampleTests.test_all_synthetic_and_recorded_samples_match_the_closed_contract) ... ok
+test_large_logical_time_requires_string_and_missing_finality_is_null (test_toncenter_samples.ToncenterSampleTests.test_large_logical_time_requires_string_and_missing_finality_is_null) ... ok
+test_private_fields_and_payloads_cannot_enter_persisted_projection (test_toncenter_samples.ToncenterSampleTests.test_private_fields_and_payloads_cannot_enter_persisted_projection) ... ok
+test_required_nullable_evidence_fields_cannot_silently_disappear (test_toncenter_samples.ToncenterSampleTests.test_required_nullable_evidence_fields_cannot_silently_disappear) ... ok
+
+----------------------------------------------------------------------
+Ran 4 tests in 0.043s
+
+OK
+{
+  "status": "validated",
+  "outcome": "completed",
+  "source_calls": 162
+}
+{"offline_pacing_check": true, "source_calls": 0, "starts": 8, "minimum_gap_seconds": 0.3343256160005694, "target_gap_seconds": 0.3333333333333333, "clock_resolution_seconds": 1e-09}
+Completed: 2026-12-03T12:54:43Z

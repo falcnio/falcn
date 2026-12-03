@@ -14,7 +14,7 @@ does not invent a layer number absent from the JSON source.
 
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
-| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Catalog/resale/detail/value-info samples replay; value sample returned localized UZS (101.71 ms), logout confirmed; single calls are not sustained budgets; encrypted persistent sessions remain open |
+| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Bounded workstation experiment: 162 reads / 160 measured successes, 119.750 s, no observed flood waits, logout confirmed. At target 3 rps, achieved starts were 2.951 catalog / 1.390 resale / 2.828 detail / 2.909 value. This single-item/collection experiment does not establish safe ceilings; encrypted persistent sessions and representative sustained trials remain open |
 | B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | Generic Toncenter NFT/transaction/head samples decode and replay; non-emulated inbound coordinates and provider-reported inclusion tested; gift mapping, ABIs, budgets, comparison and share remain open; TonAPI key still needed |
 | C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
 | D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |

@@ -35,6 +35,13 @@ RPC_FAILURES = {
     "UserDeactivatedError": "account_unavailable",
     "UserDeactivatedBanError": "account_unavailable",
 }
+WAIT_ERRORS = ("FloodWaitError", "FloodPremiumWaitError", "FloodTestPhoneWaitError", "SlowModeWaitError")
+
+
+def telegram_wait_seconds(error, errors):
+    classes = tuple(getattr(errors, name) for name in WAIT_ERRORS if isinstance(getattr(errors, name, None), type))
+    seconds = getattr(error, "seconds", None) if isinstance(error, classes) else None
+    return seconds if type(seconds) is int and 0 <= seconds <= 2147483647 else None
 
 
 class ProbeError(ValueError):
@@ -146,11 +153,13 @@ async def probe_telegram(config, after_catalog=None):
                 result.update(await after_catalog(client, catalog))
                 if result["status"] == "connected":
                     result["stage"] = "completed"
-    except errors.FloodWaitError as error:
-        result.update(status="flood_wait", error_code="flood_wait", wait_seconds=error.seconds)
     except errors.RPCError as error:
         # Never stringify exceptions: they may include phone/request/account values.
-        result["error_code"] = RPC_FAILURES.get(type(error).__name__, "telegram_rpc_error")
+        wait = telegram_wait_seconds(error, errors)
+        if wait is not None:
+            result.update(status="flood_wait", error_code="flood_wait", wait_seconds=wait)
+        else:
+            result["error_code"] = RPC_FAILURES.get(type(error).__name__, "telegram_rpc_error")
     except asyncio.TimeoutError:
         result["error_code"] = "timeout"
     except OSError:

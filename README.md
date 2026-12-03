@@ -84,6 +84,11 @@ The optional `--include-value` Telegram capture adds localized value info with
 exact source minor units and a verified currency-exponent table. It retains UZS,
 USD or another returned currency explicitly, and assumes no FX conversion.
 
+An opt-in [Telegram measurement tool](ops/runbooks/telegram-measurements.md)
+measures the four Spike A methods with shared pacing and a finite request cap.
+It stores aggregate timings only, stops at the first error or flood wait, and
+does not establish a production polling budget or persistent session pool.
+
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...

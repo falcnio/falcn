@@ -328,3 +328,75 @@ See the [decision records](decisions/0001-foundation.md).
   No credentials or sessions were uploaded and no volume was reset. Later
   evidence-only commits change no code; [PR #6](https://github.com/lochin-app/lochin/pull/6)
   retains current-head results.
+
+## Telegram budget measurement checkpoint
+
+- PR #6 merged as `83a51c0`. Reread plan §6.2.1–6.2.4, §16, §17.1
+  and §20.2 before this Spike A slice and after implementing its bounded tool.
+  The original plan and applied migrations are unchanged.
+- Added a single-session, aggregate-only experiment for catalog, resale, detail
+  and value info. One monotonic pacing gate spans methods and rate stages;
+  default targets are 1 then 3 requests/s, 20 calls per method/rate, with a
+  162-read cap including catalog/resale discovery. The callback window is 180 s;
+  initial catalog discovery and interactive login/logout are outside that window.
+- Every response passes the existing constructor/public-fact validators before
+  counting as a success. Only counts, timings, safe errors and pin/machine metadata
+  are retained. There are no gift slugs, item facts, owner/account identifiers,
+  raw errors or persisted sessions in the closed report contract. Known wait
+  variants preserve seconds; any wait, auth failure, timeout, schema error or
+  deadline stops subsequent reads. Successful RPC percentiles use nearest rank;
+  zero samples remain null. No safe rate or session count is inferred.
+- Subagents independently reviewed the plan and measurement behavior and added
+  offline tests. Local Go vet/tests, offline schema verification and all 60
+  Python HTTP/source/privacy contracts passed, including global pacing, partial
+  failures, wait variants, timeout cancellation and report consistency.
+- The user-run experiment completed at `2026-12-03T12:49:47Z`: 162 reads,
+  160 measured successes, no observed errors/flood waits, logout confirmed.
+  The callback took 119.750 s on Windows/AMD64 with 12 logical CPUs, client layer
+  233. [The closed aggregate report](verification/2026-12-03-telegram-budget.json)
+  passed offline validation; SHA-256:
+  `7c7b1de603e9e50cf8183598efe41944a089de9b6c0d1102f2c4ee7648a7ed28`.
+
+  | Method | Achieved start rps at target 1 / 3 | Successful RPC p95 ms at target 1 / 3 |
+  |---|---|---|
+  | Catalog (conditional) | 0.992 / 2.951 | 578 / 203 |
+  | Resale (first page, limit 1) | 0.872 / 1.390 | 1562 / 828 |
+  | Unique gift | 0.994 / 2.828 | 391 / 375 |
+  | Value info | 0.998 / 2.909 | 266 / 313 |
+
+- Each cell summarizes only 20 calls at that rate. Sequential resale RPC latency
+  prevented its target rate from being reached. No-flood observations do not
+  establish Telegram's ceiling or replace the plan's sustained capacity estimates.
+  One collection, one detail/value item, conditional catalog and resale pages of
+  one do not model production traffic. Four dedicated encrypted sessions,
+  sustained representative trials, per-account/IP limits and session-count
+  decisions remain open; Spike A and Phase 0 are not complete. See
+  [the runbook](../ops/runbooks/telegram-measurements.md).
+- The recorded baseline used `ba03f08` and Windows' coarse `monotonic` clock
+  (reported resolution 15.625 ms). A final offline subagent review observed an
+  early timer wake, so that baseline is not evidence of strict inter-request
+  spacing and its RPC timings are quantized. Preserved the original report.
+  The tool now uses the monotonic high-resolution `perf_counter` clock and
+  rechecks spacing after every wake. Deterministic early-wake tests pass;
+  an eight-start Windows offline check observed a 334.175 ms minimum gap at a
+  333.333 ms target, with no provider calls. No additional login or upstream
+  experiment was performed to replace the baseline.
+- Implementation `ba03f08` passed dedicated-server verification at
+  `2026-12-03T12:49:24Z`: 56 Python source/schema contracts, v2 replay, Go vet/race
+  in a network-disabled SDK container, full Docker builds, existing/fresh database
+  integrity and all eight services with loopback publication. See
+  [the server log](verification/2026-12-03-telegram-budget-server.txt).
+  Credentials and sessions stayed on the workstation; no volume was reset.
+  [Implementation CI](https://github.com/lochin-app/lochin/actions/runs/47109390975)
+  passed Windows, Ubuntu/race and full-platform checks. The later pacing
+  correction's verification is recorded separately below.
+- The pacing correction and recorded-report privacy checks passed all 62 local
+  Python contracts, including the real HTTP/OpenAPI suite. Go, Docker application
+  code and migrations are unchanged by this follow-up.
+- Corrected implementation `c575db4` passed 58 Ubuntu source/schema contracts,
+  offline report validation and an eight-start pacing check at
+  `2026-12-03T12:54:43Z` (minimum gap 334.326 ms at a 333.333 ms target, no provider
+  calls). See [the follow-up log](verification/2026-12-03-telegram-budget-update-server.txt)
+  and [its CI results](https://github.com/lochin-app/lochin/actions/runs/47110165675).
+  Later evidence-only commits change no runtime code. Current-head workflow
+  results remain available on the branch/PR; no complete Phase 0 claim is made.

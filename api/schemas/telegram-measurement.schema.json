@@ -1,0 +1,101 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://lochin.app/schemas/telegram-measurement.schema.json",
+  "title": "Bounded Telegram Spike A aggregate measurement",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider", "scope", "started_at", "finished_at", "client_layer", "schema_selection_sha256", "fiat_registry_sha256", "machine", "config", "session_count", "session_storage", "logout", "workload", "outcome", "error_code", "stop_method", "wait_seconds", "measurement_seconds", "discovery", "measurements", "source_calls", "percentile_definition", "safe_rate_rps", "required_session_count", "spike_a_complete"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "provider": {"const": "telegram"},
+    "scope": {"const": "bounded_single_session_measurement"},
+    "started_at": {"$ref": "#/$defs/UTC"},
+    "finished_at": {"$ref": "#/$defs/UTC"},
+    "client_layer": {"type": "integer", "minimum": 1, "maximum": 65535},
+    "schema_selection_sha256": {"$ref": "#/$defs/Digest"},
+    "fiat_registry_sha256": {"$ref": "#/$defs/Digest"},
+    "machine": {
+      "type": "object", "additionalProperties": false,
+      "required": ["os", "architecture", "logical_cpus"],
+      "properties": {
+        "os": {"type": "string", "pattern": "^[A-Za-z0-9_ .-]{1,32}$"},
+        "architecture": {"type": "string", "pattern": "^[A-Za-z0-9_ .-]{1,32}$"},
+        "logical_cpus": {"type": ["integer", "null"], "minimum": 1, "maximum": 65536}
+      }
+    },
+    "config": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rates_rps", "samples_per_method", "max_measurement_seconds", "request_timeout_seconds", "max_source_calls"],
+      "properties": {
+        "rates_rps": {"type": "array", "minItems": 1, "maxItems": 3, "uniqueItems": true, "items": {"type": "integer", "minimum": 1, "maximum": 3}},
+        "samples_per_method": {"type": "integer", "minimum": 2, "maximum": 20},
+        "max_measurement_seconds": {"type": "integer", "minimum": 10, "maximum": 300},
+        "request_timeout_seconds": {"const": 15},
+        "max_source_calls": {"type": "integer", "minimum": 10, "maximum": 242}
+      }
+    },
+    "session_count": {"const": 1},
+    "session_storage": {"const": "memory_only"},
+    "logout": {"enum": ["confirmed", "unconfirmed", "not_needed"]},
+    "workload": {
+      "type": "object", "additionalProperties": false,
+      "required": ["catalog", "resale_limit", "resale_offset", "resale_attributes_hash", "collection_count", "item_count"],
+      "properties": {
+        "catalog": {"const": "conditional_hash"},
+        "resale_limit": {"const": 1},
+        "resale_offset": {"const": "first_page"},
+        "resale_attributes_hash": {"const": 0},
+        "collection_count": {"type": "integer", "minimum": 0, "maximum": 1},
+        "item_count": {"type": "integer", "minimum": 0, "maximum": 1}
+      }
+    },
+    "outcome": {"$ref": "#/$defs/Outcome"},
+    "error_code": {"enum": [null, "flood_wait", "measurement_deadline", "source_call_cap", "timeout", "connection_failed", "unsupported_or_invalid_observation", "unsupported_client_response", "telegram_rpc_error", "login_code_invalid", "login_code_empty", "login_code_expired", "phone_number_invalid", "phone_number_banned", "phone_login_limited", "two_factor_limited", "two_factor_password_invalid", "two_factor_required", "app_credentials_rejected", "app_credentials_limited", "login_restart_required", "session_not_authorized", "session_revoked", "session_expired", "account_unavailable"]},
+    "stop_method": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/Method"}]},
+    "wait_seconds": {"type": ["integer", "null"], "minimum": 0, "maximum": 2147483647},
+    "measurement_seconds": {"type": ["number", "null"], "minimum": 0, "maximum": 360},
+    "discovery": {
+      "type": "object", "additionalProperties": false,
+      "required": ["catalog_attempts", "resale_attempts", "catalog_elapsed_ms", "resale_elapsed_ms"],
+      "properties": {
+        "catalog_attempts": {"type": "integer", "minimum": 0, "maximum": 1},
+        "resale_attempts": {"type": "integer", "minimum": 0, "maximum": 1},
+        "catalog_elapsed_ms": {"$ref": "#/$defs/Milliseconds"},
+        "resale_elapsed_ms": {"$ref": "#/$defs/Milliseconds"}
+      }
+    },
+    "measurements": {"type": "array", "minItems": 4, "maxItems": 12, "items": {"$ref": "#/$defs/Measurement"}},
+    "source_calls": {"type": "integer", "minimum": 0, "maximum": 242},
+    "percentile_definition": {"const": "nearest_rank_successful_rpc_duration"},
+    "safe_rate_rps": {"type": "null"},
+    "required_session_count": {"type": "null"},
+    "spike_a_complete": {"const": false}
+  },
+  "$defs": {
+    "UTC": {"type": "string", "format": "date-time", "pattern": "Z$"},
+    "Digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "Method": {"enum": ["payments.getStarGifts", "payments.getResaleStarGifts", "payments.getUniqueStarGift", "payments.getUniqueStarGiftValueInfo"]},
+    "Outcome": {"enum": ["completed", "flood_wait", "auth_quarantined", "unavailable", "deadline"]},
+    "Milliseconds": {"type": ["number", "null"], "minimum": 0, "maximum": 60000},
+    "Measurement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["method", "target_rps", "attempts", "successes", "errors", "elapsed_seconds", "achieved_start_rps", "successes_per_second", "success_latency_ms", "flood_wait_seconds", "termination"],
+      "properties": {
+        "method": {"$ref": "#/$defs/Method"},
+        "target_rps": {"type": "integer", "minimum": 1, "maximum": 3},
+        "attempts": {"type": "integer", "minimum": 0, "maximum": 20},
+        "successes": {"type": "integer", "minimum": 0, "maximum": 20},
+        "errors": {"type": "integer", "minimum": 0, "maximum": 1},
+        "elapsed_seconds": {"type": ["number", "null"], "minimum": 0, "maximum": 360},
+        "achieved_start_rps": {"type": ["number", "null"], "minimum": 0, "maximum": 3.000001},
+        "successes_per_second": {"type": ["number", "null"], "minimum": 0, "maximum": 1000000},
+        "success_latency_ms": {
+          "type": "object", "additionalProperties": false, "required": ["p50", "p95", "p99", "max"],
+          "properties": {"p50": {"$ref": "#/$defs/Milliseconds"}, "p95": {"$ref": "#/$defs/Milliseconds"}, "p99": {"$ref": "#/$defs/Milliseconds"}, "max": {"$ref": "#/$defs/Milliseconds"}}
+        },
+        "flood_wait_seconds": {"type": "integer", "minimum": 0, "maximum": 2147483647},
+        "termination": {"anyOf": [{"const": "not_run"}, {"$ref": "#/$defs/Outcome"}]}
+      }
+    }
+  }
+}

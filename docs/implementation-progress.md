@@ -5,13 +5,14 @@ Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
-**Phase 0 — foundations and first source-contract slice built.**
+**Phase 0 — foundations, source contracts and schema-watch slice built.**
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
-Ubuntu and platform GitHub checks. The follow-up branch
-`feat/source-contracts-fixtures` implements typed catalog/gift/transfer
-observations and isolated synthetic source servers. This is a bounded first
-slice, not complete live source integration.
+Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
+merged the typed catalog/gift/transfer observations and isolated synthetic source
+servers as `d286d87`. The current schema-watch slice adds a pinned upstream
+metadata contract, drift workflow and opt-in source connection checks. It is
+not complete live source integration.
 The Phase 0 exit criteria are not met: no upstream budget measurements,
 12 M-document benchmark, renderer decision, legal sign-off, or partner route
 validation has been completed. No production data or public MVP is claimed.
@@ -25,7 +26,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 
 | Work | Evidence / boundaries | Plan |
 |---|---|---|
-| Git repository and Go module | Private `lochin-app/lochin` created; plan bootstrap on `main`; foundation `4b0625e` merged through PR #1 as `6f67aa4`; source checkpoint in PR #2 targeting `main`; deployment pipeline not configured | §20.2, Appendix D |
+| Git repository and Go module | Private `lochin-app/lochin` created; foundation merged through PR #1 as `6f67aa4`; source checkpoint merged through PR #2 as `d286d87`; deployment pipeline not configured | §20.2, Appendix D |
 | Exact money | Decimal strings, 38 minor-unit digits, TON alias, precision rejection, property/fuzz seed tests; nine-decimal GRAM convention remains provisional | §7.3 |
 | Identifier shape | Observed gift prefixes and case, username/number normalization; upstream issuance policy is not guessed | §7.2 |
 | Event identity and metadata | Unambiguous SHA-256 identity, distinct finality transitions, sequence metadata, internal-event visibility; no generic raw payload or durable log yet | §7.7, §12.2 |
@@ -37,6 +38,8 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Operations and continuation | Runbook, metrics, dashboard/alert templates, ADRs, spike register and repository instructions | §17, §20.4 |
 | First source contracts | Closed normalized catalog, gift and transfer DTOs; required/nullable facts, private-field rejection, decimal-string IDs, provider-independent chain identity | §5.1, §6, §7.2, §16 |
 | Synthetic Telegram/TON harness | Three fictional gifts and three chain observations; hash checks, case-sensitive lookup, pagination, pending/final pair and fault injection; opt-in `fixtures` profile | §15.1, §18 |
+| Telegram schema watch | 38 selected TL definitions pinned from official JSON; offline integrity/field contracts, nightly drift artifacts and draft-PR path; no runtime parser yet | §18.2, Appendix C |
+| Source connection probes | One Toncenter read returned HTTP 200; user-run memory-only Telegram probe returned 151 catalog entries and confirmed logout; aggregates only | §20.2 A/B prerequisites |
 
 Offers, auctions, sales, partner tables, source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
@@ -120,7 +123,8 @@ target is inferred from these foundation checks.
 
 1. Extend the first source-contract slice with recorded sanitized upstream
    fixtures and remaining method coverage. The deterministic test servers are
-   implemented; a compatible live parser and nightly schema-drift checks are not.
+   implemented; the schema-watch slice is built, but a compatible live parser
+   and runtime quarantine/privacy integration remain open.
 2. Complete the evidence register in [`phase-0-spikes.md`](phase-0-spikes.md).
    Authorized dedicated sessions/provider credentials are prerequisites for live
    budget measurements; do not embed credentials in this repository.
@@ -136,3 +140,57 @@ Plan ambiguities resolved or recorded: USD cents versus micro-dollars, null FX,
 attribute ownership/kind integrity, encrypted identity references, finality event
 identity, and the event-time versus ingestion-watermark snapshot question.
 See the [decision records](decisions/0001-foundation.md).
+
+## Schema-watch checkpoint verification
+
+- Reread §16, §18.2, §20.2 and Appendix C after completing this slice. The original
+  plan is unchanged. See [ADR 0004](decisions/0004-source-schema-watch.md) and
+  [the runbook](../ops/runbooks/source-checks.md).
+- Passed locally: Go vet and all Go tests; 21 Python tests, including real HTTP
+  OpenAPI checks, synthetic sources, schema drift/error cases, protected pin paths,
+  credential routing and memory-only Telegram login/logout control flow with mocks.
+- Passed: actionlint v1.7.12 and offline pin verification. The live schema check
+  was unchanged at `2026-12-03T07:15:10Z` with 38 selected symbols. Evidence:
+  [schema report](verification/2026-12-03-telegram-schema-check.json).
+- One Toncenter request from the Windows workstation returned HTTP 200 and one
+  row in 465.77 ms at `2026-12-03T07:15:09Z`. Evidence:
+  [connection report](verification/2026-12-03-toncenter-connection.json).
+  No raw transfer/account data was saved; this is not a latency distribution,
+  gift decoder, rate-tier check, provider comparison or Spike B completion.
+- API credentials are in an owner-only external development file at the user's
+  request. No secret values, session files or live data were copied into source,
+  containers or the test server. The existing AWS secret was not overwritten;
+  no cross-account IAM resources were changed.
+- Telethon 1.46.0 imports and exposes the catalog request; its reported client
+  layer is 233. The public schema pin has no layer field. Neither fact proves
+  live client/parser compatibility. The user's terminal result at
+  `2026-12-03T07:23:38Z` was `unavailable`, with zero catalog requests and
+  `logout=not_needed`. The cause was not exposed by the first helper version;
+  allow-listed error codes and operation stages were added, with a mock regression
+  check that exception text and private values cannot enter reports. Interactive
+  authorization then succeeded in the user's terminal at
+  `2026-12-03T07:27:05Z`: one catalog request, 151 returned entries, 558.53 ms,
+  confirmed logout. See [the user-run aggregate result](verification/2026-12-03-telegram-connection.json).
+  This is one list response, not a measured full universe or sustained budget;
+  the plan's 125-collection estimate is preserved pending a catalog inventory.
+  Four encrypted persistent sessions are still not provisioned.
+- Nightly scheduling and automatic drift-PR publication require this workflow
+  on `main`. At the user's explicit request, GitHub's combined Actions PR
+  creation/approval setting was enabled for `lochin-app` and this repository;
+  default token permissions remain read-only. `LOCHIN_SCHEMA_AUTOPR=true` is set.
+  The workflow only creates draft PRs; live drift publication is not yet verified.
+- Implementation `94688ef` passed [PR #3 CI](https://github.com/lochin-app/lochin/actions/runs/47057262529)
+  on Windows, Ubuntu (including race detector) and the full 8-service platform.
+  The diagnostic implementation `7455bdb` also passed
+  [all three PR jobs](https://github.com/lochin-app/lochin/actions/runs/47058171134),
+  including all 21 Python contracts. Later evidence-only commits change no code;
+  their current-head status is available on [PR #3](https://github.com/lochin-app/lochin/pull/3).
+- Server verification of `94688ef` exited 0 at `2026-12-03T07:24:08Z`: 16 Python
+  source/schema tests, Go vet and Linux race tests in an isolated SDK container,
+  deployed HTTP/fixture checks, existing/fresh database integrity checks and all
+  eight service port bindings. See [the server log](verification/2026-12-03-schema-watch-server.txt).
+  SDK mounts contained only allow-listed Go sources; no credential file was
+  uploaded. No storage migration or public route changed, and no volume was reset.
+- The diagnostic implementation `7455bdb` also passed all 17 source/schema Python
+  checks and pin verification on the server. See [the follow-up log](verification/2026-12-03-schema-watch-update-server.txt).
+  Its Go sources, public HTTP behavior and database migrations are unchanged.

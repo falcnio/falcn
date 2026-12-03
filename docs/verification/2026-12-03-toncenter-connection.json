@@ -1,0 +1,13 @@
+{
+  "provider": "toncenter",
+  "method": "GET",
+  "path": "/api/v3/nft/transfers?limit=1&sort=desc",
+  "request_count": 1,
+  "status": "connected",
+  "http_status": 200,
+  "row_count": 1,
+  "elapsed_ms": 465.77,
+  "schema_version": 1,
+  "checked_at": "2026-12-03T07:15:09Z",
+  "scope": "connection_smoke_only"
+}

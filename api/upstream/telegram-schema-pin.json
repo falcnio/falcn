@@ -1,0 +1,1028 @@
+{
+  "schema_version": 1,
+  "source_url": "https://core.telegram.org/schema/json",
+  "retrieved_at": "2026-12-03T07:01:57Z",
+  "source_sha256": "41184a3013dc6494beced0b5e033fa5bf43a149047dca362b9af51606254f46e",
+  "watchlist_sha256": "68f7da8cdf9ee0fe98d950a767ff6cb5fa413a38aa30ff7bd0232e757118884c",
+  "selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "symbols": {
+    "constructor:document": {
+      "kind": "constructor",
+      "name": "document",
+      "id": "8fd4c4d8",
+      "result_type": "Document",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "access_hash",
+          "type": "long"
+        },
+        {
+          "name": "file_reference",
+          "type": "bytes"
+        },
+        {
+          "name": "date",
+          "type": "int"
+        },
+        {
+          "name": "mime_type",
+          "type": "string"
+        },
+        {
+          "name": "size",
+          "type": "long"
+        },
+        {
+          "name": "thumbs",
+          "type": "flags.0?Vector<PhotoSize>"
+        },
+        {
+          "name": "video_thumbs",
+          "type": "flags.1?Vector<VideoSize>"
+        },
+        {
+          "name": "dc_id",
+          "type": "int"
+        },
+        {
+          "name": "attributes",
+          "type": "Vector<DocumentAttribute>"
+        }
+      ]
+    },
+    "constructor:fragment.collectibleInfo": {
+      "kind": "constructor",
+      "name": "fragment.collectibleInfo",
+      "id": "6ebdff91",
+      "result_type": "fragment.CollectibleInfo",
+      "params": [
+        {
+          "name": "purchase_date",
+          "type": "int"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        },
+        {
+          "name": "amount",
+          "type": "long"
+        },
+        {
+          "name": "crypto_currency",
+          "type": "string"
+        },
+        {
+          "name": "crypto_amount",
+          "type": "long"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        }
+      ]
+    },
+    "constructor:inputCollectiblePhone": {
+      "kind": "constructor",
+      "name": "inputCollectiblePhone",
+      "id": "a2e214a4",
+      "result_type": "InputCollectible",
+      "params": [
+        {
+          "name": "phone",
+          "type": "string"
+        }
+      ]
+    },
+    "constructor:inputCollectibleUsername": {
+      "kind": "constructor",
+      "name": "inputCollectibleUsername",
+      "id": "e39460a9",
+      "result_type": "InputCollectible",
+      "params": [
+        {
+          "name": "username",
+          "type": "string"
+        }
+      ]
+    },
+    "constructor:inputStarGiftAuction": {
+      "kind": "constructor",
+      "name": "inputStarGiftAuction",
+      "id": "02e16c98",
+      "result_type": "InputStarGiftAuction",
+      "params": [
+        {
+          "name": "gift_id",
+          "type": "long"
+        }
+      ]
+    },
+    "constructor:inputStarGiftAuctionSlug": {
+      "kind": "constructor",
+      "name": "inputStarGiftAuctionSlug",
+      "id": "7ab58308",
+      "result_type": "InputStarGiftAuction",
+      "params": [
+        {
+          "name": "slug",
+          "type": "string"
+        }
+      ]
+    },
+    "constructor:payments.resaleStarGifts": {
+      "kind": "constructor",
+      "name": "payments.resaleStarGifts",
+      "id": "947a12df",
+      "result_type": "payments.ResaleStarGifts",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "count",
+          "type": "int"
+        },
+        {
+          "name": "gifts",
+          "type": "Vector<StarGift>"
+        },
+        {
+          "name": "next_offset",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "attributes",
+          "type": "flags.1?Vector<StarGiftAttribute>"
+        },
+        {
+          "name": "attributes_hash",
+          "type": "flags.1?long"
+        },
+        {
+          "name": "chats",
+          "type": "Vector<Chat>"
+        },
+        {
+          "name": "counters",
+          "type": "flags.2?Vector<StarGiftAttributeCounter>"
+        },
+        {
+          "name": "users",
+          "type": "Vector<User>"
+        }
+      ]
+    },
+    "constructor:payments.starGiftAuctionState": {
+      "kind": "constructor",
+      "name": "payments.starGiftAuctionState",
+      "id": "6b39f4ec",
+      "result_type": "payments.StarGiftAuctionState",
+      "params": [
+        {
+          "name": "gift",
+          "type": "StarGift"
+        },
+        {
+          "name": "state",
+          "type": "StarGiftAuctionState"
+        },
+        {
+          "name": "user_state",
+          "type": "StarGiftAuctionUserState"
+        },
+        {
+          "name": "timeout",
+          "type": "int"
+        },
+        {
+          "name": "users",
+          "type": "Vector<User>"
+        },
+        {
+          "name": "chats",
+          "type": "Vector<Chat>"
+        }
+      ]
+    },
+    "constructor:payments.starGifts": {
+      "kind": "constructor",
+      "name": "payments.starGifts",
+      "id": "2ed82995",
+      "result_type": "payments.StarGifts",
+      "params": [
+        {
+          "name": "hash",
+          "type": "int"
+        },
+        {
+          "name": "gifts",
+          "type": "Vector<StarGift>"
+        },
+        {
+          "name": "chats",
+          "type": "Vector<Chat>"
+        },
+        {
+          "name": "users",
+          "type": "Vector<User>"
+        }
+      ]
+    },
+    "constructor:payments.starGiftsNotModified": {
+      "kind": "constructor",
+      "name": "payments.starGiftsNotModified",
+      "id": "a388a368",
+      "result_type": "payments.StarGifts",
+      "params": []
+    },
+    "constructor:payments.uniqueStarGift": {
+      "kind": "constructor",
+      "name": "payments.uniqueStarGift",
+      "id": "416c56e8",
+      "result_type": "payments.UniqueStarGift",
+      "params": [
+        {
+          "name": "gift",
+          "type": "StarGift"
+        },
+        {
+          "name": "chats",
+          "type": "Vector<Chat>"
+        },
+        {
+          "name": "users",
+          "type": "Vector<User>"
+        }
+      ]
+    },
+    "constructor:payments.uniqueStarGiftValueInfo": {
+      "kind": "constructor",
+      "name": "payments.uniqueStarGiftValueInfo",
+      "id": "512fe446",
+      "result_type": "payments.UniqueStarGiftValueInfo",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "last_sale_on_fragment",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "value_is_average",
+          "type": "flags.6?true"
+        },
+        {
+          "name": "currency",
+          "type": "string"
+        },
+        {
+          "name": "value",
+          "type": "long"
+        },
+        {
+          "name": "initial_sale_date",
+          "type": "int"
+        },
+        {
+          "name": "initial_sale_stars",
+          "type": "long"
+        },
+        {
+          "name": "initial_sale_price",
+          "type": "long"
+        },
+        {
+          "name": "last_sale_date",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "last_sale_price",
+          "type": "flags.0?long"
+        },
+        {
+          "name": "floor_price",
+          "type": "flags.2?long"
+        },
+        {
+          "name": "average_price",
+          "type": "flags.3?long"
+        },
+        {
+          "name": "listed_count",
+          "type": "flags.4?int"
+        },
+        {
+          "name": "fragment_listed_count",
+          "type": "flags.5?int"
+        },
+        {
+          "name": "fragment_listed_url",
+          "type": "flags.5?string"
+        }
+      ]
+    },
+    "constructor:starGift": {
+      "kind": "constructor",
+      "name": "starGift",
+      "id": "313a9547",
+      "result_type": "StarGift",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "limited",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "sold_out",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "birthday",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "require_premium",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "limited_per_user",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "peer_color_available",
+          "type": "flags.10?true"
+        },
+        {
+          "name": "auction",
+          "type": "flags.11?true"
+        },
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "sticker",
+          "type": "Document"
+        },
+        {
+          "name": "stars",
+          "type": "long"
+        },
+        {
+          "name": "availability_remains",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "availability_total",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "availability_resale",
+          "type": "flags.4?long"
+        },
+        {
+          "name": "convert_stars",
+          "type": "long"
+        },
+        {
+          "name": "first_sale_date",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "last_sale_date",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "upgrade_stars",
+          "type": "flags.3?long"
+        },
+        {
+          "name": "resell_min_stars",
+          "type": "flags.4?long"
+        },
+        {
+          "name": "title",
+          "type": "flags.5?string"
+        },
+        {
+          "name": "released_by",
+          "type": "flags.6?Peer"
+        },
+        {
+          "name": "per_user_total",
+          "type": "flags.8?int"
+        },
+        {
+          "name": "per_user_remains",
+          "type": "flags.8?int"
+        },
+        {
+          "name": "locked_until_date",
+          "type": "flags.9?int"
+        },
+        {
+          "name": "auction_slug",
+          "type": "flags.11?string"
+        },
+        {
+          "name": "gifts_per_round",
+          "type": "flags.11?int"
+        },
+        {
+          "name": "auction_start_date",
+          "type": "flags.11?int"
+        },
+        {
+          "name": "upgrade_variants",
+          "type": "flags.12?int"
+        },
+        {
+          "name": "background",
+          "type": "flags.13?StarGiftBackground"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeBackdrop": {
+      "kind": "constructor",
+      "name": "starGiftAttributeBackdrop",
+      "id": "9f2504e4",
+      "result_type": "StarGiftAttribute",
+      "params": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "backdrop_id",
+          "type": "int"
+        },
+        {
+          "name": "center_color",
+          "type": "int"
+        },
+        {
+          "name": "edge_color",
+          "type": "int"
+        },
+        {
+          "name": "pattern_color",
+          "type": "int"
+        },
+        {
+          "name": "text_color",
+          "type": "int"
+        },
+        {
+          "name": "rarity",
+          "type": "StarGiftAttributeRarity"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeCounter": {
+      "kind": "constructor",
+      "name": "starGiftAttributeCounter",
+      "id": "2eb1b658",
+      "result_type": "StarGiftAttributeCounter",
+      "params": [
+        {
+          "name": "attribute",
+          "type": "StarGiftAttributeId"
+        },
+        {
+          "name": "count",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeIdBackdrop": {
+      "kind": "constructor",
+      "name": "starGiftAttributeIdBackdrop",
+      "id": "1f01c757",
+      "result_type": "StarGiftAttributeId",
+      "params": [
+        {
+          "name": "backdrop_id",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeIdModel": {
+      "kind": "constructor",
+      "name": "starGiftAttributeIdModel",
+      "id": "48aaae3c",
+      "result_type": "StarGiftAttributeId",
+      "params": [
+        {
+          "name": "document_id",
+          "type": "long"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeIdPattern": {
+      "kind": "constructor",
+      "name": "starGiftAttributeIdPattern",
+      "id": "4a162433",
+      "result_type": "StarGiftAttributeId",
+      "params": [
+        {
+          "name": "document_id",
+          "type": "long"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeModel": {
+      "kind": "constructor",
+      "name": "starGiftAttributeModel",
+      "id": "565251e2",
+      "result_type": "StarGiftAttribute",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "crafted",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "document",
+          "type": "Document"
+        },
+        {
+          "name": "rarity",
+          "type": "StarGiftAttributeRarity"
+        }
+      ]
+    },
+    "constructor:starGiftAttributePattern": {
+      "kind": "constructor",
+      "name": "starGiftAttributePattern",
+      "id": "4e7085ea",
+      "result_type": "StarGiftAttribute",
+      "params": [
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "document",
+          "type": "Document"
+        },
+        {
+          "name": "rarity",
+          "type": "StarGiftAttributeRarity"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeRarity": {
+      "kind": "constructor",
+      "name": "starGiftAttributeRarity",
+      "id": "36437737",
+      "result_type": "StarGiftAttributeRarity",
+      "params": [
+        {
+          "name": "permille",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starGiftAttributeRarityEpic": {
+      "kind": "constructor",
+      "name": "starGiftAttributeRarityEpic",
+      "id": "78fbf3a8",
+      "result_type": "StarGiftAttributeRarity",
+      "params": []
+    },
+    "constructor:starGiftAttributeRarityLegendary": {
+      "kind": "constructor",
+      "name": "starGiftAttributeRarityLegendary",
+      "id": "cef7e7a8",
+      "result_type": "StarGiftAttributeRarity",
+      "params": []
+    },
+    "constructor:starGiftAttributeRarityRare": {
+      "kind": "constructor",
+      "name": "starGiftAttributeRarityRare",
+      "id": "f08d516b",
+      "result_type": "StarGiftAttributeRarity",
+      "params": []
+    },
+    "constructor:starGiftAttributeRarityUncommon": {
+      "kind": "constructor",
+      "name": "starGiftAttributeRarityUncommon",
+      "id": "dbce6389",
+      "result_type": "StarGiftAttributeRarity",
+      "params": []
+    },
+    "constructor:starGiftAuctionState": {
+      "kind": "constructor",
+      "name": "starGiftAuctionState",
+      "id": "771a4e66",
+      "result_type": "StarGiftAuctionState",
+      "params": [
+        {
+          "name": "version",
+          "type": "int"
+        },
+        {
+          "name": "start_date",
+          "type": "int"
+        },
+        {
+          "name": "end_date",
+          "type": "int"
+        },
+        {
+          "name": "min_bid_amount",
+          "type": "long"
+        },
+        {
+          "name": "bid_levels",
+          "type": "Vector<AuctionBidLevel>"
+        },
+        {
+          "name": "top_bidders",
+          "type": "Vector<long>"
+        },
+        {
+          "name": "next_round_at",
+          "type": "int"
+        },
+        {
+          "name": "last_gift_num",
+          "type": "int"
+        },
+        {
+          "name": "gifts_left",
+          "type": "int"
+        },
+        {
+          "name": "current_round",
+          "type": "int"
+        },
+        {
+          "name": "total_rounds",
+          "type": "int"
+        },
+        {
+          "name": "rounds",
+          "type": "Vector<StarGiftAuctionRound>"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionStateFinished": {
+      "kind": "constructor",
+      "name": "starGiftAuctionStateFinished",
+      "id": "972dabbf",
+      "result_type": "StarGiftAuctionState",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "start_date",
+          "type": "int"
+        },
+        {
+          "name": "end_date",
+          "type": "int"
+        },
+        {
+          "name": "average_price",
+          "type": "long"
+        },
+        {
+          "name": "listed_count",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "fragment_listed_count",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "fragment_listed_url",
+          "type": "flags.1?string"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionStateNotModified": {
+      "kind": "constructor",
+      "name": "starGiftAuctionStateNotModified",
+      "id": "fe333952",
+      "result_type": "StarGiftAuctionState",
+      "params": []
+    },
+    "constructor:starGiftUnique": {
+      "kind": "constructor",
+      "name": "starGiftUnique",
+      "id": "85f0a9cd",
+      "result_type": "StarGift",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "require_premium",
+          "type": "flags.6?true"
+        },
+        {
+          "name": "resale_ton_only",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "theme_available",
+          "type": "flags.9?true"
+        },
+        {
+          "name": "burned",
+          "type": "flags.14?true"
+        },
+        {
+          "name": "crafted",
+          "type": "flags.15?true"
+        },
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "gift_id",
+          "type": "long"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "slug",
+          "type": "string"
+        },
+        {
+          "name": "num",
+          "type": "int"
+        },
+        {
+          "name": "owner_id",
+          "type": "flags.0?Peer"
+        },
+        {
+          "name": "owner_name",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "owner_address",
+          "type": "flags.2?string"
+        },
+        {
+          "name": "attributes",
+          "type": "Vector<StarGiftAttribute>"
+        },
+        {
+          "name": "availability_issued",
+          "type": "int"
+        },
+        {
+          "name": "availability_total",
+          "type": "int"
+        },
+        {
+          "name": "gift_address",
+          "type": "flags.3?string"
+        },
+        {
+          "name": "resell_amount",
+          "type": "flags.4?Vector<StarsAmount>"
+        },
+        {
+          "name": "released_by",
+          "type": "flags.5?Peer"
+        },
+        {
+          "name": "value_amount",
+          "type": "flags.8?long"
+        },
+        {
+          "name": "value_currency",
+          "type": "flags.8?string"
+        },
+        {
+          "name": "value_usd_amount",
+          "type": "flags.8?long"
+        },
+        {
+          "name": "theme_peer",
+          "type": "flags.10?Peer"
+        },
+        {
+          "name": "peer_color",
+          "type": "flags.11?PeerColor"
+        },
+        {
+          "name": "host_id",
+          "type": "flags.12?Peer"
+        },
+        {
+          "name": "offer_min_stars",
+          "type": "flags.13?int"
+        },
+        {
+          "name": "craft_chance_permille",
+          "type": "flags.16?int"
+        }
+      ]
+    },
+    "constructor:starsAmount": {
+      "kind": "constructor",
+      "name": "starsAmount",
+      "id": "bbb6b4a3",
+      "result_type": "StarsAmount",
+      "params": [
+        {
+          "name": "amount",
+          "type": "long"
+        },
+        {
+          "name": "nanos",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starsTonAmount": {
+      "kind": "constructor",
+      "name": "starsTonAmount",
+      "id": "74aee3e0",
+      "result_type": "StarsAmount",
+      "params": [
+        {
+          "name": "amount",
+          "type": "long"
+        }
+      ]
+    },
+    "method:fragment.getCollectibleInfo": {
+      "kind": "method",
+      "name": "fragment.getCollectibleInfo",
+      "id": "be1e85ba",
+      "result_type": "fragment.CollectibleInfo",
+      "params": [
+        {
+          "name": "collectible",
+          "type": "InputCollectible"
+        }
+      ]
+    },
+    "method:payments.getResaleStarGifts": {
+      "kind": "method",
+      "name": "payments.getResaleStarGifts",
+      "id": "7a5fa236",
+      "result_type": "payments.ResaleStarGifts",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "sort_by_price",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "sort_by_num",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "for_craft",
+          "type": "flags.4?true"
+        },
+        {
+          "name": "stars_only",
+          "type": "flags.5?true"
+        },
+        {
+          "name": "attributes_hash",
+          "type": "flags.0?long"
+        },
+        {
+          "name": "gift_id",
+          "type": "long"
+        },
+        {
+          "name": "attributes",
+          "type": "flags.3?Vector<StarGiftAttributeId>"
+        },
+        {
+          "name": "offset",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ]
+    },
+    "method:payments.getStarGiftAuctionState": {
+      "kind": "method",
+      "name": "payments.getStarGiftAuctionState",
+      "id": "5c9ff4d6",
+      "result_type": "payments.StarGiftAuctionState",
+      "params": [
+        {
+          "name": "auction",
+          "type": "InputStarGiftAuction"
+        },
+        {
+          "name": "version",
+          "type": "int"
+        }
+      ]
+    },
+    "method:payments.getStarGifts": {
+      "kind": "method",
+      "name": "payments.getStarGifts",
+      "id": "c4563590",
+      "result_type": "payments.StarGifts",
+      "params": [
+        {
+          "name": "hash",
+          "type": "int"
+        }
+      ]
+    },
+    "method:payments.getUniqueStarGift": {
+      "kind": "method",
+      "name": "payments.getUniqueStarGift",
+      "id": "a1974d72",
+      "result_type": "payments.UniqueStarGift",
+      "params": [
+        {
+          "name": "slug",
+          "type": "string"
+        }
+      ]
+    },
+    "method:payments.getUniqueStarGiftValueInfo": {
+      "kind": "method",
+      "name": "payments.getUniqueStarGiftValueInfo",
+      "id": "4365af6b",
+      "result_type": "payments.UniqueStarGiftValueInfo",
+      "params": [
+        {
+          "name": "slug",
+          "type": "string"
+        }
+      ]
+    },
+    "method:upload.getFile": {
+      "kind": "method",
+      "name": "upload.getFile",
+      "id": "be5335be",
+      "result_type": "upload.File",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "precise",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "cdn_supported",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "location",
+          "type": "InputFileLocation"
+        },
+        {
+          "name": "offset",
+          "type": "long"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ]
+    }
+  }
+}

@@ -64,15 +64,21 @@ See [the runbook](ops/runbooks/foundation.md) and
 
 ## Check the work
 
-The next Phase 0 slice adds typed adapter observations and synthetic sources.
+The source-contract slice adds typed adapter observations and synthetic sources.
 They are isolated from the public gateway. To start them, enable the `fixtures`
 Compose profile and run `python ops/check-source-fixtures.py` with the development
 dependencies installed. See [the fixture runbook](ops/runbooks/source-fixtures.md).
 These tests do not measure real API limits or validate live source compatibility.
 
+The schema-watch slice pins Telegram's official protocol metadata and verifies
+it offline in CI. The nightly workflow proposes drift for review after merge.
+Opt-in connection probes use external credentials and emit aggregates only.
+See [source checks and Telegram login](ops/runbooks/source-checks.md).
+
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...
+python ops/telegram_schema_watch.py verify
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests/contract -v

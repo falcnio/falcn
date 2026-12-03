@@ -1,0 +1,15 @@
+{
+  "provider": "telegram",
+  "method": "payments.getStarGifts",
+  "client_layer": 233,
+  "status": "connected",
+  "catalog_request_count": 1,
+  "logout": "confirmed",
+  "stage": "completed",
+  "elapsed_ms": 558.53,
+  "catalog_count": 151,
+  "schema_version": 1,
+  "checked_at": "2026-12-03T07:27:05Z",
+  "scope": "connection_smoke_only",
+  "evidence_origin": "user_shared_terminal_result"
+}

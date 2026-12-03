@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "source": "telegram",
+  "provider": "telegram",
+  "observed_at": "2026-12-01T00:00:10.000Z",
+  "hash": "fixture-catalog-v1",
+  "not_modified": false,
+  "collections": [
+    {
+      "gift_id": "5000000000000000001",
+      "title": "A display title",
+      "issued": 3,
+      "total": 3
+    }
+  ]
+}

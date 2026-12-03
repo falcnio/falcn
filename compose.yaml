@@ -12,6 +12,30 @@ services:
     # It intentionally starts without data dependencies: /health/live is 200,
     # while /health/ready and /v1/coverage remain 503 until an adapter is wired.
 
+  fake-telegram:
+    profiles: [fixtures]
+    build:
+      context: .
+      target: source-fixture
+    command: [-kind, telegram, -addr, "0.0.0.0:8090"]
+    ports: ["127.0.0.1:18090:8090"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+
+  fake-ton:
+    profiles: [fixtures]
+    build:
+      context: .
+      target: source-fixture
+    command: [-kind, ton, -provider, tonapi, -addr, "0.0.0.0:8090"]
+    ports: ["127.0.0.1:18091:8090"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+
   postgres:
     image: postgres:16.16-alpine
     environment:

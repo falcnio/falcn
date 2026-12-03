@@ -5,9 +5,18 @@ COPY go.mod ./
 COPY api ./api
 COPY libs ./libs
 COPY services ./services
-RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway
+COPY tests/fakes ./tests/fakes
+RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture
 
-FROM scratch
+FROM scratch AS source-fixture
+WORKDIR /
+COPY --from=build /source-fixture /source-fixture
+USER 65532:65532
+EXPOSE 8090
+HEALTHCHECK --interval=5s --timeout=3s --start-period=3s --retries=10 CMD ["/source-fixture", "-healthcheck", "http://127.0.0.1:8090/health/live"]
+ENTRYPOINT ["/source-fixture"]
+
+FROM scratch AS gateway
 WORKDIR /
 COPY --from=build /gateway /gateway
 USER 65532:65532

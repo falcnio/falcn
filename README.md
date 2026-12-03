@@ -64,6 +64,12 @@ See [the runbook](ops/runbooks/foundation.md) and
 
 ## Check the work
 
+The next Phase 0 slice adds typed adapter observations and synthetic sources.
+They are isolated from the public gateway. To start them, enable the `fixtures`
+Compose profile and run `python ops/check-source-fixtures.py` with the development
+dependencies installed. See [the fixture runbook](ops/runbooks/source-fixtures.md).
+These tests do not measure real API limits or validate live source compatibility.
+
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...
@@ -92,6 +98,8 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin < te
 - `services/api-gateway/`: HTTP foundation and projection boundary.
 - `ops/`: PostgreSQL baseline, observability templates and runbooks.
 - `tests/`: live HTTP contract checks and database integrity checks.
+- `tests/fakes/`: fixed synthetic catalog, gifts and chain observations with
+  pagination, finality transitions and fault injection; no live source access.
 - `docs/`: decision records, plan checkpoints and the remaining Phase 0 spikes.
 
 Production source adapters, payload schemas, global sequence assignment, durable

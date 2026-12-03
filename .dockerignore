@@ -6,3 +6,6 @@
 !libs/**
 !services/
 !services/**
+!tests/
+!tests/fakes/
+!tests/fakes/**

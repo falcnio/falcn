@@ -5,7 +5,13 @@ Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
-**Phase 0 — foundations in progress.** The first executable foundation is built.
+**Phase 0 — foundations and first source-contract slice built.**
+The first executable foundation was published and merged through
+[PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
+Ubuntu and platform GitHub checks. The follow-up branch
+`feat/source-contracts-fixtures` implements typed catalog/gift/transfer
+observations and isolated synthetic source servers. This is a bounded first
+slice, not complete live source integration.
 The Phase 0 exit criteria are not met: no upstream budget measurements,
 12 M-document benchmark, renderer decision, legal sign-off, or partner route
 validation has been completed. No production data or public MVP is claimed.
@@ -19,7 +25,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 
 | Work | Evidence / boundaries | Plan |
 |---|---|---|
-| Git repository and Go module | Private `lochin-app/lochin` repository created; plan bootstrap committed on `main`; foundation feature branch prepared for PR review; deployment pipeline not configured | §20.2, Appendix D |
+| Git repository and Go module | Private `lochin-app/lochin` created; plan bootstrap on `main`; foundation `4b0625e` merged through PR #1 as `6f67aa4`; source checkpoint in PR #2 targeting `main`; deployment pipeline not configured | §20.2, Appendix D |
 | Exact money | Decimal strings, 38 minor-unit digits, TON alias, precision rejection, property/fuzz seed tests; nine-decimal GRAM convention remains provisional | §7.3 |
 | Identifier shape | Observed gift prefixes and case, username/number normalization; upstream issuance policy is not guessed | §7.2 |
 | Event identity and metadata | Unambiguous SHA-256 identity, distinct finality transitions, sequence metadata, internal-event visibility; no generic raw payload or durable log yet | §7.7, §12.2 |
@@ -29,9 +35,11 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Local/test platform | Gateway, PostgreSQL 16, Redis, Typesense, ClickHouse, Redpanda; loopback ports and resource caps | §15.1 |
 | Tests and CI configuration | Go unit/concurrency checks, real HTTP/OpenAPI contract tests, rollback-only SQL checks; Windows/Linux CI and full-platform job prepared | §18 |
 | Operations and continuation | Runbook, metrics, dashboard/alert templates, ADRs, spike register and repository instructions | §17, §20.4 |
+| First source contracts | Closed normalized catalog, gift and transfer DTOs; required/nullable facts, private-field rejection, decimal-string IDs, provider-independent chain identity | §5.1, §6, §7.2, §16 |
+| Synthetic Telegram/TON harness | Three fictional gifts and three chain observations; hash checks, case-sensitive lookup, pagination, pending/final pair and fault injection; opt-in `fixtures` profile | §15.1, §18 |
 
 Offers, auctions, sales, partner tables, source adapters, complete event payloads,
-source fakes, search, API authentication/rate limits, web surfaces, snapshots,
+full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
 media processing and encryption/key lifecycle are still future work. The storage
 baseline and event metadata are not the complete canonical model.
 
@@ -74,16 +82,45 @@ testing. See [`ops/server-testing.md`](../ops/server-testing.md).
   The server-side `verify-final.exit` was 0. This records foundation checks,
   not the Phase 0 upstream measurements or production acceptance criteria.
 
-Windows/Linux and full-platform CI jobs are configured for pushes and pull
-requests in [the private repository](https://github.com/lochin-app/lochin).
-Remote execution results must be checked on GitHub before claiming CI passed.
+Foundation CI passed on [the PR run](https://github.com/lochin-app/lochin/actions/runs/47046425781)
+and the branch-push run. Source checkpoint `ff24d77` also passed its
+[branch workflow](https://github.com/lochin-app/lochin/actions/runs/47051152002),
+including Linux race checks and the 8-service platform. Each subsequent change
+still requires its own checks; current PR status is available on
+[PR #2](https://github.com/lochin-app/lochin/pull/2).
 Prometheus/Grafana templates are supplied; monitoring servers are not deployed.
 No full-universe latency, production availability, coverage or live freshness
 target is inferred from these foundation checks.
 
+## Source-contract checkpoint verification
+
+- Passed locally: Go vet/unit checks, including HTTP fixture round trips, provider
+  failover identity, finality, pagination, faults, cancellation and privacy guards.
+- Passed: all 8 Python tests, covering the actual gateway and the new source
+  JSON Schema/fixtures. Go adds semantic/time checks beyond structural schemas.
+- Passed: a short source-boundary fuzz smoke run (20 executions); this is not a
+  long fuzz campaign or a throughput measurement. Initial statement coverage was
+  79.4% for `libs/sources` and 82.2% for `tests/fakes`.
+- Passed on `lochin-testing`: packaging, all 8 services, synthetic HTTP/schema
+  checks, and the existing/fresh-database integrity checks. The source-fixture
+  verifier exited 0. Both fake sources bind to loopback and the gateway remains
+  disconnected from synthetic observations.
+  No source credentials, raw personal fields or synthetic public projections
+  are introduced. No database migration was changed in this slice.
+- JSON decode benchmark smoke check on the local Windows/i5-12400 host:
+  107,669 ns/op, 45,603 B/op and 1,228 allocs/op for one fixture gift. This is
+  not an upstream, full-universe or production-throughput benchmark.
+- Evidence: `docs/verification/2026-12-03-source-fixtures-server.txt` and
+  [the checkpoint record](verification/2026-12-03-source-fixtures.md).
+- Reread checkpoints: §5.1, §6.2–6.3, §7.2/§7.7, §16 and §18 after the contract
+  and fixture pieces. Current Telegram docs were observed at layer 225; the
+  original plan remains unchanged. See [ADR 0003](decisions/0003-source-contracts-and-fixtures.md).
+
 ## Next work, in plan order
 
-1. Finish Phase 0 source contracts and deterministic fake Telegram/TON fixtures.
+1. Extend the first source-contract slice with recorded sanitized upstream
+   fixtures and remaining method coverage. The deterministic test servers are
+   implemented; a compatible live parser and nightly schema-drift checks are not.
 2. Complete the evidence register in [`phase-0-spikes.md`](phase-0-spikes.md).
    Authorized dedicated sessions/provider credentials are prerequisites for live
    budget measurements; do not embed credentials in this repository.

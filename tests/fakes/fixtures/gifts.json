@@ -1,0 +1,125 @@
+[
+  {
+    "schema_version": 1,
+    "source": "telegram",
+    "provider": "telegram",
+    "observed_at": "2026-12-01T00:00:10.000Z",
+    "gift_id": "5000000000000000001",
+    "slug": "FixtureBloom-1",
+    "num": 1,
+    "nft_address": "0:1111111111111111111111111111111111111111111111111111111111111111",
+    "attributes": {
+      "model": {
+        "name": "Alpha",
+        "rarity": {
+          "permille": 15
+        },
+        "document_id": "6000000000000000001"
+      },
+      "pattern": {
+        "name": "Orbit",
+        "rarity": {
+          "permille": 25
+        },
+        "document_id": "6000000000000000002"
+      },
+      "backdrop": {
+        "name": "Charcoal",
+        "rarity": {
+          "tier": "uncommon"
+        },
+        "backdrop_id": 77,
+        "colors": {
+          "center": "#2c2c2c",
+          "edge": "#0b0b0b",
+          "pattern": "#4a4a4a",
+          "text": "#ffffff"
+        }
+      }
+    },
+    "crafted": false,
+    "burned": false
+  },
+  {
+    "schema_version": 1,
+    "source": "telegram",
+    "provider": "telegram",
+    "observed_at": "2026-12-01T00:00:10.000Z",
+    "gift_id": "5000000000000000001",
+    "slug": "FixtureBloom-2",
+    "num": 2,
+    "nft_address": "0:2222222222222222222222222222222222222222222222222222222222222222",
+    "attributes": {
+      "model": {
+        "name": "Beta",
+        "rarity": {
+          "tier": "rare"
+        },
+        "document_id": "6000000000000000003"
+      },
+      "pattern": {
+        "name": "Orbit",
+        "rarity": {
+          "permille": 25
+        },
+        "document_id": "6000000000000000002"
+      },
+      "backdrop": {
+        "name": "Charcoal",
+        "rarity": {
+          "tier": "uncommon"
+        },
+        "backdrop_id": 77,
+        "colors": {
+          "center": "#2c2c2c",
+          "edge": "#0b0b0b",
+          "pattern": "#4a4a4a",
+          "text": "#ffffff"
+        }
+      }
+    },
+    "crafted": true,
+    "burned": false
+  },
+  {
+    "schema_version": 1,
+    "source": "telegram",
+    "provider": "telegram",
+    "observed_at": "2026-12-01T00:00:10.000Z",
+    "gift_id": "5000000000000000001",
+    "slug": "FixtureBloom-3",
+    "num": 3,
+    "nft_address": null,
+    "attributes": {
+      "model": {
+        "name": "Alpha",
+        "rarity": {
+          "permille": 15
+        },
+        "document_id": "6000000000000000001"
+      },
+      "pattern": {
+        "name": "Orbit",
+        "rarity": {
+          "permille": 25
+        },
+        "document_id": "6000000000000000002"
+      },
+      "backdrop": {
+        "name": "Charcoal",
+        "rarity": {
+          "tier": "uncommon"
+        },
+        "backdrop_id": 77,
+        "colors": {
+          "center": "#2c2c2c",
+          "edge": "#0b0b0b",
+          "pattern": "#4a4a4a",
+          "text": "#ffffff"
+        }
+      }
+    },
+    "crafted": false,
+    "burned": true
+  }
+]

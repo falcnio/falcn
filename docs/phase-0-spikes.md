@@ -6,13 +6,15 @@ replace measurements on upstream sources or the target datasets.
 The first normalized source contracts and synthetic Telegram/TON fixture servers
 are implemented. They support credential-free contract/failure tests, not live
 budget or protocol measurements. Current Telegram docs were observed at layer
-225; see [ADR 0003](decisions/0003-source-contracts-and-fixtures.md). A pinned live
-schema and recorded, sanitized source fixtures are still required.
+225; see [ADR 0003](decisions/0003-source-contracts-and-fixtures.md). The next
+slice pins official schema metadata and checks drift; recorded sanitized wire
+fixtures and compatible live parsers are still required. The pin deliberately
+does not invent a layer number absent from the JSON source.
 
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
-| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Not run; provision dedicated authorized sessions and API credentials through encrypted storage |
-| B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | Not run; official provider keys and a current source/contract review required |
+| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Not run; app credentials configured externally; interactive memory-only connection probe prepared; four authorized encrypted persistent sessions remain open |
+| B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | One Toncenter connection smoke check passed (HTTP 200, one row, aggregates only); decoding, budgets, comparison, mapping and share still unmeasured; TonAPI key still needed |
 | C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
 | D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |
 | E — Compliance | Current terms review, data inventory, media rights, brand checks and privacy decisions | Initial data-boundary ADR written; legal/media and external name checks remain open |
@@ -28,7 +30,7 @@ ingestion order is not event-time order, and late events can arrive after a UTC
 cut. Define a consistent commit watermark, an event-time cutoff, late-arrival
 policy and catalog-wide events before promising snapshot replay equivalence.
 
-Next development sequence: finish the source contracts and fake source fixtures;
+Next development sequence: extend source contracts with sanitized wire fixtures;
 measure A/B with authorized credentials; establish normalization, transactional
 sequence allocation and idempotent projectors; connect catalog/item coverage;
 then proceed to the Phase 1 search/API/web slice. Reread the relevant plan

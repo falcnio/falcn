@@ -1,0 +1,111 @@
+# Phase 0 source checks
+
+These are bounded connection and schema checks, not live ingest or the completed
+Spike A/B measurements. Raw source responses, wallet addresses and account data
+are never written by these tools. Keep the gateway disconnected until the typed
+parser, encryption/privacy boundary and durable event path exist.
+
+## Telegram schema pin and drift
+
+The public [machine-readable schema](https://core.telegram.org/schema/json) is
+reduced to the constructors/methods in `api/upstream/telegram-watchlist.json`.
+The pin contains complete selected TL signatures, not gift/user records. It
+includes all concrete variants of watched result types, so a new rarity or
+gift variant triggers review. `starGiftAttributeOriginalDetails` is excluded;
+this metadata exclusion does not implement the future runtime privacy filter.
+
+```sh
+python ops/telegram_schema_watch.py verify
+python ops/telegram_schema_watch.py check --report report.json --candidate candidate.json
+```
+
+`verify` is offline and runs in CI. `check` makes one bounded public request;
+exit 0 means unchanged, 1 means drift, and 2 means unavailable/invalid input.
+Ordered parameters, flag bits, type IDs, return types and union membership are
+compared. JSON formatting, symbol ordering and unrelated symbols are ignored.
+Outputs cannot overwrite the inputs. A failed fetch never accepts a new pin.
+
+The nightly workflow runs at 02:17 UTC and is manually dispatchable on `main`
+after merge. Reports and drift candidates are retained as workflow artifacts
+for 30 days. Drift/unavailability fails the run. When the organization allows
+Actions-created PRs and repository variable `LOCHIN_SCHEMA_AUTOPR=true`, drift
+also opens a draft PR and dispatches foundation checks for its branch. Bot PRs
+are never approved or merged by this workflow. Previously closed candidates
+remain closed; an existing branch without a PR requires maintainer review.
+
+Review the upstream definitions, parser changes and sanitized fixtures before
+accepting a candidate. Missing required-field contracts deliberately fail offline
+verification until both code and watchlist are reviewed. To repin explicitly:
+
+```sh
+python ops/telegram_schema_watch.py pin --input reviewed-upstream-schema.json
+python ops/telegram_schema_watch.py verify
+```
+
+The public JSON endpoint does not publish a layer number. Content hashes and
+retrieval time identify the baseline; client-library layer numbers are recorded
+separately and do not prove protocol compatibility.
+
+## Protected development credentials
+
+The temporary development configuration lives outside the checkout:
+`%LOCALAPPDATA%\Lochin\secrets\dev-credentials.json` on Windows. Its directory
+has an owner-only ACL. Linux defaults to `~/.config/lochin/secrets/` and needs
+owner-only directory/file permissions. No file was copied to the test server,
+source archive, containers or GitHub. The existing AWS secret was not overwritten,
+and no cross-account IAM access was configured.
+
+Configuration shape (placeholders only):
+
+```json
+{
+  "schema_version": 1,
+  "telegram": {"api_id": "API_ID", "api_hash": "API_HASH"},
+  "chain": {"provider": "toncenter", "api_key": "TONCENTER_KEY"}
+}
+```
+
+Use `--credentials` for an external path. The tool refuses credentials inside
+the checkout. Supply no credential values on a command line or in reports.
+
+## Toncenter connection
+
+```powershell
+python ops/probe_sources.py toncenter
+```
+
+One HTTPS request goes directly to `toncenter.com` using `X-API-Key`, with a
+15-second socket timeout, a 1 MiB response ceiling, no redirect and no retry.
+The fixed v3 transfer query uses `limit=1`. Only HTTP status, elapsed time and
+row count are emitted; all response data and error bodies are discarded.
+`--report <path>` optionally stores these aggregates. A 200 response with an
+empty list confirms connectivity, not completeness. It also does not establish
+the account's rate tier because this endpoint permits limited anonymous reads.
+
+References: [v3 overview](https://docs.ton.org/ecosystem/api/toncenter/v3/overview)
+and [NFT transfers/authentication](https://docs.ton.org/api/v3/nfts/get-nft-transfers).
+
+## Interactive Telegram catalog connection
+
+The app API ID/hash are configured, but account authorization still needs a
+dedicated Telegram account. Run this yourself in a terminal:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-probes.txt
+.\.venv\Scripts\python.exe ops/probe_sources.py telegram
+```
+
+The phone, login code and optional 2FA password are entered at hidden terminal
+prompts. Do not send them in chat. The probe uses Telethon's `MemorySession`,
+disables entity persistence and updates, calls `payments.getStarGifts(hash=0)`
+once, emits only count/timing/client layer, then attempts to log out. A report
+explicitly distinguishes confirmed and unconfirmed logout. No session file or
+session string is exported. It stops on flood waits without sleeping/retrying.
+Interactive login has not been performed by the agent.
+
+This transient probe does not provision the four persistent dedicated sessions
+needed for Spike A. Session encryption/lifecycle, compatible sanitized wire
+fixtures, per-method budgets and the production adapter remain separate work.
+
+References: [Telethon session storage](https://docs.telethon.dev/en/stable/concepts/sessions.html)
+and [Telegram catalog method](https://core.telegram.org/method/payments.getStarGifts).

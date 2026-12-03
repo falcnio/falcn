@@ -1,0 +1,2 @@
+# Optional interactive Telegram connection check; never installed in containers.
+Telethon==1.46.0

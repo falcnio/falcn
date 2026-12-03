@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "status": "unchanged",
+  "checked_at": "2026-12-03T07:15:10Z",
+  "source_url": "https://core.telegram.org/schema/json",
+  "pinned_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "current_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "current_source_sha256": "41184a3013dc6494beced0b5e033fa5bf43a149047dca362b9af51606254f46e",
+  "symbol_count": 38,
+  "changes": [],
+  "contract_violations": []
+}

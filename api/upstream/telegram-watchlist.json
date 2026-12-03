@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "source_url": "https://core.telegram.org/schema/json",
+  "methods": [
+    "payments.getStarGifts",
+    "payments.getResaleStarGifts",
+    "payments.getUniqueStarGift",
+    "payments.getUniqueStarGiftValueInfo",
+    "payments.getStarGiftAuctionState",
+    "fragment.getCollectibleInfo",
+    "upload.getFile"
+  ],
+  "constructors": ["document"],
+  "result_types": [
+    "StarGift",
+    "StarGiftAttribute",
+    "StarGiftAttributeRarity",
+    "payments.StarGifts",
+    "payments.UniqueStarGift",
+    "payments.ResaleStarGifts",
+    "payments.UniqueStarGiftValueInfo",
+    "payments.StarGiftAuctionState",
+    "StarGiftAuctionState",
+    "StarGiftAttributeCounter",
+    "StarGiftAttributeId",
+    "StarsAmount",
+    "fragment.CollectibleInfo",
+    "InputStarGiftAuction",
+    "InputCollectible"
+  ],
+  "excluded_constructors": {
+    "starGiftAttributeOriginalDetails": "Discard this private attribute before persistence; no sender, recipient or message values belong in Lochin."
+  },
+  "required_fields": {
+    "method:payments.getStarGifts": {"hash": "int"},
+    "method:payments.getUniqueStarGift": {"slug": "string"},
+    "constructor:starGiftUnique": {
+      "id": "long",
+      "gift_id": "long",
+      "slug": "string",
+      "num": "int",
+      "attributes": "Vector<StarGiftAttribute>",
+      "availability_issued": "int",
+      "availability_total": "int",
+      "gift_address": "flags.3?string",
+      "burned": "flags.14?true",
+      "crafted": "flags.15?true"
+    },
+    "constructor:starGiftAttributeModel": {"name": "string", "document": "Document", "rarity": "StarGiftAttributeRarity"},
+    "constructor:starGiftAttributePattern": {"name": "string", "document": "Document", "rarity": "StarGiftAttributeRarity"},
+    "constructor:starGiftAttributeBackdrop": {"backdrop_id": "int", "center_color": "int", "edge_color": "int", "pattern_color": "int", "text_color": "int", "rarity": "StarGiftAttributeRarity"},
+    "constructor:starGiftAttributeRarity": {"permille": "int"},
+    "constructor:document": {"id": "long", "access_hash": "long", "file_reference": "bytes", "mime_type": "string", "size": "long", "dc_id": "int"}
+  }
+}

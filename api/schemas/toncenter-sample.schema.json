@@ -1,0 +1,376 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:toncenter-sample:v1",
+  "title": "Sanitized Toncenter NFT sample",
+  "description": "Public asset-fact wire projection. Provider-reported inclusion is not a cryptographic proof; no wallet identities, message bodies or ownership events are retained.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-toncenter-v1",
+        "recorded-toncenter-v1"
+      ]
+    },
+    "privacy": {
+      "const": "asset-facts-only-v1"
+    },
+    "calls": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Call"
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "snapshot": {
+      "$ref": "#/$defs/Snapshot"
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "facts": {
+      "$ref": "#/$defs/Facts"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "calls",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "$defs": {
+    "Transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tx_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lt": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+        },
+        "collection_address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "event_time_unix": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "aborted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tx_hash",
+        "lt",
+        "nft_address",
+        "collection_address",
+        "event_time_unix",
+        "aborted"
+      ]
+    },
+    "Incoming": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "hash": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "destination_matches_account": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "opcode": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bounced": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "hash",
+        "destination_matches_account",
+        "opcode",
+        "bounced"
+      ]
+    },
+    "Transaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tx_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lt": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$"
+        },
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+        },
+        "event_time_unix": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "aborted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "mc_seqno": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 4294967295
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "incoming": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Incoming"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "emulated": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "tx_hash",
+        "lt",
+        "nft_address",
+        "event_time_unix",
+        "aborted",
+        "mc_seqno",
+        "incoming",
+        "emulated"
+      ]
+    },
+    "Head": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workchain": {
+          "const": -1
+        },
+        "seqno": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4294967295
+        },
+        "root_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "workchain",
+        "seqno",
+        "root_hash"
+      ]
+    },
+    "Call": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "enum": [
+            "/api/v3/nft/transfers",
+            "/api/v3/transactions",
+            "/api/v3/masterchainInfo"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "endpoint",
+        "observed_at",
+        "elapsed_ms"
+      ]
+    },
+    "Facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "msg_index": {
+          "enum": [
+            0,
+            null
+          ]
+        },
+        "finality": {
+          "enum": [
+            "final",
+            null
+          ]
+        },
+        "observation_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "enum": [
+            "transaction_unavailable",
+            "execution_or_message_unavailable",
+            "masterchain_inclusion_unavailable",
+            "provider_masterchain_inclusion"
+          ]
+        }
+      },
+      "required": [
+        "msg_index",
+        "finality",
+        "observation_id",
+        "reason"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "msg_index": {
+              "const": 0
+            },
+            "finality": {
+              "const": "final"
+            },
+            "observation_id": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "reason": {
+              "const": "provider_masterchain_inclusion"
+            }
+          }
+        },
+        {
+          "properties": {
+            "finality": {
+              "type": "null"
+            },
+            "observation_id": {
+              "type": "null"
+            },
+            "reason": {
+              "enum": [
+                "transaction_unavailable",
+                "execution_or_message_unavailable",
+                "masterchain_inclusion_unavailable"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transfer": {
+          "$ref": "#/$defs/Transfer"
+        },
+        "transaction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transaction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "head": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Head"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "transfer",
+        "transaction",
+        "head"
+      ]
+    }
+  }
+}

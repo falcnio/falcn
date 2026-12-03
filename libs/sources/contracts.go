@@ -190,7 +190,16 @@ func (t Transfer) ObservationID() (string, error) {
 	if t.Validate(t.ObservedAt) != nil {
 		return "", ErrInvalidObservation
 	}
-	key := t.TxHash + ":" + t.LT + ":" + strconv.FormatUint(uint64(t.MsgIndex), 10) + ":" + string(t.Finality)
+	return TONObservationID(t.TxHash, t.LT, t.MsgIndex, t.Finality)
+}
+
+// TONObservationID is shared by provider adapters after verifying coordinates.
+// It does not certify an ownership payload or publish a durable event.
+func TONObservationID(txHash, lt string, msgIndex uint32, finality events.Finality) (string, error) {
+	if !lowerHex(txHash, 64) || !unsignedDecimal(lt, 64) || lt == "0" || finality != events.Pending && finality != events.Final {
+		return "", ErrInvalidObservation
+	}
+	key := txHash + ":" + lt + ":" + strconv.FormatUint(uint64(msgIndex), 10) + ":" + string(finality)
 	return events.ID("ton", key)
 }
 

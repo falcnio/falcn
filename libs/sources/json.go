@@ -13,14 +13,7 @@ const MaxObservationBytes = 1 << 20
 // DecodeObject is the closed, bounded JSON boundary used by adapters and the
 // fixture transport. Error messages never echo untrusted payloads or field names.
 func DecodeObject(data []byte, target any, required, nullable []string, optional ...string) error {
-	if len(data) > MaxObservationBytes || !utf8.Valid(data) {
-		return ErrInvalidObservation
-	}
-	tokens := json.NewDecoder(bytes.NewReader(data))
-	if uniqueValue(tokens, 0) != nil {
-		return ErrInvalidObservation
-	}
-	if _, err := tokens.Token(); err != io.EOF {
+	if ValidateJSON(data) != nil {
 		return ErrInvalidObservation
 	}
 	var fields map[string]json.RawMessage
@@ -32,38 +25,35 @@ func DecodeObject(data []byte, target any, required, nullable []string, optional
 		if !allowed {
 			return ErrInvalidObservation
 		}
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			allowedNull := false
-			for _, field := range nullable {
-				if field == name {
-					allowedNull = true
-				}
-			}
-			if !allowedNull {
-				return ErrInvalidObservation
-			}
+		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) && !slices.Contains(nullable, name) {
+			return ErrInvalidObservation
 		}
 	}
 	for _, name := range required {
-		value, exists := fields[name]
-		if !exists {
+		if _, exists := fields[name]; !exists {
 			return ErrInvalidObservation
-		}
-		if bytes.Equal(bytes.TrimSpace(value), []byte("null")) {
-			allowed := false
-			for _, field := range nullable {
-				if field == name {
-					allowed = true
-				}
-			}
-			if !allowed {
-				return ErrInvalidObservation
-			}
 		}
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.DisallowUnknownFields()
 	if decoder.Decode(target) != nil {
+		return ErrInvalidObservation
+	}
+	return nil
+}
+
+// ValidateJSON enforces the shared byte/depth/UTF-8/duplicate-key boundary.
+// Provider adapters must additionally select and validate consumed field names.
+func ValidateJSON(data []byte) error {
+	if len(data) > MaxObservationBytes || !utf8.Valid(data) {
+		return ErrInvalidObservation
+	}
+	tokens := json.NewDecoder(bytes.NewReader(data))
+	tokens.UseNumber()
+	if uniqueValue(tokens, 0) != nil {
+		return ErrInvalidObservation
+	}
+	if _, err := tokens.Token(); err != io.EOF {
 		return ErrInvalidObservation
 	}
 	return nil

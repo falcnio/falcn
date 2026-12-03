@@ -7,7 +7,9 @@ Date: 2026-12-03 (Asia/Tashkent). Branch: `feat/source-contracts-fixtures`.
 Authenticated account `hamroqulovv` has admin access to `lochin-app`.
 The private repository is [lochin-app/lochin](https://github.com/lochin-app/lochin).
 The plan/bootstrap commit is `c0bbbd4`; the foundation commit is `4b0625e`.
-[PR #1](https://github.com/lochin-app/lochin/pull/1) remains open for review.
+[PR #1](https://github.com/lochin-app/lochin/pull/1) was merged on 2026-12-03 as
+`6f67aa4`. [The follow-up PR #2](https://github.com/lochin-app/lochin/pull/2)
+targets `main` and contains the source-contract checkpoint.
 Its Windows, Ubuntu and platform checks passed on both push and pull-request
 runs, including [the PR workflow](https://github.com/lochin-app/lochin/actions/runs/47046425781).
 
@@ -30,8 +32,11 @@ local Intel i5-12400, reported 2,077 iterations, 107,669 ns/op, 5.23 MB/s,
 gift. These values describe this JSON correctness prototype, not live API
 budgets, the final event codec, filter latency or a production acceptance gate.
 
-The source-step PR must have its own CI checks; the foundation's successful run
-does not validate later changes. No upstream spike is marked complete.
+The source checkpoint `ff24d77` passed its own
+[branch CI run](https://github.com/lochin-app/lochin/actions/runs/47051152002):
+Windows/Ubuntu unit and contract jobs, the Linux race detector and the 8-service
+platform job. The current PR head still needs its own checks after changes.
+No upstream spike is marked complete.
 
 ## Authorized Ubuntu server
 

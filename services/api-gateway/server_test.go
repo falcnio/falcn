@@ -1,0 +1,136 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/lochin-app/lochin/libs/coverage"
+)
+
+type fixtureSource struct{ fail bool }
+
+func (s fixtureSource) Ready(context.Context) error {
+	if s.fail {
+		return errors.New("private provider error including a secret")
+	}
+	return nil
+}
+func (s fixtureSource) Coverage(context.Context) (CoverageSnapshot, error) {
+	report, err := coverage.Calculate(time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), []coverage.Collection{{ID: "fixture", Issued: 3, KnownNums: []uint32{1, 3, 3, 4}}})
+	return CoverageSnapshot{Report: report, IndexSeq: 42, LagMS: 120}, err
+}
+
+func request(s http.Handler, method, path string) *httptest.ResponseRecorder {
+	w := httptest.NewRecorder()
+	s.ServeHTTP(w, httptest.NewRequest(method, path, nil))
+	return w
+}
+
+func TestFoundationDoesNotClaimDataReadiness(t *testing.T) {
+	s := New(Options{})
+	for path, status := range map[string]int{"/health/live": 200, "/health/ready": 503, "/v1/status": 200, "/v1/coverage": 503, "/v1/items": 404} {
+		w := request(s, "GET", path)
+		if w.Code != status {
+			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
+		}
+		if len(w.Header().Get("Lochin-Request-Id")) != 32 {
+			t.Fatal("missing request identity")
+		}
+		if status >= 400 && w.Header().Get("Content-Type") != "application/problem+json" {
+			t.Fatal("nonstandard problem response")
+		}
+	}
+	w := request(s, "GET", "/v1/status")
+	var status struct {
+		Status   string
+		Features map[string]bool
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &status); err != nil || status.Status != "degraded" || status.Features["live_ingestion"] {
+		t.Fatalf("false readiness: %s", w.Body.String())
+	}
+}
+
+func TestCoverageFeatureGateAndSourceFailure(t *testing.T) {
+	for _, options := range []Options{
+		{Coverage: fixtureSource{}},
+		{EnableCoverage: true},
+		{EnableCoverage: true, Coverage: fixtureSource{fail: true}},
+	} {
+		w := request(New(options), "GET", "/v1/coverage")
+		if w.Code != 503 || strings.Contains(w.Body.String(), "secret") || w.Header().Get("Retry-After") == "" {
+			t.Fatalf("%d %s", w.Code, w.Body.String())
+		}
+	}
+	s := New(Options{EnableCoverage: true, Coverage: fixtureSource{}})
+	w := request(s, "GET", "/v1/coverage")
+	var report coverage.Report
+	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known != 2 || report.Totals.GapCount != 1 || w.Header().Get("Lochin-Index-Seq") != "42" {
+		t.Fatalf("%s (%v)", w.Body.String(), err)
+	}
+	if request(s, "GET", "/health/ready").Code != 200 {
+		t.Fatal("ready projection rejected")
+	}
+}
+
+func TestSchemaConditionalRequestsAndMethods(t *testing.T) {
+	s := New(Options{})
+	w := request(s, "GET", "/v1/schema")
+	if !json.Valid(w.Body.Bytes()) || w.Header().Get("ETag") == "" {
+		t.Fatal("invalid schema")
+	}
+	for _, tag := range []string{w.Header().Get("ETag"), "W/" + w.Header().Get("ETag"), `"old", ` + w.Header().Get("ETag"), "*"} {
+		r := httptest.NewRequest("GET", "/v1/schema", nil)
+		r.Header.Set("If-None-Match", tag)
+		conditional := httptest.NewRecorder()
+		s.ServeHTTP(conditional, r)
+		if conditional.Code != 304 || conditional.Body.Len() != 0 {
+			t.Fatal("conditional request failed")
+		}
+	}
+	w = request(s, "POST", "/v1/status")
+	if w.Code != 405 || w.Header().Get("Allow") != "GET, HEAD" {
+		t.Fatalf("%d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestConcurrentMetricsHaveBoundedLabels(t *testing.T) {
+	s := New(Options{})
+	var group sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		group.Go(func() { request(s, "GET", "/health/live"); request(s, "GET", "/unknown-private-user-id") })
+	}
+	group.Wait()
+	w := request(s, "GET", "/metrics")
+	if strings.Contains(w.Body.String(), "unknown-private-user-id") || !strings.Contains(w.Body.String(), `route="GET /health/live",status="200"} 20`) {
+		t.Fatalf("unsafe or incorrect metrics: %s", w.Body.String())
+	}
+}
+
+func TestBodylessHeadOverHTTP(t *testing.T) {
+	server := httptest.NewServer(New(Options{}))
+	defer server.Close()
+	resp, err := server.Client().Head(server.URL + "/v1/status")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var buf [1]byte
+	if n, _ := resp.Body.Read(buf[:]); n != 0 || resp.StatusCode != 200 {
+		t.Fatal("HEAD returned a body")
+	}
+}
+
+func BenchmarkLiveness(b *testing.B) {
+	s := New(Options{})
+	b.ReportAllocs()
+	for b.Loop() {
+		request(s, "GET", "/health/live")
+	}
+}

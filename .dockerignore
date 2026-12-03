@@ -1,0 +1,8 @@
+*
+!go.mod
+!api/
+!api/**
+!libs/
+!libs/**
+!services/
+!services/**

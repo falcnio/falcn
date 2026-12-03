@@ -1,0 +1,1046 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "info": {
+    "title": "Lochin API",
+    "version": "0.1.0",
+    "description": "Phase 0 foundation only. Live data, search, media, partner feeds and writes are not implemented. No data source is connected by default. Planned endpoints are added with their implementation, rather than presented as working APIs."
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8080",
+      "description": "Local development"
+    }
+  ],
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "getLiveness",
+        "summary": "Process liveness; does not imply data readiness.",
+        "responses": {
+          "200": {
+            "description": "Process is alive.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headLiveness",
+        "summary": "Headers only. Process liveness; does not imply data readiness.",
+        "responses": {
+          "200": {
+            "description": "Process is alive.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Liveness"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "getReadiness",
+        "summary": "Projection readiness. Returns 503 in the unconnected foundation.",
+        "responses": {
+          "200": {
+            "description": "Projection is ready.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headReadiness",
+        "summary": "Headers only. Projection readiness. Returns 503 in the unconnected foundation.",
+        "responses": {
+          "200": {
+            "description": "Projection is ready.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Readiness"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/status": {
+      "get": {
+        "operationId": "getStatus",
+        "summary": "Implemented capabilities and current availability.",
+        "responses": {
+          "200": {
+            "description": "Service state. Degraded is explicit when projections are absent.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headStatus",
+        "summary": "Headers only. Implemented capabilities and current availability.",
+        "responses": {
+          "200": {
+            "description": "Service state. Degraded is explicit when projections are absent.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/coverage": {
+      "get": {
+        "operationId": "getCoverage",
+        "summary": "Distinct known items within issued supply; null ratio for an empty universe.",
+        "responses": {
+          "200": {
+            "description": "Consistent coverage observation.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Lochin-Index-Seq": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Lochin-Index-Lag-Ms": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Coverage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headCoverage",
+        "summary": "Headers only. Distinct known items within issued supply; null ratio for an empty universe.",
+        "responses": {
+          "200": {
+            "description": "Consistent coverage observation.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Lochin-Index-Seq": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "Lochin-Index-Lag-Ms": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Coverage"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/schema": {
+      "get": {
+        "operationId": "getSchema",
+        "summary": "This OpenAPI document, with conditional GET support.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 JSON.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "openapi",
+                    "info",
+                    "paths"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The supplied ETag matches.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headSchema",
+        "summary": "Headers only. This OpenAPI document, with conditional GET support.",
+        "parameters": [
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.1 JSON.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "openapi",
+                    "info",
+                    "paths"
+                  ]
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "The supplied ETag matches.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "getMetrics",
+        "summary": "Prometheus process and HTTP counters; keep on a private network.",
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "head": {
+        "operationId": "headMetrics",
+        "summary": "Headers only. Prometheus process and HTTP counters; keep on a private network.",
+        "responses": {
+          "200": {
+            "description": "Prometheus text exposition.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              }
+            },
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "RFC 9457 problem.",
+            "headers": {
+              "Lochin-Request-Id": {
+                "description": "Server-generated request identifier.",
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{32}$"
+                }
+              },
+              "Retry-After": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Seconds before retrying a temporarily unavailable service."
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Liveness": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "Readiness": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "const": "ready"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "Status": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "ok",
+              "degraded"
+            ]
+          },
+          "mode": {
+            "const": "foundation"
+          },
+          "version": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "coverage": {
+                "type": "boolean"
+              },
+              "live_ingestion": {
+                "const": false
+              },
+              "search": {
+                "const": false
+              },
+              "media_mirroring": {
+                "const": false
+              }
+            },
+            "required": [
+              "coverage",
+              "live_ingestion",
+              "search",
+              "media_mirroring"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "mode",
+          "version",
+          "as_of",
+          "features"
+        ]
+      },
+      "Coverage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "totals": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "collections": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "issued": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "known": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "coverage_ratio": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 1
+              },
+              "gap_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "collections",
+              "issued",
+              "known",
+              "coverage_ratio",
+              "gap_count"
+            ]
+          },
+          "collections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CollectionCoverage"
+            }
+          }
+        },
+        "required": [
+          "as_of",
+          "totals",
+          "collections"
+        ]
+      },
+      "CollectionCoverage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "issued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "coverage_ratio": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1
+          },
+          "gap_count": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "last_full_reconcile_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "issued",
+          "known",
+          "coverage_ratio",
+          "gap_count",
+          "last_full_reconcile_at"
+        ]
+      },
+      "Problem": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri"
+          },
+          "title": {
+            "type": "string"
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z_]+$"
+          },
+          "request_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{32}$"
+          }
+        },
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code",
+          "request_id"
+        ]
+      }
+    }
+  }
+}

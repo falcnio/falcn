@@ -1,0 +1,19 @@
+groups:
+  - name: lochin-foundation
+    rules:
+      - alert: LochinGatewayDown
+        expr: up{job="lochin-gateway"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: Gateway cannot be scraped
+          runbook: ops/runbooks/foundation.md
+      - alert: LochinProjectionUnavailable
+        expr: lochin_projection_ready == 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Projection unavailable (expected in the Phase 0 foundation)
+          runbook: ops/runbooks/foundation.md

@@ -31,6 +31,6 @@ Neither tool persists raw source or account payloads.
 One successful Toncenter request is connectivity evidence, not provider budget,
 authorization tier, chain-decoder correctness or gift coverage. The subsequent
 user-run Telegram connection returned a catalog count and confirmed logout;
-four persistent encrypted sessions remain outstanding, as do all complete
-Phase 0 spikes. No new public API routes or storage migrations are
+four persistent encrypted sessions remain outstanding, and every full
+Phase 0 spike remains open. No new public API routes or storage migrations are
 introduced. See the [source-check runbook](../../ops/runbooks/source-checks.md).

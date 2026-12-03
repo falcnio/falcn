@@ -167,8 +167,8 @@ See the [decision records](decisions/0001-foundation.md).
   `2026-12-03T07:23:38Z` was `unavailable`, with zero catalog requests and
   `logout=not_needed`. The cause was not exposed by the first helper version;
   allow-listed error codes and operation stages were added, with a mock regression
-  check that exception text and private values cannot enter reports. Successful
-  interactive authorization then succeeded in the user's terminal at
+  check that exception text and private values cannot enter reports. Interactive
+  authorization then succeeded in the user's terminal at
   `2026-12-03T07:27:05Z`: one catalog request, 151 returned entries, 558.53 ms,
   confirmed logout. See [the user-run aggregate result](verification/2026-12-03-telegram-connection.json).
   This is one list response, not a measured full universe or sustained budget;
@@ -181,10 +181,16 @@ See the [decision records](decisions/0001-foundation.md).
   The workflow only creates draft PRs; live drift publication is not yet verified.
 - Implementation `94688ef` passed [PR #3 CI](https://github.com/lochin-app/lochin/actions/runs/47057262529)
   on Windows, Ubuntu (including race detector) and the full 8-service platform.
-  The diagnostic refinement requires its own current-head checks.
+  The diagnostic implementation `7455bdb` also passed
+  [all three PR jobs](https://github.com/lochin-app/lochin/actions/runs/47058171134),
+  including all 21 Python contracts. Later evidence-only commits change no code;
+  their current-head status is available on [PR #3](https://github.com/lochin-app/lochin/pull/3).
 - Server verification of `94688ef` exited 0 at `2026-12-03T07:24:08Z`: 16 Python
   source/schema tests, Go vet and Linux race tests in an isolated SDK container,
   deployed HTTP/fixture checks, existing/fresh database integrity checks and all
   eight service port bindings. See [the server log](verification/2026-12-03-schema-watch-server.txt).
   SDK mounts contained only allow-listed Go sources; no credential file was
   uploaded. No storage migration or public route changed, and no volume was reset.
+- The diagnostic implementation `7455bdb` also passed all 17 source/schema Python
+  checks and pin verification on the server. See [the follow-up log](verification/2026-12-03-schema-watch-update-server.txt).
+  Its Go sources, public HTTP behavior and database migrations are unchanged.

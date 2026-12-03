@@ -64,7 +64,7 @@ See [the runbook](ops/runbooks/foundation.md) and
 
 ## Check the work
 
-The next Phase 0 slice adds typed adapter observations and synthetic sources.
+The source-contract slice adds typed adapter observations and synthetic sources.
 They are isolated from the public gateway. To start them, enable the `fixtures`
 Compose profile and run `python ops/check-source-fixtures.py` with the development
 dependencies installed. See [the fixture runbook](ops/runbooks/source-fixtures.md).

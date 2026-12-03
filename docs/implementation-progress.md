@@ -393,3 +393,10 @@ See the [decision records](decisions/0001-foundation.md).
 - The pacing correction and recorded-report privacy checks passed all 62 local
   Python contracts, including the real HTTP/OpenAPI suite. Go, Docker application
   code and migrations are unchanged by this follow-up.
+- Corrected implementation `c575db4` passed 58 Ubuntu source/schema contracts,
+  offline report validation and an eight-start pacing check at
+  `2026-12-03T12:54:43Z` (minimum gap 334.326 ms at a 333.333 ms target, no provider
+  calls). See [the follow-up log](verification/2026-12-03-telegram-budget-update-server.txt)
+  and [its CI results](https://github.com/lochin-app/lochin/actions/runs/47110165675).
+  Later evidence-only commits change no runtime code. Current-head workflow
+  results remain available on the branch/PR; no complete Phase 0 claim is made.

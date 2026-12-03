@@ -43,6 +43,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Source connection probes | One Toncenter read returned HTTP 200; user-run memory-only Telegram probe returned 151 catalog entries and confirmed logout; aggregates only | §20.2 A/B prerequisites |
 | Bounded Telegram adapter | Constructor-ID checks, public-field selection, sanitized catalog/resale/detail sample, Python replay and Go consumer checks; nullable unavailable catalog facts | §6.2, §16, §18 |
 | Toncenter NFT fact decoder | Bounded transfer/transaction/head capture; private-field omission; exact coordinates, non-emulation and provider-reported inclusion gates; no ownership event publication | §6.3, §7.7, §16 |
+| Telegram localized values | Public value-info DTO, pinned currency units, exact minor-unit strings, v2 capture/replay and explicit unknowns; actual sample is UZS; no FX assumption | §6.2.1, §7.3 |
 
 Offers, auctions, sales, partner tables, production source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
@@ -319,4 +320,11 @@ See the [decision records](decisions/0001-foundation.md).
 - No new public route, applied migration, pricing model, FX feed or durable data
   publication is introduced. Auction/name families, richer resale observations,
   encrypted persistent sessions and full Phase 0 budget/coverage/ABI gates remain
-  open. Current-head CI and dedicated-server verification still need recording.
+  open. Implementation `4585502` passed [Windows, Ubuntu/race and full-platform CI](https://github.com/lochin-app/lochin/actions/runs/47106222224).
+  Dedicated-server verification exited 0 at `2026-12-03T12:31:49Z`: 39 Python
+  source/schema checks, v2 recorded replay, Go vet/race in a network-disabled
+  SDK container, full image builds, existing/fresh database integrity and all
+  eight loopback service bindings. See [the server log](verification/2026-12-03-telegram-values-server.txt).
+  No credentials or sessions were uploaded and no volume was reset. Later
+  evidence-only commits change no code; [PR #6](https://github.com/lochin-app/lochin/pull/6)
+  retains current-head results.

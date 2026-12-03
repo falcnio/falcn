@@ -508,6 +508,57 @@ func TestDiscoveryBundleDigestAndClosedReplay(t *testing.T) {
 	}
 }
 
+func TestDiscoveryBundleRejectsDatasetRelabelingInBothDirections(t *testing.T) {
+	for _, fixture := range []struct {
+		name             string
+		referenceDataset string
+		validDataset     string
+		wrongDataset     string
+	}{
+		{
+			name:             "synthetic reference cannot become recorded evidence",
+			referenceDataset: "synthetic-telegram-gift-reference-v1",
+			validDataset:     "synthetic-toncenter-gift-discovery-v1",
+			wrongDataset:     "recorded-toncenter-gift-discovery-v1",
+		},
+		{
+			name:             "recorded reference cannot become synthetic evidence",
+			referenceDataset: "recorded-telegram-gift-reference-v1",
+			validDataset:     "recorded-toncenter-gift-discovery-v1",
+			wrongDataset:     "synthetic-toncenter-gift-discovery-v1",
+		},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			base := sampleDiscoveryBundle(t)
+			snapshot := base.Snapshot
+			snapshot.Reference.Dataset = fixture.referenceDataset
+			bundle, err := NewDiscoveryBundle(snapshot, base.Calls, fixture.validDataset)
+			if err != nil {
+				t.Fatal("valid dataset pair rejected:", err)
+			}
+			digest := bundle.SnapshotHash
+			bundle.Dataset = fixture.wrongDataset
+			if bundle.SnapshotHash != digest || bundle.SnapshotHash != discoveryHash(bundle.Snapshot) {
+				t.Fatal("test changed snapshot evidence when mutating only the root label")
+			}
+			if err := bundle.Validate(); err == nil {
+				t.Fatal("mismatched root/reference dataset labels accepted")
+			}
+			data, err := json.Marshal(bundle)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var replay DiscoveryBundle
+			if err := json.Unmarshal(data, &replay); err == nil {
+				t.Fatal("root-only dataset mutation replayed with an unchanged snapshot digest")
+			}
+			if _, err := NewDiscoveryBundle(snapshot, base.Calls, fixture.wrongDataset); err == nil {
+				t.Fatal("constructor accepted a mismatched root/reference dataset pair")
+			}
+		})
+	}
+}
+
 func TestCommittedDiscoveryBundlesReplay(t *testing.T) {
 	paths, _ := filepath.Glob("../../tests/fixtures/gift-discovery/*.json")
 	if len(paths) == 0 {

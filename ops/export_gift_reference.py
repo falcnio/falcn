@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sys
 
-from capture_telegram import Adapter, AdapterError, MAX_BUNDLE_BYTES, load_bundle, replay
+from capture_telegram import Adapter, AdapterError, MAX_BUNDLE_BYTES, load_bundle_bytes, replay
 
 MAX_REFERENCE_BYTES = 65536
 
@@ -21,10 +21,8 @@ def read_source(path):
 
 def export_reference(source, slug):
     data = read_source(source)
-    bundle = load_bundle(source)
-    # Refuse a source changed during validation rather than hashing different bytes.
-    if read_source(source) != data:
-        raise AdapterError()
+    # Parse and hash the same immutable buffer, even if the source path changes.
+    bundle = load_bundle_bytes(data)
     observations = replay(bundle, Adapter())
     resale, detail = observations[1:3]
     resale_wire, detail_wire = (record["wire"] for record in bundle["records"][1:3])

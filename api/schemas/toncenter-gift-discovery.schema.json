@@ -74,6 +74,43 @@
     "snapshot_sha256",
     "facts"
   ],
+  "if": {
+    "properties": {
+      "dataset": {
+        "const": "recorded-toncenter-gift-discovery-v1"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "snapshot": {
+        "properties": {
+          "reference": {
+            "properties": {
+              "dataset": {
+                "const": "recorded-telegram-gift-reference-v1"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "snapshot": {
+        "properties": {
+          "reference": {
+            "properties": {
+              "dataset": {
+                "const": "synthetic-telegram-gift-reference-v1"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
   "$defs": {
     "UTC": {
       "type": "string",

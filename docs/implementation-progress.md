@@ -448,3 +448,9 @@ See the [decision records](decisions/0001-foundation.md).
   collection-member proof, on-chain share or production freshness is claimed.
   Provider comparison, sale/auction/P2P decoding and remaining Spike B/Phase 0
   gates remain open. Credentials stay outside the source and containers.
+- Final evidence-integrity review added same-buffer source hashing/parsing, so
+  replacing a path between reads cannot split provenance from facts. Go and JSON
+  Schema replay also enforce matching recorded/synthetic labels in the bundle
+  and its reference. Deterministic file-replacement and relabeling regressions
+  pass. All 80 local Python contracts and final Go vet/tests pass; the recorded
+  provider fixtures are unchanged and no extra live requests were made.

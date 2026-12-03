@@ -200,6 +200,9 @@ func (b DiscoveryBundle) Validate() error {
 		b.Privacy != "asset-binding-facts-only-v1" || b.SnapshotHash != discoveryHash(b.Snapshot) || b.Calls == nil {
 		return ErrInvalid
 	}
+	if (b.Dataset == "recorded-toncenter-gift-discovery-v1") != (b.Snapshot.Reference.Dataset == "recorded-telegram-gift-reference-v1") {
+		return ErrInvalid
+	}
 	facts, err := DiscoverFacts(b.Snapshot)
 	want, _ := json.Marshal(facts)
 	got, _ := json.Marshal(b.Facts)

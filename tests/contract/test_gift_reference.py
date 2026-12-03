@@ -12,7 +12,7 @@ from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "ops"))
-from capture_telegram import Adapter, AdapterError, MAX_BUNDLE_BYTES, bundle_digest
+from capture_telegram import Adapter, AdapterError, MAX_BUNDLE_BYTES, bundle_digest, load_bundle_bytes
 import export_gift_reference as exporter
 from test_telegram_adapter import synthetic_bundle
 
@@ -57,6 +57,44 @@ class GiftReferenceTests(unittest.TestCase):
             for slug in ("fixturebloom-1", "Fixturebloom-1", "FixtureBloom-2", "FixtureBloom-01", "FixtureBloom"):
                 with self.subTest(slug=slug), self.assertRaises(AdapterError):
                     exporter.export_reference(source, slug)
+
+    def test_source_is_read_once_so_aba_changes_cannot_split_provenance_from_facts(self):
+        original = synthetic_bundle()
+        alternate = copy.deepcopy(original)
+        for record in alternate["records"][1:3]:
+            record["wire"]["title"] = "Different public title"
+            record["wire"]["gift_address"] = "0:" + "b" * 64
+        self.refresh(alternate)
+        original_data = json.dumps(original).encode("utf-8")
+        alternate_data = json.dumps(alternate).encode("utf-8")
+        # Reopening the source would see A, then B, then A, defeating a reread
+        # equality check while allowing B facts to acquire A's provenance hash.
+        source = Path("mock-aba-source.json")
+        alternating = iter((original_data, alternate_data, original_data))
+        source_reads = []
+        real_open = Path.open
+
+        def changing_source(path, *args, **kwargs):
+            if path == source:
+                source_reads.append(path)
+                return io.BytesIO(next(alternating))
+            return real_open(path, *args, **kwargs)
+
+        with patch.object(Path, "open", new=changing_source), \
+                patch.object(exporter, "load_bundle_bytes", wraps=load_bundle_bytes) as parse:
+            reference = exporter.export_reference(source, "FixtureBloom-1")
+        self.assertEqual(source_reads, [source])
+        parse.assert_called_once()
+        self.assertIs(parse.call_args.args[0], original_data)
+        self.assertEqual(reference["source_bundle_sha256"], hashlib.sha256(original_data).hexdigest())
+        self.assertEqual(reference["source_records_sha256"], original["records_sha256"])
+        self.assertEqual(reference["title"], original["records"][2]["wire"]["title"])
+        self.assertEqual(reference["nft_address"], "0:" + "a" * 64)
+
+    def test_shared_byte_parser_retains_duplicate_and_byte_budget_checks(self):
+        for invalid in (b'{"records":[],"records":[]}', b" " * (MAX_BUNDLE_BYTES + 1), b"\xff"):
+            with self.subTest(prefix=invalid[:30]), self.assertRaises(AdapterError):
+                load_bundle_bytes(invalid)
 
     def test_resale_detail_address_mismatch_is_rejected_even_with_valid_replay_digest(self):
         for new_address in (None, "0:" + "b" * 64):

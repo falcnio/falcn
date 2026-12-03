@@ -91,6 +91,17 @@ class GiftDiscoveryTests(unittest.TestCase):
         self.assertEqual(transfer["snapshot"]["transfer"]["collection_address"], discovery["snapshot"]["collection"]["address"])
         self.assertTrue(all(value["dataset"].startswith("recorded-") for value in (reference, discovery, transfer)))
 
+    def test_recorded_and_synthetic_bundle_labels_must_match_reference_provenance(self):
+        for prefix, other in (("synthetic", "recorded"), ("recorded", "synthetic")):
+            value = sample()
+            value["dataset"] = prefix + "-toncenter-gift-discovery-v1"
+            value["snapshot"]["reference"]["dataset"] = prefix + "-telegram-gift-reference-v1"
+            with self.subTest(matching=prefix):
+                self.validator.validate(value)
+            value["dataset"] = other + "-toncenter-gift-discovery-v1"
+            with self.subTest(root_label=other, reference_label=prefix), self.assertRaises(ValidationError):
+                self.validator.validate(value)
+
     def test_private_identity_metadata_and_payload_fields_are_rejected_at_each_boundary(self):
         for location, forbidden in [
             ((), "address_book"), ((), "metadata"), (("calls", 0), "request"),

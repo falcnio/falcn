@@ -1,0 +1,543 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:source-observation:v1",
+  "title": "Lochin adapter observations v1",
+  "description": "Closed structural contracts for the first adapter slice. These are not upstream provider wire formats. Go validators additionally enforce timestamps, numeric-string ranges, same-entity references and cross-field constraints. Telegram personal identities and raw payloads are deliberately absent.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Catalog"
+    },
+    {
+      "$ref": "#/$defs/Gift"
+    },
+    {
+      "$ref": "#/$defs/Transfer"
+    },
+    {
+      "$ref": "#/$defs/TransferPage"
+    }
+  ],
+  "$defs": {
+    "RawAddress": {
+      "type": "string",
+      "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+    },
+    "Collection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "gift_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "description": "Canonical positive signed-64 decimal. The Go validator also enforces the upper bound."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "issued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "gift_id",
+        "title",
+        "issued",
+        "total"
+      ]
+    },
+    "Rarity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "permille": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "tier": {
+          "enum": [
+            "uncommon",
+            "rare",
+            "epic",
+            "legendary",
+            "",
+            null
+          ]
+        }
+      },
+      "required": [],
+      "oneOf": [
+        {
+          "required": [
+            "permille"
+          ],
+          "properties": {
+            "permille": {
+              "type": "integer"
+            },
+            "tier": {
+              "enum": [
+                "",
+                null
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "tier"
+          ],
+          "properties": {
+            "tier": {
+              "enum": [
+                "uncommon",
+                "rare",
+                "epic",
+                "legendary"
+              ]
+            },
+            "permille": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "Colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "edge": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "pattern": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        },
+        "text": {
+          "type": "string",
+          "pattern": "^#[0-9a-f]{6}$"
+        }
+      },
+      "required": [
+        "center",
+        "edge",
+        "pattern",
+        "text"
+      ]
+    },
+    "Sticker": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "rarity": {
+          "$ref": "#/$defs/Rarity"
+        },
+        "document_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "description": "Canonical positive signed-64 decimal. The Go validator also enforces the upper bound."
+        },
+        "backdrop_id": {
+          "type": "null"
+        },
+        "colors": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "name",
+        "rarity",
+        "document_id"
+      ]
+    },
+    "Backdrop": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "rarity": {
+          "$ref": "#/$defs/Rarity"
+        },
+        "document_id": {
+          "enum": [
+            "",
+            null
+          ]
+        },
+        "backdrop_id": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "colors": {
+          "$ref": "#/$defs/Colors"
+        }
+      },
+      "required": [
+        "name",
+        "rarity",
+        "backdrop_id",
+        "colors"
+      ]
+    },
+    "Attributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/Sticker"
+        },
+        "pattern": {
+          "$ref": "#/$defs/Sticker"
+        },
+        "backdrop": {
+          "$ref": "#/$defs/Backdrop"
+        }
+      },
+      "required": [
+        "model",
+        "pattern",
+        "backdrop"
+      ]
+    },
+    "Catalog": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "telegram"
+        },
+        "provider": {
+          "enum": [
+            "telegram"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "hash": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "not_modified": {
+          "type": "boolean"
+        },
+        "collections": {
+          "type": "array",
+          "maxItems": 10000,
+          "items": {
+            "$ref": "#/$defs/Collection"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "hash",
+        "not_modified",
+        "collections"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "not_modified": {
+                "const": true
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "collections": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "Gift": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "telegram"
+        },
+        "provider": {
+          "enum": [
+            "telegram"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "gift_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "description": "Canonical positive signed-64 decimal. The Go validator also enforces the upper bound."
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*$",
+          "maxLength": 256
+        },
+        "num": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "nft_address": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "attributes": {
+          "$ref": "#/$defs/Attributes"
+        },
+        "crafted": {
+          "type": "boolean"
+        },
+        "burned": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "gift_id",
+        "slug",
+        "num",
+        "nft_address",
+        "attributes",
+        "crafted",
+        "burned"
+      ]
+    },
+    "Transfer": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "ton"
+        },
+        "provider": {
+          "enum": [
+            "tonapi",
+            "toncenter"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "tx_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "lt": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,19}$",
+          "description": "Positive uint64 decimal string; Go additionally enforces the upper bound."
+        },
+        "msg_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "finality": {
+          "enum": [
+            "pending",
+            "final"
+          ]
+        },
+        "event_time": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+        },
+        "collection_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+        },
+        "from_wallet": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to_wallet": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "tx_hash",
+        "lt",
+        "msg_index",
+        "finality",
+        "event_time",
+        "nft_address",
+        "collection_address",
+        "from_wallet",
+        "to_wallet"
+      ],
+      "anyOf": [
+        {
+          "properties": {
+            "from_wallet": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            }
+          }
+        },
+        {
+          "properties": {
+            "to_wallet": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}$"
+            }
+          }
+        }
+      ]
+    },
+    "TransferPage": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "transfers": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/Transfer"
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1,
+          "maxLength": 512
+        }
+      },
+      "required": [
+        "transfers",
+        "next_cursor"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "transfers": {
+                "maxItems": 0
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "next_cursor": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "SourceError": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "enum": [
+            "FLOOD_WAIT",
+            "SESSION_REVOKED",
+            "SOURCE_UNAVAILABLE",
+            "INVALID_OBSERVATION",
+            "NOT_FOUND",
+            "INVALID_CURSOR"
+          ]
+        },
+        "retry_after_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 86400000
+        }
+      },
+      "required": [
+        "code",
+        "retry_after_ms"
+      ]
+    }
+  }
+}

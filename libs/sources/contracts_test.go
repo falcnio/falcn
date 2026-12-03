@@ -1,0 +1,214 @@
+package sources
+
+import (
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+)
+
+var observed = time.Date(2026, 12, 1, 0, 0, 10, 0, time.UTC)
+var testNow = observed.Add(time.Minute)
+
+func pointer[T any](value T) *T  { return &value }
+func address(char string) string { return "0:" + strings.Repeat(char, 64) }
+func sampleGift() Gift {
+	return Gift{Meta: Meta{1, "telegram", "telegram", observed}, GiftID: "5000000000000000001", Slug: "FixtureBloom-1", Num: 1, Attributes: Attributes{
+		Model:    Attribute{Name: "Alpha", Rarity: Rarity{Permille: pointer(uint16(15))}, DocumentID: "6000000000000000001"},
+		Pattern:  Attribute{Name: "Orbit", Rarity: Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+		Backdrop: Attribute{Name: "Charcoal", Rarity: Rarity{Tier: "uncommon"}, BackdropID: pointer(uint32(77)), Colors: &Colors{"#2c2c2c", "#0b0b0b", "#4a4a4a", "#ffffff"}},
+	}}
+}
+func sampleTransfer() Transfer {
+	return Transfer{Meta: Meta{1, "ton", "tonapi", observed}, TxHash: strings.Repeat("a", 64), LT: "18446744073709551615", Finality: "pending", EventTime: observed.Add(-time.Second), NFTAddress: address("1"), CollectionAddress: address("c"), FromWallet: pointer(address("2")), ToWallet: pointer(address("3"))}
+}
+func mustJSON(t *testing.T, value any) []byte {
+	t.Helper()
+	data, err := json.Marshal(value)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
+}
+
+func TestSourceJSONRoundTripAndPrecision(t *testing.T) {
+	gift := sampleGift()
+	var restored Gift
+	data := mustJSON(t, gift)
+	if err := json.Unmarshal(data, &restored); err != nil || restored.Validate(testNow) != nil || restored.GiftID != gift.GiftID {
+		t.Fatalf("gift round trip failed: %v", err)
+	}
+	transfer := sampleTransfer()
+	var decoded Transfer
+	if err := json.Unmarshal(mustJSON(t, transfer), &decoded); err != nil || decoded.Validate(testNow) != nil || decoded.LT != "18446744073709551615" {
+		t.Fatalf("transfer precision lost: %v", err)
+	}
+	data[0] = 'x'
+	if json.Unmarshal(data, &restored) == nil {
+		t.Fatal("invalid JSON accepted")
+	}
+}
+
+func TestClosedWireBoundaryRejectsPrivateAndAmbiguousData(t *testing.T) {
+	good := string(mustJSON(t, sampleGift()))
+	for name, bad := range map[string]string{
+		"private owner":      strings.Replace(good, `"crafted":false`, `"owner_id":"private-marker","crafted":false`, 1),
+		"nested trail":       strings.Replace(good, `"name":"Alpha"`, `"name":"Alpha","original_details":{"message":"private-marker"}`, 1),
+		"missing flag":       strings.Replace(good, `,"crafted":false`, "", 1),
+		"null flag":          strings.Replace(good, `"crafted":false`, `"crafted":null`, 1),
+		"duplicate identity": strings.Replace(good, `"gift_id":"5000000000000000001"`, `"gift_id":"1","gift_id":"5000000000000000001"`, 1),
+		"case alias":         strings.Replace(good, `"gift_id":"5000000000000000001"`, `"gift_id":"5000000000000000001","GIFT_ID":"2"`, 1),
+		"numeric id":         strings.Replace(good, `"gift_id":"5000000000000000001"`, `"gift_id":5000000000000000001`, 1),
+		"unknown attribute":  strings.Replace(good, `"name":"Alpha"`, `"name":"Alpha","bidder_id":"private-marker"`, 1),
+		"trailing object":    good + `{}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			var value Gift
+			err := json.Unmarshal([]byte(bad), &value)
+			if err == nil || strings.Contains(err.Error(), "private-marker") {
+				t.Fatalf("untrusted observation accepted or echoed: %v", err)
+			}
+		})
+	}
+}
+
+func TestMissingZeroValuedFactsDoNotBecomeObservations(t *testing.T) {
+	var collection Collection
+	if json.Unmarshal([]byte(`{"gift_id":"1","title":"Fixture","total":0}`), &collection) == nil {
+		t.Fatal("missing issued supply defaulted to zero")
+	}
+	var page TransferPage
+	if json.Unmarshal([]byte(`{"transfers":[]}`), &page) == nil {
+		t.Fatal("missing cursor silently truncated the stream")
+	}
+	var transfer Transfer
+	bad := strings.Replace(string(mustJSON(t, sampleTransfer())), `,"msg_index":0`, "", 1)
+	if json.Unmarshal([]byte(bad), &transfer) == nil {
+		t.Fatal("missing message coordinate defaulted to zero")
+	}
+}
+
+func TestSourceValidityAndCatalogHashSemantics(t *testing.T) {
+	catalog := Catalog{Meta: Meta{1, "telegram", "telegram", observed}, Hash: "h1", Collections: []Collection{{GiftID: "1", Title: "Title", Issued: 1, Total: 1}}}
+	if catalog.Validate(testNow) != nil {
+		t.Fatal("valid catalog rejected")
+	}
+	catalog.NotModified = true
+	if catalog.Validate(testNow) == nil {
+		t.Fatal("not-modified catalog carried replacement state")
+	}
+	catalog.Collections = []Collection{}
+	if catalog.Validate(testNow) != nil {
+		t.Fatal("conditional catalog rejected")
+	}
+	catalog.NotModified = false
+	catalog.Collections = []Collection{{GiftID: "1", Title: "Title", Issued: 1, Total: 1}, {GiftID: "1", Title: "Title", Issued: 1, Total: 1}}
+	if catalog.Validate(testNow) == nil {
+		t.Fatal("duplicate collection accepted")
+	}
+	gift := sampleGift()
+	gift.Num = 2
+	if gift.Validate(testNow) == nil {
+		t.Fatal("slug and number disagree")
+	}
+	gift = sampleGift()
+	gift.Attributes.Model.Rarity.Tier = "rare"
+	if gift.Validate(testNow) == nil {
+		t.Fatal("two rarity representations accepted")
+	}
+	gift = sampleGift()
+	gift.ObservedAt = testNow.Add(time.Second)
+	if gift.Validate(testNow) == nil {
+		t.Fatal("future observation accepted")
+	}
+	transfer := sampleTransfer()
+	transfer.EventTime = transfer.ObservedAt.Add(time.Second)
+	if transfer.Validate(testNow) == nil {
+		t.Fatal("event later than observation accepted")
+	}
+}
+
+func TestProviderFailoverAndFinalityIdentity(t *testing.T) {
+	pending := sampleTransfer()
+	pendingID, _ := pending.ObservationID()
+	other := pending
+	other.Provider = "toncenter"
+	otherID, _ := other.ObservationID()
+	final := pending
+	final.Finality = "final"
+	finalID, _ := final.ObservationID()
+	supersedes, _ := final.SupersedesID()
+	if pendingID != otherID || finalID == pendingID || supersedes != pendingID {
+		t.Fatal("provider/finality identity is inconsistent")
+	}
+	if predecessor, _ := pending.SupersedesID(); predecessor != "" {
+		t.Fatal("pending event superseded another event")
+	}
+	for _, invalid := range []string{"+0:" + strings.Repeat("a", 64), "128:" + strings.Repeat("a", 64), "0:" + strings.Repeat("A", 64), "EQFriendlyAddress", "0:abc"} {
+		other.NFTAddress = invalid
+		if other.Validate(testNow) == nil {
+			t.Errorf("noncanonical address accepted: %q", invalid)
+		}
+	}
+}
+
+func TestSourceErrorsDoNotInventRetryOrQuarantinePolicy(t *testing.T) {
+	flood := &Error{Code: FloodWait, RetryAfterMS: 2500}
+	if !flood.Valid() || !flood.Retryable() || flood.QuarantineSession() || flood.RetryAfter() != 2500*time.Millisecond {
+		t.Fatal("invalid flood wait classification")
+	}
+	revoked := &Error{Code: SessionRevoked}
+	if !revoked.QuarantineSession() || revoked.Retryable() {
+		t.Fatal("revoked session was marked retryable")
+	}
+	invalid := &Error{Code: FloodWait, RetryAfterMS: -1}
+	if invalid.Valid() || invalid.Retryable() || invalid.RetryAfter() != 0 {
+		t.Fatal("invalid retry interval accepted")
+	}
+	invalid.Code = "private-marker"
+	if strings.Contains(invalid.Error(), "private-marker") {
+		t.Fatal("unvalidated source error echoed input")
+	}
+	var decoded Error
+	if json.Unmarshal([]byte(`{"code":"SOURCE_UNAVAILABLE"}`), &decoded) == nil {
+		t.Fatal("missing retry metadata defaulted silently")
+	}
+}
+
+func FuzzGiftBoundary(f *testing.F) {
+	data, _ := json.Marshal(sampleGift())
+	f.Add(data)
+	f.Add([]byte(`{"original_details":{}}`))
+	f.Fuzz(func(t *testing.T, data []byte) {
+		var gift Gift
+		err := json.Unmarshal(data, &gift)
+		if err != nil {
+			if !errors.Is(err, ErrInvalidObservation) && json.Valid(data) {
+				t.Fatalf("unexpected error category: %v", err)
+			}
+			return
+		}
+		if gift.Validate(testNow) != nil {
+			return
+		}
+		roundTrip := mustJSON(t, gift)
+		var restored Gift
+		if json.Unmarshal(roundTrip, &restored) != nil || restored.Validate(testNow) != nil || restored.GiftID != gift.GiftID || restored.Slug != gift.Slug {
+			t.Fatal("validated observation did not round trip")
+		}
+	})
+}
+
+// A regression smoke measurement only: this is not live upstream throughput.
+func BenchmarkGiftObservationDecode(b *testing.B) {
+	data, _ := json.Marshal(sampleGift())
+	b.ReportAllocs()
+	b.SetBytes(int64(len(data)))
+	for b.Loop() {
+		var value Gift
+		if json.Unmarshal(data, &value) != nil || value.Validate(testNow) != nil {
+			b.Fatal("fixture decode failed")
+		}
+	}
+}

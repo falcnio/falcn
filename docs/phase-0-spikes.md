@@ -3,6 +3,12 @@
 Source: plan §20.2. All spikes below remain open. Foundation smoke tests do not
 replace measurements on upstream sources or the target datasets.
 
+The first normalized source contracts and synthetic Telegram/TON fixture servers
+are implemented. They support credential-free contract/failure tests, not live
+budget or protocol measurements. Current Telegram docs were observed at layer
+225; see [ADR 0003](decisions/0003-source-contracts-and-fixtures.md). A pinned live
+schema and recorded, sanitized source fixtures are still required.
+
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
 | A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Not run; provision dedicated authorized sessions and API credentials through encrypted storage |

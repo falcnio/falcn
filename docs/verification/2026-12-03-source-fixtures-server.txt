@@ -1,0 +1,224 @@
+Selecting previously unselected package python3-pip-whl.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 118397 files and directories currently installed.)
+Preparing to unpack .../python3-pip-whl_24.0+dfsg-1ubuntu1.3_all.deb ...
+Unpacking python3-pip-whl (24.0+dfsg-1ubuntu1.3) ...
+Selecting previously unselected package python3-setuptools-whl.
+Preparing to unpack .../python3-setuptools-whl_68.1.2-2ubuntu1.2_all.deb ...
+Unpacking python3-setuptools-whl (68.1.2-2ubuntu1.2) ...
+Selecting previously unselected package python3.12-venv.
+Preparing to unpack .../python3.12-venv_3.12.3-1ubuntu0.18_amd64.deb ...
+Unpacking python3.12-venv (3.12.3-1ubuntu0.18) ...
+Selecting previously unselected package python3-venv.
+Preparing to unpack .../python3-venv_3.12.3-0ubuntu2.1_amd64.deb ...
+Unpacking python3-venv (3.12.3-0ubuntu2.1) ...
+Setting up python3-setuptools-whl (68.1.2-2ubuntu1.2) ...
+Setting up python3-pip-whl (24.0+dfsg-1ubuntu1.3) ...
+Setting up python3.12-venv (3.12.3-1ubuntu0.18) ...
+Setting up python3-venv (3.12.3-0ubuntu2.1) ...
+
+Restarting services...
+
+Service restarts being deferred:
+ /etc/needrestart/restart.d/dbus.service
+ systemctl restart docker.service
+ systemctl restart getty@tty1.service
+ systemctl restart networkd-dispatcher.service
+ systemctl restart serial-getty@ttyS0.service
+ systemctl restart systemd-logind.service
+ systemctl restart unattended-upgrades.service
+
+No containers need to be restarted.
+
+No user sessions are running outdated binaries.
+
+No VM guests are running outdated hypervisor (qemu) binaries on this host.
+ Image lochin-testing-fake-telegram Building 
+ Image lochin-testing-fake-ton Building 
+ Image lochin-testing-gateway Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.49kB done
+#1 DONE 0.0s
+
+#2 [fake-ton internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.05kB done
+#2 DONE 0.0s
+
+#3 [gateway internal] load metadata for docker.io/library/golang:1.26.5-alpine
+#3 DONE 0.7s
+
+#4 [gateway internal] load .dockerignore
+#4 transferring context: 142B done
+#4 DONE 0.0s
+
+#5 [gateway build 1/8] FROM docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2
+#5 resolve docker.io/library/golang:1.26.5-alpine@sha256:0178a641fbb4858c5f1b48e34bdaabe0350a330a1b1149aabd498d0699ff5fb2 0.0s done
+#5 DONE 0.0s
+
+#6 [fake-ton internal] load build context
+#6 transferring context: 78.49kB 0.0s done
+#6 DONE 0.0s
+
+#7 [fake-ton build 2/8] WORKDIR /src
+#7 CACHED
+
+#8 [fake-ton build 3/8] COPY go.mod ./
+#8 DONE 0.3s
+
+#9 [fake-ton build 4/8] COPY api ./api
+#9 DONE 0.1s
+
+#10 [gateway build 5/8] COPY libs ./libs
+#10 DONE 0.0s
+
+#11 [gateway build 6/8] COPY services ./services
+#11 DONE 0.0s
+
+#12 [gateway build 7/8] COPY tests/fakes ./tests/fakes
+#12 DONE 0.0s
+
+#13 [fake-ton build 8/8] RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture
+#13 0.739 ?   	github.com/lochin-app/lochin/api	[no test files]
+#13 1.660 ok  	github.com/lochin-app/lochin/libs/coverage	0.003s
+#13 1.717 ok  	github.com/lochin-app/lochin/libs/events	0.004s
+#13 2.029 ok  	github.com/lochin-app/lochin/libs/freshness	0.004s
+#13 2.135 ok  	github.com/lochin-app/lochin/libs/ids	0.004s
+#13 2.612 ok  	github.com/lochin-app/lochin/libs/money	0.009s
+#13 2.977 ok  	github.com/lochin-app/lochin/libs/sources	0.006s
+#13 4.804 ok  	github.com/lochin-app/lochin/services/api-gateway	0.011s
+#13 4.805 ?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+#13 4.971 ok  	github.com/lochin-app/lochin/tests/fakes	0.049s
+#13 4.998 ?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+#13 DONE 6.0s
+
+#14 [gateway gateway 1/2] COPY --from=build /gateway /gateway
+#14 DONE 0.1s
+
+#15 [fake-telegram source-fixture 1/2] COPY --from=build /source-fixture /source-fixture
+#15 DONE 0.1s
+
+#16 [fake-telegram] exporting to image
+#16 exporting layers
+#16 exporting layers 0.8s done
+#16 exporting manifest sha256:5595ae57f1c949a41f8df2ddf22ef6c4551e3820ae8b347e028b3c3d2c646848 0.0s done
+#16 exporting config sha256:a375555cf44f017f5e169366143ce3338acece5d782f94b67b9450dbb469c0c2 0.0s done
+#16 exporting attestation manifest sha256:e08297f09a613187cbe992965c7f45725e8c40f58d7294d84794c205b8cc20bb 0.1s done
+#16 exporting manifest list sha256:f720c9f61d8f6682dfec95c6bc5687a4eee366caa0a1278b6fced2979770e4d2
+#16 exporting manifest list sha256:f720c9f61d8f6682dfec95c6bc5687a4eee366caa0a1278b6fced2979770e4d2 0.1s done
+#16 naming to docker.io/library/lochin-testing-fake-telegram:latest done
+#16 unpacking to docker.io/library/lochin-testing-fake-telegram:latest
+#16 unpacking to docker.io/library/lochin-testing-fake-telegram:latest 0.3s done
+#16 DONE 1.4s
+
+#17 [gateway] exporting to image
+#17 exporting layers 0.8s done
+#17 exporting manifest sha256:d632d20911482ba07c6f5bd29d391905ad78f35a5be8edbbb34b8232f7e07958 0.0s done
+#17 exporting config sha256:c95fa02de54c13007573f9c138aef3619f9b3ba84bdbf5099be33ed299bbdab7 0.0s done
+#17 exporting attestation manifest sha256:ed29cc58c8db37de307a6196818d2a2598b1d4cc73fde3bcd5eed5b8bf54db91 0.1s done
+#17 exporting manifest list sha256:5d05e54abdedc8edd3784e1ecd60f945324936e14edcf635aa770f0e9474fd13 0.0s done
+#17 naming to docker.io/library/lochin-testing-gateway:latest done
+#17 unpacking to docker.io/library/lochin-testing-gateway:latest 0.3s done
+#17 DONE 1.4s
+
+#18 [fake-ton] exporting to image
+#18 exporting layers 0.8s done
+#18 exporting manifest sha256:02ef64e7531a68c7f787c1732e8e7b455cc7979dc647333588a5bfb8bbedc0e5 0.0s done
+#18 exporting config sha256:5abe8841698420ef7da9b39092fb59dfaff73f74eeed3251c739a0885493bb9c 0.0s done
+#18 exporting attestation manifest sha256:40cd4d93cefe9e1d3984797bd61aedeff5d61d2d655a7932a9669b4df2711cc0 0.1s done
+#18 exporting manifest list sha256:15d6df45e410f7ae5f6704154e72bb7399d340fdd4a491de2dfade37eb0def19 0.0s done
+#18 naming to docker.io/library/lochin-testing-fake-ton:latest 0.0s done
+#18 unpacking to docker.io/library/lochin-testing-fake-ton:latest 0.3s done
+#18 DONE 1.4s
+
+#19 [fake-telegram] resolving provenance for metadata file
+#19 DONE 0.1s
+
+#20 [fake-ton] resolving provenance for metadata file
+#20 DONE 0.1s
+
+#21 [gateway] resolving provenance for metadata file
+#21 DONE 0.0s
+ Image lochin-testing-gateway Built 
+ Image lochin-testing-fake-telegram Built 
+ Image lochin-testing-fake-ton Built 
+ Container lochin-testing-postgres-1 Running 
+ Container lochin-testing-redis-1 Running 
+ Container lochin-testing-typesense-1 Running 
+ Container lochin-testing-clickhouse-1 Running 
+ Container lochin-testing-redpanda-1 Running 
+ Container lochin-testing-fake-ton-1 Creating 
+ Container lochin-testing-gateway-1 Recreate 
+ Container lochin-testing-fake-telegram-1 Creating 
+ Container lochin-testing-fake-ton-1 Created 
+ Container lochin-testing-fake-telegram-1 Created 
+ Container lochin-testing-gateway-1 Recreated 
+ Container lochin-testing-fake-telegram-1 Starting 
+ Container lochin-testing-gateway-1 Starting 
+ Container lochin-testing-fake-ton-1 Starting 
+ Container lochin-testing-fake-telegram-1 Started 
+ Container lochin-testing-gateway-1 Started 
+ Container lochin-testing-fake-ton-1 Started 
+ Container lochin-testing-fake-telegram-1 Waiting 
+ Container lochin-testing-fake-ton-1 Waiting 
+ Container lochin-testing-postgres-1 Waiting 
+ Container lochin-testing-redis-1 Waiting 
+ Container lochin-testing-typesense-1 Waiting 
+ Container lochin-testing-clickhouse-1 Waiting 
+ Container lochin-testing-redpanda-1 Waiting 
+ Container lochin-testing-gateway-1 Waiting 
+ Container lochin-testing-typesense-1 Healthy 
+ Container lochin-testing-redpanda-1 Healthy 
+ Container lochin-testing-redis-1 Healthy 
+ Container lochin-testing-postgres-1 Healthy 
+ Container lochin-testing-clickhouse-1 Healthy 
+ Container lochin-testing-fake-telegram-1 Healthy 
+ Container lochin-testing-fake-ton-1 Healthy 
+ Container lochin-testing-gateway-1 Healthy 
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+DO
+ROLLBACK
+          version          |          applied_at           
+---------------------------+-------------------------------
+ 001_foundation            | 2026-12-03 05:28:04.010937+00
+ 002_name_identifier_shape | 2026-12-03 05:39:09.373068+00
+(2 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+Deployed synthetic catalog, gift, chain pagination/finality and fault contracts passed.
+NAME                             IMAGE                                               COMMAND                  SERVICE         CREATED          STATUS                    PORTS
+lochin-testing-clickhouse-1      clickhouse/clickhouse-server:26.8.9.10              "/entrypoint.sh"         clickhouse      56 minutes ago   Up 56 minutes (healthy)   9000/tcp, 127.0.0.1:8123->8123/tcp, 9009/tcp
+lochin-testing-fake-telegram-1   lochin-testing-fake-telegram                        "/source-fixture -ki…"   fake-telegram   8 seconds ago    Up 7 seconds (healthy)    127.0.0.1:18090->8090/tcp
+lochin-testing-fake-ton-1        lochin-testing-fake-ton                             "/source-fixture -ki…"   fake-ton        8 seconds ago    Up 7 seconds (healthy)    127.0.0.1:18091->8090/tcp
+lochin-testing-gateway-1         lochin-testing-gateway                              "/gateway"               gateway         8 seconds ago    Up 7 seconds (healthy)    127.0.0.1:8080->8080/tcp
+lochin-testing-postgres-1        postgres:16.16-alpine                               "docker-entrypoint.s…"   postgres        37 minutes ago   Up 37 minutes (healthy)   127.0.0.1:5432->5432/tcp
+lochin-testing-redis-1           redis:8.12.0-alpine                                 "docker-entrypoint.s…"   redis           56 minutes ago   Up 56 minutes (healthy)   127.0.0.1:6379->6379/tcp
+lochin-testing-redpanda-1        docker.redpanda.com/redpandadata/redpanda:v26.3.1   "/entrypoint.sh redp…"   redpanda        56 minutes ago   Up 56 minutes (healthy)   8082/tcp, 9092/tcp, 127.0.0.1:19092->19092/tcp, 127.0.0.1:18081->8081/tcp, 127.0.0.1:19644->9644/tcp
+lochin-testing-typesense-1       typesense/typesense:30.1                            "/opt/typesense-serv…"   typesense       56 minutes ago   Up 56 minutes             127.0.0.1:8108->8108/tcp

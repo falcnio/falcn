@@ -15,6 +15,9 @@
     },
     {
       "$ref": "#/$defs/TransferPage"
+    },
+    {
+      "$ref": "#/$defs/GiftValue"
     }
   ],
   "$defs": {
@@ -32,20 +35,29 @@
           "description": "Canonical positive signed-64 decimal. The Go validator also enforces the upper bound."
         },
         "title": {
-          "type": ["string", "null"],
+          "type": [
+            "string",
+            "null"
+          ],
           "minLength": 1,
           "maxLength": 256,
           "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
         },
         "issued": {
           "description": "Observed collectible supply, or null when unavailable; never infer it from base-gift stock remaining.",
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 2147483647
         },
         "total": {
           "description": "Observed source total, or null; catalog base supply is not proof of current upgraded collectible supply. See source method provenance.",
-          "type": ["integer", "null"],
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0,
           "maximum": 2147483647
         }
@@ -539,6 +551,203 @@
       "required": [
         "code",
         "retry_after_ms"
+      ]
+    },
+    "SourceFiat": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "minor_units": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,37})$"
+        },
+        "exponent": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 9
+        },
+        "decimal": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,9})?$"
+        }
+      },
+      "required": [
+        "currency",
+        "minor_units",
+        "exponent",
+        "decimal"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "exponent": {
+              "type": "integer"
+            },
+            "decimal": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "properties": {
+            "exponent": {
+              "type": "null"
+            },
+            "decimal": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "GiftValue": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "telegram"
+        },
+        "provider": {
+          "enum": [
+            "telegram"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "gift_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$",
+          "description": "Canonical positive signed-64 decimal. The Go validator also enforces the upper bound."
+        },
+        "slug": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*$",
+          "maxLength": 256
+        },
+        "estimate": {
+          "$ref": "#/$defs/SourceFiat"
+        },
+        "initial_stars": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "currency": {
+              "const": "STARS"
+            },
+            "amount": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,18})$"
+            }
+          },
+          "required": [
+            "currency",
+            "amount"
+          ]
+        },
+        "initial_price": {
+          "$ref": "#/$defs/SourceFiat"
+        },
+        "initial_sale_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "last_price": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceFiat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_sale_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceFiat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "average": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SourceFiat"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "listed_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "fragment_listed_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "last_sale_on_fragment": {
+          "type": "boolean"
+        },
+        "value_is_average": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "gift_id",
+        "slug",
+        "estimate",
+        "initial_stars",
+        "initial_price",
+        "initial_sale_at",
+        "last_price",
+        "last_sale_at",
+        "floor",
+        "average",
+        "listed_count",
+        "fragment_listed_count",
+        "last_sale_on_fragment",
+        "value_is_average"
       ]
     }
   }

@@ -290,3 +290,33 @@ See the [decision records](decisions/0001-foundation.md).
   No live credentials, wallets or message bodies were uploaded. Later evidence-only
   commits change no code; [PR #5](https://github.com/lochin-app/lochin/pull/5)
   retains current-head results.
+
+## Telegram value-info checkpoint
+
+- PR #5 merged as `e4bf598`. Continued Phase 0 method coverage with
+  `payments.getUniqueStarGiftValueInfo`; reread §6.2.1, §7.3, §16 and §18.
+  Original plan is preserved. See [ADR 0007](decisions/0007-telegram-localized-value-units.md).
+- Added an exact source-fiat type and a pinned, integrity-checked official table
+  of 94 currency exponents. Unknown units retain integer minor-unit strings and
+  null formatting. Explicit source USD can convert cents to microdollars exactly;
+  other currencies receive no fabricated USD or FX value. Initial-sale Stars are
+  distinct, and absent prices/counts/dates remain null rather than zero.
+- Added a constructor-checked public value adapter, closed JSON Schema/Go DTO and
+  opt-in four-method v2 capture/replay. Existing v1 fixtures/default three-call
+  behavior remain compatible. URLs, identities and whole SDK serialization are
+  excluded; login remains memory-only with logout attempted.
+- The user-run capture succeeded with logout confirmed. Its value response at
+  `2026-12-03T12:27:09Z` returned **UZS**, exponent 2, with floor and average
+  available. The value call took 101.71 ms; this is a single workstation sample,
+  not a latency distribution or polling budget. All 151 catalog entries retain
+  unknown collectible issued counts. Record digest:
+  `fa589031fb8082e6d0d49617a9eeab71d4c7e0da014bb3148aaa4c56a9d3c61d`.
+  Python replay and Go consumer validation passed for the recorded v2 sample.
+- Passed locally: Go vet and all Go tests; 43 Python HTTP/source/privacy/replay
+  contracts; offline schema pin verification. Unit cases cover values beyond JS
+  integer precision, 0/2/3-decimal currencies, unknown units, source USD conversion,
+  mixed-case/duplicate fields, missing facts, private fields and v1/v2 compatibility.
+- No new public route, applied migration, pricing model, FX feed or durable data
+  publication is introduced. Auction/name families, richer resale observations,
+  encrypted persistent sessions and full Phase 0 budget/coverage/ABI gates remain
+  open. Current-head CI and dedicated-server verification still need recording.

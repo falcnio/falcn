@@ -238,4 +238,9 @@ See the [decision records](decisions/0001-foundation.md).
   No volume was reset and both applied migrations remain unchanged.
 - A final privacy guard converts unexpected SDK/decoder errors into a fixed safe
   code, since their exception text can contain raw response bytes. Mock regression
-  checks pass; this refinement requires its own current-head verification.
+  checks pass. Revision `b3a67f2` passed all 28 source/schema Python tests and the
+  recorded replay on Ubuntu; see [the follow-up log](verification/2026-12-03-telegram-adapter-update-server.txt).
+  Go sources, migrations and gateway behavior are unchanged by this refinement.
+  [Its CI run](https://github.com/lochin-app/lochin/actions/runs/47062422733) and
+  [PR #4](https://github.com/lochin-app/lochin/pull/4) retain implementation and
+  current-head results respectively.

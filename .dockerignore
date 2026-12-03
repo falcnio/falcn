@@ -14,6 +14,8 @@
 !tests/fixtures/telegram/*.json
 !tests/fixtures/toncenter/
 !tests/fixtures/toncenter/*.json
+!tests/fixtures/gift-discovery/
+!tests/fixtures/gift-discovery/*.json
 !tests/recorded/
 !tests/recorded/telegram/
 !tests/recorded/telegram/*.json
@@ -21,4 +23,7 @@
 !tests/recorded/toncenter/
 !tests/recorded/toncenter/*.json
 !tests/recorded/toncenter/README.md
+!tests/recorded/gift-discovery/
+!tests/recorded/gift-discovery/*.json
+!tests/recorded/gift-discovery/README.md
 **/__pycache__/**

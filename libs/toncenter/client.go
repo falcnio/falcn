@@ -42,6 +42,9 @@ func NewClient(apiKey string) (*Client, error) {
 
 func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]byte, Call, error) {
 	call := Call{Endpoint: endpoint}
+	if err := ctx.Err(); err != nil {
+		return nil, call, err
+	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://toncenter.com"+endpoint+"?"+query.Encode(), nil)
 	if err != nil {
 		return nil, call, ErrInvalid
@@ -59,6 +62,9 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]
 		return nil, call, &APIError{Code: "TRANSPORT_UNAVAILABLE"}
 	}
 	defer response.Body.Close()
+	if err := ctx.Err(); err != nil {
+		return nil, call, err
+	}
 	if response.StatusCode != http.StatusOK {
 		failure := &APIError{Code: "HTTP_UNAVAILABLE", HTTPStatus: response.StatusCode}
 		if response.StatusCode == http.StatusTooManyRequests {
@@ -72,6 +78,9 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]
 	}
 	data, err := io.ReadAll(io.LimitReader(response.Body, sources.MaxObservationBytes+1))
 	call.ElapsedMS = math.Round(time.Since(started).Seconds()*100000) / 100
+	if err := ctx.Err(); err != nil {
+		return nil, call, err
+	}
 	if err != nil || len(data) > sources.MaxObservationBytes {
 		return nil, call, ErrInvalid
 	}
@@ -81,7 +90,24 @@ func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]
 // Capture performs three bounded, read-only requests with no redirects/retries.
 // It returns only a typed asset-fact projection, never owner identities or bodies.
 func (c *Client) Capture(ctx context.Context) (Bundle, error) {
-	data, first, err := c.get(ctx, "/api/v3/nft/transfers", url.Values{"limit": {"1"}, "sort": {"desc"}})
+	return c.capture(ctx, "")
+}
+
+// CaptureNFT applies the existing transfer decoder to one exact observed NFT.
+// The filter is checked against the returned row before any enrichment request.
+func (c *Client) CaptureNFT(ctx context.Context, nftAddress string) (Bundle, error) {
+	if !canonicalAddress(nftAddress) {
+		return Bundle{}, ErrInvalid
+	}
+	return c.capture(ctx, nftAddress)
+}
+
+func (c *Client) capture(ctx context.Context, nftAddress string) (Bundle, error) {
+	query := url.Values{"limit": {"1"}, "sort": {"desc"}}
+	if nftAddress != "" {
+		query.Set("item_address", nftAddress)
+	}
+	data, first, err := c.get(ctx, "/api/v3/nft/transfers", query)
 	if err != nil {
 		return Bundle{}, err
 	}
@@ -93,6 +119,9 @@ func (c *Client) Capture(ctx context.Context) (Bundle, error) {
 		return Bundle{}, &APIError{Code: "SAMPLE_UNAVAILABLE"}
 	}
 	transfer := transfers[0]
+	if nftAddress != "" && transfer.NFTAddress != nftAddress {
+		return Bundle{}, &APIError{Code: "NFT_FILTER_MISMATCH"}
+	}
 	data, second, err := c.get(ctx, "/api/v3/transactions", url.Values{"hash": {transfer.TxHash}, "account": {transfer.NFTAddress}, "limit": {"1"}})
 	if err != nil {
 		return Bundle{}, err

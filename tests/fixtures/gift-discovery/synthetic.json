@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-gift-discovery-v1",
+  "privacy": "asset-binding-facts-only-v1",
+  "calls": [
+    {
+      "endpoint": "/api/v3/nft/items",
+      "observed_at": "2026-12-01T00:00:01Z",
+      "elapsed_ms": 1
+    },
+    {
+      "endpoint": "/api/v3/nft/collections",
+      "observed_at": "2026-12-01T00:00:02Z",
+      "elapsed_ms": 2
+    }
+  ],
+  "snapshot": {
+    "reference": {
+      "schema_version": 1,
+      "dataset": "synthetic-telegram-gift-reference-v1",
+      "source_bundle_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "source_records_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "schema_selection_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "client_layer": 233,
+      "observed_at": "2026-12-01T00:00:00Z",
+      "gift_id": "999001",
+      "title": "Imaginary Gift",
+      "slug": "ImaginaryGift-337",
+      "num": 337,
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "item": {
+      "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "initialized": true,
+      "index": "115792089237316195423570985008687907853269984665640564039457584007913129639935",
+      "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "code_hash": "4444444444444444444444444444444444444444444444444444444444444444",
+      "data_hash": "5555555555555555555555555555555555555555555555555555555555555555",
+      "last_transaction_lt": "18446744073709551615",
+      "name_matches": true
+    },
+    "collection": {
+      "address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "code_hash": "6666666666666666666666666666666666666666666666666666666666666666",
+      "data_hash": "7777777777777777777777777777777777777777777777777777777777777777",
+      "next_item_index": "340",
+      "last_transaction_lt": "18446744073709551615"
+    }
+  },
+  "snapshot_sha256": "24a8bddc234f2ad8a68cd058f74d52f3c17752c894d13a8c305db5b9d72f865b",
+  "facts": {
+    "nft_binding": "provider_reported",
+    "collection_binding": "provider_reported",
+    "name_matches": true,
+    "reason": "provider_item_and_collection_binding"
+  }
+}

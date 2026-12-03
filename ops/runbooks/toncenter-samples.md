@@ -33,5 +33,7 @@ redirects and cancellation. The Python contract suite checks all committed
 synthetic/recorded bundles against the closed JSON Schema. Standard verification
 commands remain in the README; Linux additionally runs the race detector.
 
-The recorded NFT is generic. No Telegram gift slug, beneficial owner, sale,
-auction, venue, on-chain share, rate budget or production freshness is inferred.
+The initial recorded NFTs are generic. The [gift discovery workflow](gift-discovery.md)
+adds an exact observed NFT filter and a linked gift-transfer sample. Neither
+workflow infers a beneficial owner, sale/auction ABI, venue, on-chain share,
+rate budget or production freshness.

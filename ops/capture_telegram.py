@@ -31,7 +31,7 @@ def bundle_digest(records):
     return hashlib.sha256(json.dumps(records, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
 
 
-def load_bundle(path):
+def load_bundle_bytes(data):
     def unique(pairs):
         value = {}
         for key, item in pairs:
@@ -39,14 +39,18 @@ def load_bundle(path):
                 raise AdapterError()
             value[key] = item
         return value
-    with Path(path).open("rb") as stream:
-        data = stream.read(MAX_BUNDLE_BYTES + 1)
-    if len(data) > MAX_BUNDLE_BYTES:
+    if not isinstance(data, bytes) or len(data) > MAX_BUNDLE_BYTES:
         raise AdapterError()
     try:
         return json.loads(data, object_pairs_hook=unique)
     except (ValueError, UnicodeError, RecursionError):
         raise AdapterError() from None
+
+
+def load_bundle(path):
+    with Path(path).open("rb") as stream:
+        data = stream.read(MAX_BUNDLE_BYTES + 1)
+    return load_bundle_bytes(data)
 
 
 def replay(bundle, adapter):

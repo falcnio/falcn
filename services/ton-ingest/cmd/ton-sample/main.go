@@ -3,12 +3,14 @@ package main
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/lochin-app/lochin/libs/sources"
@@ -71,20 +73,93 @@ func loadKey(path string) (string, error) {
 	return chain.APIKey, nil
 }
 
-func run() (any, error) {
-	path := flag.String("credentials", credentialsPath(), "External protected development credential file")
-	output := flag.String("output", "", "New public-fact sample file; existing files are refused")
-	replay := flag.String("replay", "", "Replay an existing sanitized bundle offline")
-	flag.Parse()
-	if *replay != "" {
-		file, err := os.Open(*replay)
+func readBounded(path string, limit int64) ([]byte, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, toncenter.ErrInvalid
+	}
+	defer file.Close()
+	data, err := io.ReadAll(io.LimitReader(file, limit+1))
+	if err != nil || int64(len(data)) > limit {
+		return nil, toncenter.ErrInvalid
+	}
+	return data, nil
+}
+
+func loadGiftReference(path string) (toncenter.GiftReference, error) {
+	var reference toncenter.GiftReference
+	data, err := readBounded(path, 65536)
+	if err != nil || json.Unmarshal(data, &reference) != nil {
+		return reference, toncenter.ErrInvalid
+	}
+	return reference, nil
+}
+
+func discoveryResult(status string, bundle toncenter.DiscoveryBundle) map[string]any {
+	return map[string]any{"status": status, "request_count": len(bundle.Calls),
+		"nft_binding": bundle.Facts.NFTBinding, "collection_binding": bundle.Facts.CollectionBinding,
+		"name_matches": bundle.Facts.NameMatches, "reason": bundle.Facts.Reason,
+		"ownership_payload_retained": false, "scope": "observed_gift_binding_sample_only"}
+}
+
+func canonicalNFTAddress(value string) bool {
+	parts := strings.Split(value, ":")
+	if len(parts) != 2 || len(parts[1]) != 64 || parts[1] != strings.ToLower(parts[1]) {
+		return false
+	}
+	workchain, err := strconv.ParseInt(parts[0], 10, 8)
+	if err != nil || strconv.FormatInt(workchain, 10) != parts[0] {
+		return false
+	}
+	_, err = hex.DecodeString(parts[1])
+	return err == nil
+}
+
+func transferResult(bundle toncenter.Bundle, filtered bool) map[string]any {
+	scope := "generic_nft_sample_only"
+	if filtered {
+		scope = "filtered_nft_sample_only"
+	}
+	return map[string]any{"status": "captured", "request_count": len(bundle.Calls), "msg_index": bundle.Facts.MsgIndex,
+		"finality": bundle.Facts.Finality, "reason": bundle.Facts.Reason, "ownership_payload_retained": false, "scope": scope}
+}
+
+func runArgs(args []string) (any, error) {
+	flags := flag.NewFlagSet("ton-sample", flag.ContinueOnError)
+	flags.SetOutput(io.Discard)
+	path := flags.String("credentials", credentialsPath(), "External protected development credential file")
+	output := flags.String("output", "", "New public-fact sample file; existing files are refused")
+	replay := flags.String("replay", "", "Replay an existing sanitized transfer bundle offline")
+	replayDiscovery := flags.String("replay-discovery", "", "Replay an existing gift-discovery bundle offline")
+	giftReference := flags.String("gift-reference", "", "Existing closed public Telegram gift reference")
+	nftAddress := flags.String("nft-address", "", "Optional exact canonical raw NFT address for live transfer sampling")
+	if flags.Parse(args) != nil || flags.NArg() != 0 {
+		return nil, toncenter.ErrInvalid
+	}
+	modes := 0
+	for _, value := range []string{*replay, *replayDiscovery, *giftReference, *nftAddress} {
+		if value != "" {
+			modes++
+		}
+	}
+	if modes > 1 || *nftAddress != "" && !canonicalNFTAddress(*nftAddress) {
+		return nil, toncenter.ErrInvalid
+	}
+	if *replay != "" || *replayDiscovery != "" {
+		input := *replay
+		if *replayDiscovery != "" {
+			input = *replayDiscovery
+		}
+		data, err := readBounded(input, sources.MaxObservationBytes)
 		if err != nil {
 			return nil, toncenter.ErrInvalid
 		}
-		defer file.Close()
-		data, err := io.ReadAll(io.LimitReader(file, sources.MaxObservationBytes+1))
-		if err != nil {
-			return nil, toncenter.ErrInvalid
+		if *replayDiscovery != "" {
+			var bundle toncenter.DiscoveryBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return discoveryResult("replayed", bundle), nil
 		}
 		var bundle toncenter.Bundle
 		if json.Unmarshal(data, &bundle) != nil {
@@ -98,6 +173,14 @@ func run() (any, error) {
 	if _, err := os.Lstat(*output); !os.IsNotExist(err) {
 		return nil, toncenter.ErrInvalid
 	}
+	var reference toncenter.GiftReference
+	if *giftReference != "" {
+		var err error
+		reference, err = loadGiftReference(*giftReference)
+		if err != nil {
+			return nil, toncenter.ErrInvalid
+		}
+	}
 	key, err := loadKey(*path)
 	if err != nil {
 		return nil, &toncenter.APIError{Code: "CREDENTIAL_CONFIG_UNAVAILABLE"}
@@ -106,11 +189,29 @@ func run() (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	bundle, err := client.Capture(context.Background())
-	if err != nil {
-		return nil, err
+	var captured any
+	var summary map[string]any
+	if *giftReference != "" {
+		bundle, err := client.DiscoverGift(context.Background(), reference)
+		if err != nil {
+			return nil, err
+		}
+		captured = bundle
+		summary = discoveryResult("captured", bundle)
+	} else {
+		var bundle toncenter.Bundle
+		if *nftAddress != "" {
+			bundle, err = client.CaptureNFT(context.Background(), *nftAddress)
+		} else {
+			bundle, err = client.Capture(context.Background())
+		}
+		if err != nil {
+			return nil, err
+		}
+		captured = bundle
+		summary = transferResult(bundle, *nftAddress != "")
 	}
-	data, err := json.MarshalIndent(bundle, "", "  ")
+	data, err := json.MarshalIndent(captured, "", "  ")
 	if err != nil || len(data) > sources.MaxObservationBytes {
 		return nil, toncenter.ErrInvalid
 	}
@@ -126,7 +227,11 @@ func run() (any, error) {
 	if err != nil || closeErr != nil {
 		return nil, toncenter.ErrInvalid
 	}
-	return map[string]any{"status": "captured", "request_count": len(bundle.Calls), "msg_index": bundle.Facts.MsgIndex, "finality": bundle.Facts.Finality, "reason": bundle.Facts.Reason, "ownership_payload_retained": false, "scope": "generic_nft_sample_only"}, nil
+	return summary, nil
+}
+
+func run() (any, error) {
+	return runArgs(os.Args[1:])
 }
 
 func main() {

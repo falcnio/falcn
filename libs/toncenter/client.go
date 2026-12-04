@@ -41,16 +41,27 @@ func NewClient(apiKey string) (*Client, error) {
 }
 
 func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]byte, Call, error) {
+	target := endpoint
+	if len(query) != 0 {
+		target += "?" + query.Encode()
+	}
+	return c.request(ctx, http.MethodGet, endpoint, target, nil)
+}
+
+func (c *Client) request(ctx context.Context, method, endpoint, target string, body io.Reader) ([]byte, Call, error) {
 	call := Call{Endpoint: endpoint}
 	if err := ctx.Err(); err != nil {
 		return nil, call, err
 	}
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://toncenter.com"+endpoint+"?"+query.Encode(), nil)
+	request, err := http.NewRequestWithContext(ctx, method, "https://toncenter.com"+target, body)
 	if err != nil {
 		return nil, call, ErrInvalid
 	}
 	request.Header.Set("X-API-Key", c.apiKey)
 	request.Header.Set("Accept", "application/json")
+	if body != nil {
+		request.Header.Set("Content-Type", "application/json")
+	}
 	request.Header.Set("User-Agent", "Lochin-Toncenter-Sample/1")
 	started := time.Now()
 	response, err := c.http.Do(request)

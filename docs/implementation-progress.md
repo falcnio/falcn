@@ -463,3 +463,29 @@ See the [decision records](decisions/0001-foundation.md).
   No credentials/sessions were uploaded, no data volume was reset and the applied
   migrations remain unchanged. Later evidence-only commits change no runtime code;
   branch/PR checks retain the final-head results.
+
+
+## Gift membership getter checkpoint
+
+- PR #8 merged as `66fd8dd`. Reread plan §6.3.2, §6.3.4, §16, §18 and §20.2
+  before and after adding the bounded contract check. The CLI validates an
+  existing discovery bundle, fetches the Toncenter masterchain head and requests
+  both TEP-62 getters at the selected height. The collection call requires the
+  direct item's initialization, exact uint256 index and parent address to agree
+  with the saved evidence. Mismatch and unavailable states remain distinct.
+- The [recorded validation](../tests/recorded/gift-membership/2026-12-04-ChillFlame-337.json)
+  completed at `2026-12-04T01:45:24.1817674Z`. Both getters returned exit code 0
+  and agreed on `ChillFlame-337` at requested masterchain height `109537395`.
+  Three HTTP calls took 417.07 / 175.00 / 166.16 ms. Snapshot SHA-256:
+  `1a0a687e4c07701c4d97cb1a3cc9bbb7b2e25f32a1bcc0e99cbdbd71cf9d29ad`.
+  This single workstation sample supplies a replay fixture and no rate estimate.
+- The provider executes getters. Independent execution and cryptographic proof
+  verification remain open. A closed projection keeps only the prior public
+  discovery bundle, head, exact index and asset addresses, exit codes and call
+  timings. Raw TVM stacks, owners and content stay in memory and are discarded.
+  No media fetch, database write or new public route is involved. See
+  [ADR 0009](decisions/0009-gift-membership-getters.md) and
+  [the runbook](../ops/runbooks/gift-membership.md).
+- Spike B remains open for broader name mapping, provider comparison and limits,
+  sale/auction/P2P ABIs and measured on-chain share. The original plan and applied
+  migrations remain unchanged.

@@ -26,4 +26,6 @@
 !tests/recorded/gift-discovery/
 !tests/recorded/gift-discovery/*.json
 !tests/recorded/gift-discovery/README.md
+!tests/recorded/gift-membership/
+!tests/recorded/gift-membership/*.json
 **/__pycache__/**

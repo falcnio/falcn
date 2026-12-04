@@ -489,3 +489,10 @@ See the [decision records](decisions/0001-foundation.md).
 - Spike B remains open for broader name mapping, provider comparison and limits,
   sale/auction/P2P ABIs and measured on-chain share. The original plan and applied
   migrations remain unchanged.
+- Revision `dc2d16e` passed local Go vet/tests and all 82 Python contracts.
+  Subagent checks cover exact address cell decoding, matching request heights,
+  malformed or failing getter results, early stops and recorded replay.
+  The dedicated Ubuntu stack passed 78 source/schema contracts, Go vet/race,
+  discovery and membership replay, Docker builds, database integrity and all
+  eight loopback service bindings at `2026-12-04T01:49:45Z`. The runner used only
+  public fixtures. See [the server log](verification/2026-12-04-gift-membership-server.txt).

@@ -86,6 +86,10 @@ Toncenter, and keeps only typed public asset facts. NFT indexes remain distinct
 from Telegram gift numbers; this does not establish collection coverage or a
 general name-to-slug parser.
 
+The [gift membership check](ops/runbooks/gift-membership.md) uses saved discovery
+evidence to query the NFT and its parent at one requested masterchain height.
+The saved result can be replayed offline and records the provider's getter outcome.
+
 The optional `--include-value` Telegram capture adds localized value info with
 exact source minor units and a verified currency-exponent table. It retains UZS,
 USD or another returned currency explicitly, and assumes no FX conversion.

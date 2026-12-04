@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -78,6 +79,12 @@ func TestCLIModesRefuseAmbiguousRequestsBeforeLoadingCredentials(t *testing.T) {
 		{"-nft-address", "0:" + strings.Repeat("a", 64), "-gift-reference", "reference.json"},
 		{"-nft-address", "0:" + strings.Repeat("a", 64), "-replay", "transfer.json"},
 		{"-nft-address", "0:" + strings.Repeat("a", 64), "-replay-discovery", "discovery.json"},
+		{"-verify-membership", "discovery.json", "-replay-membership", "membership.json"},
+		{"-verify-membership", "discovery.json", "-gift-reference", "reference.json"},
+		{"-verify-membership", "discovery.json", "-nft-address", "0:" + strings.Repeat("a", 64)},
+		{"-verify-membership", "discovery.json", "-replay", "transfer.json"},
+		{"-replay-membership", "membership.json", "-replay-discovery", "discovery.json"},
+		{"-replay-membership", "membership.json", "-nft-address", "0:" + strings.Repeat("a", 64)},
 		{"-unknown-private-flag", "PRIVATE_SECRET"},
 	} {
 		if _, err := runArgs(args); err != toncenter.ErrInvalid {
@@ -94,6 +101,102 @@ func TestCLIModesRefuseAmbiguousRequestsBeforeLoadingCredentials(t *testing.T) {
 	data, _ := os.ReadFile(output)
 	if string(data) != "existing evidence" {
 		t.Fatal("existing evidence changed")
+	}
+}
+
+type blockedTransport func(*http.Request) (*http.Response, error)
+
+func (f blockedTransport) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func TestMembershipCaptureAndReplayWithoutIndexedAnchorAreOfflineAndImmutable(t *testing.T) {
+	// Missing indexed prerequisites must make no provider requests. Block transport
+	// as well, so an implementation regression cannot reach a live provider.
+	previousTransport := http.DefaultTransport
+	requests := 0
+	http.DefaultTransport = blockedTransport(func(*http.Request) (*http.Response, error) {
+		requests++
+		return nil, toncenter.ErrInvalid
+	})
+	t.Cleanup(func() { http.DefaultTransport = previousTransport })
+	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "tests", "fixtures", "gift-discovery", "synthetic.json"))
+	if err != nil {
+		t.Fatal("synthetic discovery unavailable")
+	}
+	var original toncenter.DiscoveryBundle
+	if json.Unmarshal(data, &original) != nil {
+		t.Fatal("synthetic discovery invalid")
+	}
+	reference := original.Snapshot.Reference
+	reference.NFTAddress = nil
+	discovery, err := toncenter.NewDiscoveryBundle(toncenter.DiscoverySnapshot{Reference: reference}, []toncenter.Call{}, "synthetic-toncenter-gift-discovery-v1")
+	if err != nil {
+		t.Fatal("unavailable discovery setup failed")
+	}
+	data, _ = json.Marshal(discovery)
+	directory := t.TempDir()
+	input, output, config := filepath.Join(directory, "discovery.json"), filepath.Join(directory, "membership.json"), filepath.Join(directory, "external-config.json")
+	if os.WriteFile(input, data, 0600) != nil || os.WriteFile(config, []byte(`{"schema_version":1,"chain":{"provider":"toncenter","api_key":"synthetic_key_for_tests_only"}}`), 0600) != nil {
+		t.Fatal("test setup write failed")
+	}
+	result, err := runArgs([]string{"-verify-membership", input, "-output", output, "-credentials", config})
+	if err != nil {
+		t.Fatal("bounded missing-anchor capture failed")
+	}
+	check := func(result any, status string) {
+		t.Helper()
+		summary, ok := result.(map[string]any)
+		if !ok || summary["status"] != status || summary["membership"] != "unavailable" || summary["request_count"] != 0 || summary["scope"] != "provider_getter_membership_sample_only" {
+			t.Fatal("membership summary lost outcome, bound or scope")
+		}
+		encoded, _ := json.Marshal(summary)
+		var decoded map[string]any
+		_ = json.Unmarshal(encoded, &decoded)
+		if decoded["masterchain_seqno"] != nil {
+			t.Fatal("missing head was replaced by a seqno")
+		}
+		for _, private := range []string{"PRIVATE_SECRET", "0:", "FixtureBloom", "nft_address", "api_key", "owner"} {
+			if strings.Contains(string(encoded), private) {
+				t.Fatal("membership summary leaked asset or private facts")
+			}
+		}
+	}
+	check(result, "captured")
+	first, err := os.ReadFile(output)
+	if err != nil {
+		t.Fatal("membership evidence was not written")
+	}
+	var bundle toncenter.MembershipBundle
+	if json.Unmarshal(first, &bundle) != nil {
+		t.Fatal("captured membership failed closed replay")
+	}
+	result, err = runArgs([]string{"-replay-membership", output, "-credentials", "PRIVATE_SECRET_MISSING_CONFIG"})
+	if err != nil {
+		t.Fatal("offline membership replay read credentials or failed")
+	}
+	check(result, "replayed")
+	if _, err := runArgs([]string{"-verify-membership", input, "-output", output, "-credentials", config}); err != toncenter.ErrInvalid {
+		t.Fatal("membership capture accepted an existing output")
+	}
+	if second, _ := os.ReadFile(output); string(second) != string(first) {
+		t.Fatal("existing membership evidence changed")
+	}
+	if requests != 0 {
+		t.Fatal("missing-anchor capture or replay attempted transport")
+	}
+}
+
+func TestMembershipSummaryPreservesAvailableHeadWithoutAssetDetails(t *testing.T) {
+	bundle := toncenter.MembershipBundle{Snapshot: toncenter.MembershipSnapshot{Head: &toncenter.Head{Seqno: 123}}, Facts: toncenter.MembershipFacts{Status: "matched", Reason: "provider_getters_agree"}}
+	encoded, err := json.Marshal(membershipResult("replayed", bundle))
+	if err != nil {
+		t.Fatal("membership summary encoding failed")
+	}
+	var summary map[string]any
+	_ = json.Unmarshal(encoded, &summary)
+	if summary["masterchain_seqno"] != float64(123) || summary["membership"] != "matched" {
+		t.Fatal("membership summary lost the observed head or outcome")
 	}
 }
 

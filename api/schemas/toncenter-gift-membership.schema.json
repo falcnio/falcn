@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:toncenter-gift-membership:v1",
+  "title": "TON gift membership evidence from provider getters",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "dataset", "privacy", "snapshot", "snapshot_sha256", "facts"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "dataset": {"enum": ["recorded-toncenter-gift-membership-v1", "synthetic-toncenter-gift-membership-v1"]},
+    "privacy": {"const": "asset-getter-facts-only-v1"},
+    "snapshot": {"$ref": "#/$defs/Snapshot"},
+    "snapshot_sha256": {"$ref": "urn:lochin:toncenter-gift-discovery:v1#/$defs/Hash"},
+    "facts": {
+      "oneOf": [
+        {"$ref": "#/$defs/Matched"},
+        {"$ref": "#/$defs/Mismatch"},
+        {"$ref": "#/$defs/Unavailable"}
+      ]
+    }
+  },
+  "if": {"properties": {"dataset": {"const": "recorded-toncenter-gift-membership-v1"}}},
+  "then": {"properties": {"snapshot": {"properties": {"discovery": {"properties": {"dataset": {"const": "recorded-toncenter-gift-discovery-v1"}}}}}}},
+  "else": {"properties": {"snapshot": {"properties": {"discovery": {"properties": {"dataset": {"const": "synthetic-toncenter-gift-discovery-v1"}}}}}}},
+  "$defs": {
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["discovery", "head", "item", "collection", "calls"],
+      "properties": {
+        "discovery": {"$ref": "urn:lochin:toncenter-gift-discovery:v1"},
+        "head": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/Head"}]},
+        "item": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/Item"}]},
+        "collection": {"anyOf": [{"type": "null"}, {"$ref": "#/$defs/Collection"}]},
+        "calls": {
+          "type": "array",
+          "maxItems": 3,
+          "prefixItems": [
+            {"$ref": "#/$defs/HeadCall"},
+            {"$ref": "#/$defs/GetterCall"},
+            {"$ref": "#/$defs/GetterCall"}
+          ],
+          "items": false
+        }
+      }
+    },
+    "Head": {
+      "type": "object", "additionalProperties": false,
+      "required": ["workchain", "seqno", "root_hash"],
+      "properties": {
+        "workchain": {"const": -1},
+        "seqno": {"type": "integer", "minimum": 1, "maximum": 2147483647},
+        "root_hash": {"$ref": "urn:lochin:toncenter-gift-discovery:v1#/$defs/Hash"}
+      }
+    },
+    "ExitCode": {"type": "integer", "minimum": -2147483648, "maximum": 2147483647},
+    "NullableAddress": {"anyOf": [{"type": "null"}, {"$ref": "urn:lochin:toncenter-gift-discovery:v1#/$defs/RawAddress"}]},
+    "Item": {
+      "type": "object", "additionalProperties": false,
+      "required": ["exit_code", "initialized", "index", "collection_address"],
+      "properties": {
+        "exit_code": {"$ref": "#/$defs/ExitCode"},
+        "initialized": {"type": ["boolean", "null"]},
+        "index": {"anyOf": [{"type": "null"}, {"$ref": "urn:lochin:toncenter-gift-discovery:v1#/$defs/UInt256"}]},
+        "collection_address": {"$ref": "#/$defs/NullableAddress"}
+      },
+      "if": {"properties": {"exit_code": {"enum": [0, 1]}}},
+      "then": {"properties": {"initialized": {"type": "boolean"}, "index": {"type": "string"}}},
+      "else": {"properties": {"initialized": {"type": "null"}, "index": {"type": "null"}, "collection_address": {"type": "null"}}}
+    },
+    "Collection": {
+      "type": "object", "additionalProperties": false,
+      "required": ["exit_code", "nft_address"],
+      "properties": {
+        "exit_code": {"$ref": "#/$defs/ExitCode"},
+        "nft_address": {"$ref": "#/$defs/NullableAddress"}
+      },
+      "if": {"properties": {"exit_code": {"not": {"enum": [0, 1]}}}},
+      "then": {"properties": {"nft_address": {"type": "null"}}}
+    },
+    "Call": {
+      "type": "object", "additionalProperties": false,
+      "required": ["endpoint", "observed_at", "elapsed_ms"],
+      "properties": {
+        "endpoint": {"type": "string"},
+        "observed_at": {"$ref": "urn:lochin:toncenter-gift-discovery:v1#/$defs/UTC"},
+        "elapsed_ms": {"type": "number", "minimum": 0, "maximum": 30000}
+      }
+    },
+    "HeadCall": {"$ref": "#/$defs/Call", "properties": {"endpoint": {"const": "/api/v3/masterchainInfo"}}},
+    "GetterCall": {"$ref": "#/$defs/Call", "properties": {"endpoint": {"const": "/api/v2/runGetMethod"}}},
+    "Matched": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {"status": {"const": "matched"}, "reason": {"const": "provider_getters_agree"}}
+    },
+    "Mismatch": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {
+        "status": {"const": "mismatch"},
+        "reason": {"enum": ["item_has_no_parent", "item_parent_mismatch", "item_index_mismatch", "collection_returned_no_address", "collection_address_mismatch"]}
+      }
+    },
+    "Unavailable": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "reason"],
+      "properties": {
+        "status": {"const": "unavailable"},
+        "reason": {"enum": ["indexed_anchor_unavailable", "item_getter_failed", "item_not_initialized", "collection_getter_failed"]}
+      }
+    }
+  }
+}

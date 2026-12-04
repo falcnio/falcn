@@ -102,6 +102,17 @@ func discoveryResult(status string, bundle toncenter.DiscoveryBundle) map[string
 		"ownership_payload_retained": false, "scope": "observed_gift_binding_sample_only"}
 }
 
+func membershipResult(status string, bundle toncenter.MembershipBundle) map[string]any {
+	var seqno *uint32
+	if bundle.Snapshot.Head != nil {
+		value := bundle.Snapshot.Head.Seqno
+		seqno = &value
+	}
+	return map[string]any{"status": status, "membership": bundle.Facts.Status, "reason": bundle.Facts.Reason,
+		"request_count": len(bundle.Snapshot.Calls), "masterchain_seqno": seqno,
+		"scope": "provider_getter_membership_sample_only"}
+}
+
 func canonicalNFTAddress(value string) bool {
 	parts := strings.Split(value, ":")
 	if len(parts) != 2 || len(parts[1]) != 64 || parts[1] != strings.ToLower(parts[1]) {
@@ -131,13 +142,15 @@ func runArgs(args []string) (any, error) {
 	output := flags.String("output", "", "New public-fact sample file; existing files are refused")
 	replay := flags.String("replay", "", "Replay an existing sanitized transfer bundle offline")
 	replayDiscovery := flags.String("replay-discovery", "", "Replay an existing gift-discovery bundle offline")
+	replayMembership := flags.String("replay-membership", "", "Replay an existing gift-membership bundle offline")
 	giftReference := flags.String("gift-reference", "", "Existing closed public Telegram gift reference")
+	verifyMembership := flags.String("verify-membership", "", "Verify saved gift-discovery evidence through contract getters")
 	nftAddress := flags.String("nft-address", "", "Optional exact canonical raw NFT address for live transfer sampling")
 	if flags.Parse(args) != nil || flags.NArg() != 0 {
 		return nil, toncenter.ErrInvalid
 	}
 	modes := 0
-	for _, value := range []string{*replay, *replayDiscovery, *giftReference, *nftAddress} {
+	for _, value := range []string{*replay, *replayDiscovery, *replayMembership, *giftReference, *verifyMembership, *nftAddress} {
 		if value != "" {
 			modes++
 		}
@@ -145,14 +158,24 @@ func runArgs(args []string) (any, error) {
 	if modes > 1 || *nftAddress != "" && !canonicalNFTAddress(*nftAddress) {
 		return nil, toncenter.ErrInvalid
 	}
-	if *replay != "" || *replayDiscovery != "" {
+	if *replay != "" || *replayDiscovery != "" || *replayMembership != "" {
 		input := *replay
 		if *replayDiscovery != "" {
 			input = *replayDiscovery
 		}
+		if *replayMembership != "" {
+			input = *replayMembership
+		}
 		data, err := readBounded(input, sources.MaxObservationBytes)
 		if err != nil {
 			return nil, toncenter.ErrInvalid
+		}
+		if *replayMembership != "" {
+			var bundle toncenter.MembershipBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return membershipResult("replayed", bundle), nil
 		}
 		if *replayDiscovery != "" {
 			var bundle toncenter.DiscoveryBundle
@@ -181,6 +204,13 @@ func runArgs(args []string) (any, error) {
 			return nil, toncenter.ErrInvalid
 		}
 	}
+	var discovery toncenter.DiscoveryBundle
+	if *verifyMembership != "" {
+		data, err := readBounded(*verifyMembership, sources.MaxObservationBytes)
+		if err != nil || json.Unmarshal(data, &discovery) != nil {
+			return nil, toncenter.ErrInvalid
+		}
+	}
 	key, err := loadKey(*path)
 	if err != nil {
 		return nil, &toncenter.APIError{Code: "CREDENTIAL_CONFIG_UNAVAILABLE"}
@@ -191,7 +221,14 @@ func runArgs(args []string) (any, error) {
 	}
 	var captured any
 	var summary map[string]any
-	if *giftReference != "" {
+	if *verifyMembership != "" {
+		bundle, err := client.VerifyMembership(context.Background(), discovery)
+		if err != nil {
+			return nil, err
+		}
+		captured = bundle
+		summary = membershipResult("captured", bundle)
+	} else if *giftReference != "" {
 		bundle, err := client.DiscoverGift(context.Background(), reference)
 		if err != nil {
 			return nil, err

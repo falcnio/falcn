@@ -2,9 +2,10 @@
 
 Scope: Phase 0 Spike A, source implementation `3924faa` on
 `codex/spike-a-session-lifecycle`. Prerequisite source/privacy checkpoint:
-[draft PR #10](https://github.com/lochin-app/lochin/pull/10), commit `98834dd`.
-Campaign implementation: [draft PR #11](https://github.com/lochin-app/lochin/pull/11),
-stacked on PR #10. Neither PR has been merged by this work.
+[PR #10](https://github.com/lochin-app/lochin/pull/10), commit `98834dd`.
+Campaign implementation: [PR #11](https://github.com/lochin-app/lochin/pull/11).
+PR #10 was observed merged as `89341b7` during the evidence follow-up; PR #11
+was then retargeted to `main`. This work did not merge either PR.
 
 ## Live run
 

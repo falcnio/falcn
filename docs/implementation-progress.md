@@ -1264,3 +1264,7 @@ See the [decision records](decisions/0001-foundation.md).
   campaign replay and actual gateway HTTP/OpenAPI checks. Independent file hash,
   source-call accounting and start-rate calculations passed. The executed tool
   and schema still match `3924faa`; only tests/evidence/progress were added.
+- During the final GitHub check, PR #10 was observed merged into `main` as
+  `89341b7` outside this work. Retargeted PR #11 from the prerequisite branch
+  to `main`; GitHub reports it mergeable. Its existing ready-for-review state
+  was preserved, and no PR was merged by this continuation.

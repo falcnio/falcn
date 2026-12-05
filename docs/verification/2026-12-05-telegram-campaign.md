@@ -99,3 +99,12 @@ planned four dedicated sessions/account-versus-IP assessment. Do not multiply
 this account's measured throughput by an assumed session count. All complete
 Phase 0 gates remain open; safe rate/session count stay null and
 `spike_a_complete=false` is preserved.
+
+## Subsequent scope decision
+
+After reviewing this result, the owner accepted one dedicated account as
+sufficient for current Phase 0 planning. [ADR 0025](../decisions/0025-single-account-telegram-budget.md)
+and the amended plan remove additional accounts and further trials as
+prerequisites for accepting this baseline. The limitations above describe what
+the trial measured; they remain valid. The raw report and its hash are unchanged.
+Production capacity and persistent-session security are still unverified work.

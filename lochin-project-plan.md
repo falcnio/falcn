@@ -6,6 +6,7 @@
 |---|---|
 | Brand | **Lochin** — Uzbek for "falcon": speed and keen sight (pronounced "lo-chin"). The product name never contains the word "Telegram" (§16, §22). Domain, handle and trademark checks are pending (§22). |
 | Date | 2026-12-03 |
+| Approved scope amendment | 2026-12-05: one dedicated Telegram account/session for current Phase 0 planning; additional accounts are not an exit prerequisite. See [ADR 0025](docs/decisions/0025-single-account-telegram-budget.md). |
 | Scope | All Telegram collectibles: **collectible gifts**, **usernames**, **anonymous +888 numbers** |
 | Core deliverables | Public and partner **API** · **filter and search engine** · **Memory** (full history and daily snapshots) · **media and animation service** · web app, Mini App, bot |
 | Audience | Engineering, product, partner technical leads |
@@ -437,12 +438,12 @@ Priority key: **P0** = in the MVP, **P1** = in v1, **P2** = after v1.
 
 #### 6.2.2 Session pool manager
 
-- **Dedicated accounts.** Sessions are created for Lochin only and never used for personal chats. One `api_id` per environment, many sessions.
+- **Dedicated accounts.** Use the one available Lochin-only account with one active ingest/test session for current Phase 0 work. One `api_id` per environment. Additional accounts and multi-session scaling are future options, not prerequisites for the current baseline; accounts are never used for personal chats.
 - **Stable identity.** Each session is pinned to a stable egress IP. No IP rotation, no tricks to evade limits.
-- **Token bucket per session.** Start at 3–5 rps ⚠️. Raise gradually; on the first `FLOOD_WAIT`, settle at about 70% of the observed safe rate.
-- **Flood-wait handling.** `FLOOD_WAIT_X` parks the session for X seconds plus jitter; the scheduler reassigns its tasks. Metric: `flood_wait_seconds_total` per session and method.
+- **Current request budget.** One shared start-rate cap of 1 request/s across the four profiled read methods, with one request in flight. This is a configured development limit, not a measured safe ceiling. The first flood wait stops the measurement; respect the entire wait before any later operator-reviewed trial. Higher rates require separate evidence.
+- **Flood-wait handling.** `FLOOD_WAIT_X` parks the session for X seconds plus jitter. With the current single account, Telegram work waits or serves explicitly delayed/unavailable data; no account switch bypasses the wait. A future pool may reassign work only within approved limits. Metric: `flood_wait_seconds_total` per session and method.
 - **Health and quarantine.** On `AUTH_KEY_UNREGISTERED`, `SESSION_REVOKED` or ban-like errors the session is quarantined and an alert fires. Accounts are never mass-recreated automatically.
-- **Listener sessions.** A small set of always-on sessions stays subscribed to active release auctions.
+- **Listener sessions.** The current account must share its approved capacity between polling and any enabled auction subscription; no separate listener account is required. A larger listener pool is deferred.
 - **Secrets.** Session strings are encrypted with a KMS-managed key and mounted via a sidecar; workers never see the key.
 
 #### 6.2.3 Polling loops
@@ -594,7 +595,9 @@ Items whose owner is hidden still count as **known**; their `owner.kind` is `hid
 
 Priority score: `score = 4·event_signal + 3·hotness + 2·value_rank + 1·(age ÷ target_age)`, where `hotness` combines listing status, price-change recency and offers, and `value_rank` uses Telegram's estimate or last sale.
 
-**Capacity math ⚠️** (S sessions at r requests per second):
+**Current Phase 0 planning basis (approved 2026-12-05).** One dedicated account/session, one request in flight and a shared configured cap of 1 request/s. The [ten-minute trial](docs/verification/2026-12-05-telegram-campaign.md) achieved 0.886528 starts/s, with 538 total reads, five collections/ten items, zero observed source errors/flood waits and confirmed logout. The owner accepts this bounded baseline for current planning. It does not establish safe ceilings, daily capacity, per-account/IP limits or the full-universe freshness/coverage targets. Persistent sessions still require the encryption/custody controls in §6.2.2 and §16.
+
+**Future capacity example ⚠️** (S sessions at r requests per second; unmeasured and outside the current single-account budget):
 
 | Quantity | Example |
 |---|---|
@@ -603,7 +606,7 @@ Priority score: `score = 4·event_signal + 3·hotness + 2·value_rank + 1·(age 
 | Backfill of 12 M items by per-item calls alone | ≈ 150,000 s ≈ 1.7 days of the full budget — hence TON bulk and resale lists come first |
 | Warm refresh (12 M items every 7 days) | ≈ 20 rps |
 
-The lesson: **list endpoints and chain events carry the hot path; per-item calls are for gaps, verification and a small hot set.** Phase 0 measures the real flood-wait budget (Spike A) and these numbers are then replaced by measurements.
+The lesson: **list endpoints and chain events carry the hot path; per-item calls are for gaps, verification and a small hot set.** Current planning uses the single-account evidence above. Higher-rate, long-running and multi-account capacity remains unmeasured; the future examples are not available capacity or grounds for an SLO claim.
 
 ### 6.11 Failure modes and degradation
 
@@ -1858,8 +1861,8 @@ Durations assume a team of about five (§20.3). Phase 0 numbers replace every �
 **Phase 0 — Foundations and spikes (week 0–1)**
 
 - Repository, CI/CD, environments (compose, staging skeleton), infrastructure-as-code baseline.
-- Telegram API credentials, four dedicated sessions, TonAPI and Toncenter keys.
-- **Spike A — Telegram budget.** Measure flood-wait behavior and throughput for `getStarGifts`, `getResaleStarGifts`, `getUniqueStarGift` and value info; decide the session count.
+- Telegram API credentials, one dedicated Telegram account/session under the current approved budget, TonAPI and Toncenter keys. Secure persistent session custody remains required before persistence; three additional accounts are not required.
+- **Spike A — Telegram budget.** Accept the recorded single-account baseline across `getStarGifts`, `getResaleStarGifts`, `getUniqueStarGift` and value info for current Phase 0 planning. Fix the available session count at one and distinguish the configured 1-rps cap from observed throughput and unknown safe capacity. Higher-rate/repeated trials and multi-account/per-IP comparisons are follow-up capacity work, not blockers for accepting this baseline. This scope acceptance does not certify production capacity or remove session-security requirements.
 - **Spike B — TON.** Decode gift transfers, Getgems sale and auction contracts, Fragment telemint contracts and Telegram's P2P contracts (code hashes, ABIs); compare providers on latency and limits; confirm the NFT-name-to-slug mapping; **measure the on-chain share of gifts**.
 - **Spike C — Media.** Establish what the upstream files contain; render one gift end to end (backdrop, pattern, model → animated WebP and WebM); choose the renderer; measure per-item cost.
 - **Spike D — Filter engine.** Benchmark Typesense, a bitmap prototype and ClickHouse on 12 M documents.
@@ -1969,7 +1972,7 @@ L = likelihood, I = impact (Low, Medium, High).
 1. Which venues and partners come first, and who owns each relationship?
 2. What share of gifts is on-chain today, and how fast is it growing after 2026-11-26? (Spike B)
 3. What are the exact ABIs and code hashes of Telegram's P2P sale and offer contracts? (Spike B)
-4. What are Telegram's flood limits per method, and do they apply per account or per IP? (Spike A)
+4. What are Telegram's flood limits per method, and do they apply per account or per IP? (Follow-up capacity work beyond the accepted single-account Spike A baseline.)
 5. How many decimals does the Gram unit use after the rename?
 6. Which Stars → USD reference rate should be used?
 7. Which layers do the upstream CDN files contain, and under what terms may they be reused? (Spike C)

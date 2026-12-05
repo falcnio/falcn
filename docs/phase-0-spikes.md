@@ -1,7 +1,9 @@
 # Phase 0 measurement register
 
-Source: plan §20.2. All spikes below remain open. Foundation smoke tests do not
-replace measurements on upstream sources or the target datasets.
+Source: plan §20.2. The owner accepted Spike A's single-account baseline for
+current Phase 0 planning on 2026-12-05; see [ADR 0025](decisions/0025-single-account-telegram-budget.md).
+Spikes B–F remain open. Production capacity and secure session custody remain
+separate work; foundation smoke tests do not replace upstream measurements.
 
 The first normalized source contracts and synthetic Telegram/TON fixture servers
 are implemented. They support credential-free contract/failure tests, not live
@@ -69,7 +71,7 @@ common-block proof or complete NFT/event equivalence. See
 
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
-| A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Original 162-read baseline preserved. A ten-minute mixed campaign now completed 538 reads (532 measured successes), five collections/ten items and actual 100-item resale pages, with zero observed errors/flood waits and confirmed logout. Target 1 rps achieved 0.886528 overall; minimum start spacing 1.000006 s. [Evidence](verification/2026-12-05-telegram-campaign.md). One account cannot establish safe ceilings, measured demand/session count, KMS-backed persistent custody or four-session scaling; those remain open |
+| A — Telegram budget | Owner-approved single-account planning baseline, fixed available session count, explicit configured budget and limitations | Accepted for current planning under ADR 0025. The ten-minute campaign completed 538 reads (532 measured successes), five collections/ten items and actual 100-item resale pages, with zero observed errors/flood waits and confirmed logout. Target 1 rps achieved 0.886528 overall; minimum spacing 1.000006 s. Available account/session count is fixed at one, with one in-flight request and a shared configured cap of 1 rps. [Evidence](verification/2026-12-05-telegram-campaign.md). Additional accounts are not required. Safe production capacity remains unmeasured; custody is required before session persistence |
 | B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | One observed Telegram gift binds to its indexed NFT/parent. Contract getters agree at requested masterchain height 109537395, and a separate gift-specific transfer has provider-reported final inclusion. One public catalog NFT's code hash matches at height 109766643; deployment verification remains false. A block-bound auction getter reports exit 219. TonAPI credentials are now external/protected, and one common block comparison at 109772527 matched root/file hashes. Indexed fixed-price/Getgems-auction/telemint facts have synthetic replay only. Proof, general mapping, full sale/auction/P2P ABIs, currency units, sustained budgets/provider comparison and on-chain share remain open |
 | C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
 | D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |

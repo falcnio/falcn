@@ -4,8 +4,9 @@
 
 The original short baseline below stays replayable and unchanged. The next
 tool, `ops/measure_telegram_campaign.py`, prepares a longer mixed workload on
-one transient dedicated session. The operator confirmed one dedicated account
-is available on 2026-12-05; four-session provisioning/scaling remains open.
+one transient dedicated session. On 2026-12-05 the owner accepted the recorded
+baseline with the one available dedicated account. Additional accounts are not
+required for the current scope; see [ADR 0025](../../docs/decisions/0025-single-account-telegram-budget.md).
 
 First inspect the request budget offline:
 
@@ -62,12 +63,18 @@ after a failure; inspect the default trial before choosing a subsequent trial.
 The default mixed workload is preliminary, not representative of every production
 method frequency, collection or traffic condition.
 
-Completion of a campaign does **not** complete Spike A. `safe_rate_rps` and
-`required_session_count` remain null and `spike_a_complete` remains false. Still
-required: repeated representative trials, measured polling demand, a defensible
-headroom/session-count decision, KMS-backed persistent session custody, four
-dedicated sessions and stable-egress/account-versus-IP evidence. One account
-cannot establish multi-session scaling or justify multiplying its observed rate.
+The owner accepts the recorded campaign as the current single-account Spike A
+planning baseline. Use one active session, one in-flight read and a shared
+configured 1-rps cap across the four profiled methods. This is a development
+policy, not measured safe capacity. Additional accounts and further live trials
+are not prerequisites for this scope acceptance. If the sole account receives a
+wait, stop and respect it; unavailable data stays delayed/unavailable.
+
+Historical `safe_rate_rps`/`required_session_count` remain null and
+`spike_a_complete` remains false in the raw experiment report. Production
+headroom/demand, higher-rate or multi-account claims require separate evidence.
+KMS-backed session custody is still required before persistent sessions. No new
+account, authorization session or egress rotation may manufacture extra capacity.
 
 The current Telethon stable session/error documentation was reviewed on
 2026-12-05; it identifies itself as 1.45.0, while this checkout pins 1.46.0.
@@ -80,8 +87,10 @@ Offline tests therefore also use actual installed 1.46.0 SDK objects. References
 
 This is a partial Phase 0 Spike A experiment for plan §6.2.2 and §20.2. It
 measures four official read methods on one transient dedicated session. It does
-not complete Spike A, provision the four encrypted persistent sessions, or
-choose a safe polling budget or required session count. The plan's proposed
+not establish safe production capacity, provision encrypted persistent sessions,
+or infer a required session count. The original four-session prerequisite was
+superseded by ADR 0025; the historical measurement reports remain unchanged.
+The plan's proposed
 session rates remain estimates until representative sustained measurements exist.
 
 ## Run once from the workstation

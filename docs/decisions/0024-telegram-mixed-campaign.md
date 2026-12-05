@@ -1,6 +1,8 @@
 # ADR 0024: A bounded multi-collection Telegram capacity campaign
 
 Date: 2026-12-05. Status: accepted for the Phase 0 measurement tool.
+Account-count and planning-acceptance requirements below were superseded by
+[ADR 0025](0025-single-account-telegram-budget.md); this original decision is retained as history.
 Plan: §6.2.1–6.2.4, §6.10, §16, §18 and §20.2/§20.4.
 
 The first Spike A baseline measured one collection, one detail/value item and

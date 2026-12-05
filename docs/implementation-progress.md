@@ -1,11 +1,18 @@
 # Implementation progress
 
 Updated: 2026-12-05 (Asia/Tashkent). Requirements source:
-[`lochin-project-plan.md`](../lochin-project-plan.md), v0.2.
+[`lochin-project-plan.md`](../lochin-project-plan.md), v0.2 with the approved single-account amendment.
 
 ## Current checkpoint
 
-**Phase 0 — bounded source validation; full spikes still open.**
+**Phase 0 — bounded source validation; single-account Spike A baseline accepted.**
+Current scope amendment (2026-12-05): the owner accepts the recorded single-account
+Spike A baseline for current planning. Use one dedicated account/session and a
+shared configured 1-rps development cap; additional accounts are not a blocker.
+Production capacity and secure persistent session custody remain open. See
+[ADR 0025](decisions/0025-single-account-telegram-budget.md). Older checkpoint
+requirements below are historical where superseded by this explicit amendment.
+
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
 Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
@@ -53,7 +60,7 @@ the 12 M-document benchmark, renderer decision, legal sign-off and partner route
 validation remain open. No production data or public MVP is claimed.
 
 The entire plan, sections 0–22 and appendices A–F, was read before implementation.
-The original plan is preserved. Relevant sections were reread after each piece:
+The plan is preserved apart from the approved single-account amendment. Relevant sections were reread after each piece:
 identity/money/freshness (§7, §13), API (§11), storage/privacy (§7, §8, §16), and
 operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint workflow.
 
@@ -1268,3 +1275,26 @@ See the [decision records](decisions/0001-foundation.md).
   `89341b7` outside this work. Retargeted PR #11 from the prerequisite branch
   to `main`; GitHub reports it mergeable. Its existing ready-for-review state
   was preserved, and no PR was merged by this continuation.
+
+## Approved single-account scope — 2026-12-05
+
+- The owner confirmed that three more Telegram accounts are unavailable and
+  the one-account result is sufficient for the current scope. Amended plan
+  §6.2.2, §6.10, §20.2 and §22.2, recorded ADR 0025, and reconciled the active
+  spike register/runbook. Additional accounts and multi-session comparisons
+  no longer block acceptance of the current Spike A planning baseline.
+- Available account/session count is one by resource decision. The configured
+  development cap is one shared request start per second with one read in
+  flight, using the existing trial's bounds. Observed throughput stays
+  0.886528 rps; no upstream ceiling, full workload capacity or SLO is inferred.
+  Higher-rate/repeated trials are follow-up work before corresponding claims.
+- Preserved both historical JSON reports and their experimental conclusions.
+  The latest report's SHA-256 remains
+  `c3a28221f6666dc9fe7935dddd74a357923af947d444e3eab61dfac925663721`.
+  No new login, live load test, account, runtime setting or source-code change
+  was introduced. Encrypted custody/lifecycle controls still precede session
+  persistence; the remaining Phase 0 gates stay open.
+- Verification: Go vet/unit and all 199 Python contracts, including real HTTP/
+  OpenAPI and recorded campaign replay, passed. Relative document links and
+  whitespace checks passed; the original report hash and all runtime, schema,
+  test and migration files are unchanged by this documentation-only amendment.

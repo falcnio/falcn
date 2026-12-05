@@ -238,6 +238,17 @@ class CampaignFlowTests(unittest.IsolatedAsyncioTestCase):
 
 
 class CampaignBoundaryTests(unittest.TestCase):
+    def test_recorded_campaigns_remain_replayable_as_incomplete_spike_evidence(self):
+        paths=list((ROOT/'docs/verification').glob('*-telegram-campaign-*.json'))
+        if not paths:
+            self.skipTest('No optional live campaign report is present')
+        for path in paths:
+            with self.subTest(report=path.name):
+                report=campaign.load_report(path)
+                self.assertFalse(report['spike_a_complete'])
+                self.assertIsNone(report['safe_rate_rps'])
+                self.assertIsNone(report['required_session_count'])
+
     def test_plan_is_offline_and_configuration_is_bounded(self):
         with patch.object(campaign.baseline.probe,'load_credentials',side_effect=AssertionError('No credentials')):
             with patch.object(sys,'argv',['campaign','--plan']):

@@ -1227,3 +1227,40 @@ See the [decision records](decisions/0001-foundation.md).
   remains false. Repeated representative trials, measured demand/headroom,
   KMS-backed session custody, stable-egress/account-versus-IP evidence and four
   dedicated sessions are still required. All complete Phase 0 spikes stay open.
+
+## Spike A first multi-collection live campaign — 2026-12-05
+
+- The operator signed in through hidden prompts using the single available
+  dedicated account. The default ten-minute stage completed with **538 source
+  reads**: one catalog/five resale discovery reads plus 133 successful reads
+  for each of the four measured methods. There were zero observed source/schema
+  errors or flood waits, and logout was confirmed. The separate terminal exit
+  record was 0. No automatic retry or second campaign was started.
+- All five selected collections and ten selected detail/value items were
+  successfully exercised. Resale first pages actually returned 100 items;
+  catalog measurements contained 67 full and 66 conditional requests. Shared
+  start-rate target 1 rps achieved **0.886528 rps**, with minimum observed
+  spacing **1.000006 s** over a **600.002691 s** stage. RPC durations and
+  workload/limitations are recorded in
+  [the verification report](verification/2026-12-05-telegram-campaign.md).
+- Offline actual-report validation passed with zero source requests; independent
+  call-accounting/start-rate calculations agree. Only closed aggregates are
+  saved, with no gift/account identifiers, raw TL payloads, session strings or
+  login input. The report SHA-256 is
+  `c3a28221f6666dc9fe7935dddd74a357923af947d444e3eab61dfac925663721`.
+- Implementation `3924faa` is in
+  [draft PR #11](https://github.com/lochin-app/lochin/pull/11), stacked on #10.
+  Its push and PR CI runs passed Windows, Ubuntu/race and full-platform checks.
+  The implementation had 198 passing local contracts; an evidence replay test
+  was then added for the saved campaign. No production deployment, dedicated-
+  server rerun, source failure ceiling or safe capacity is inferred from CI.
+- Reread §6.2, §6.10, §16, §18 and §20.2 after the measurement. The original
+  plan, existing baseline and applied migrations remain unchanged. No second
+  login/source experiment was started. Representative repeats/higher-rate
+  trials, measured demand/headroom, secure persistent custody and three more
+  dedicated accounts are still required. Safe rate/session count remain null;
+  **Spike A and Phase 0 remain open**.
+- Evidence follow-up passed all **199 Python contracts**, including the saved
+  campaign replay and actual gateway HTTP/OpenAPI checks. Independent file hash,
+  source-call accounting and start-rate calculations passed. The executed tool
+  and schema still match `3924faa`; only tests/evidence/progress were added.

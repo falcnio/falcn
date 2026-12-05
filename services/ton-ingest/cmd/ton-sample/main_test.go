@@ -2,7 +2,6 @@ package main
 
 import (
 	"encoding/json"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -104,22 +103,15 @@ func TestCLIModesRefuseAmbiguousRequestsBeforeLoadingCredentials(t *testing.T) {
 	}
 }
 
-type blockedTransport func(*http.Request) (*http.Response, error)
-
-func (f blockedTransport) RoundTrip(request *http.Request) (*http.Response, error) {
-	return f(request)
-}
-
 func TestMembershipCaptureAndReplayWithoutIndexedAnchorAreOfflineAndImmutable(t *testing.T) {
-	// Missing indexed prerequisites must make no provider requests. Block transport
-	// as well, so an implementation regression cannot reach a live provider.
-	previousTransport := http.DefaultTransport
-	requests := 0
-	http.DefaultTransport = blockedTransport(func(*http.Request) (*http.Response, error) {
-		requests++
-		return nil, toncenter.ErrInvalid
-	})
-	t.Cleanup(func() { http.DefaultTransport = previousTransport })
+	// A nil client can finish the missing-anchor path without dereferencing its
+	// network state. Any regression that attempts HTTP fails in-process and can
+	// never contact an upstream, independently of global transport configuration.
+	constructions := 0
+	construct := func(string) (*toncenter.Client, error) {
+		constructions++
+		return nil, nil
+	}
 	data, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "tests", "fixtures", "gift-discovery", "synthetic.json"))
 	if err != nil {
 		t.Fatal("synthetic discovery unavailable")
@@ -140,7 +132,7 @@ func TestMembershipCaptureAndReplayWithoutIndexedAnchorAreOfflineAndImmutable(t 
 	if os.WriteFile(input, data, 0600) != nil || os.WriteFile(config, []byte(`{"schema_version":1,"chain":{"provider":"toncenter","api_key":"synthetic_key_for_tests_only"}}`), 0600) != nil {
 		t.Fatal("test setup write failed")
 	}
-	result, err := runArgs([]string{"-verify-membership", input, "-output", output, "-credentials", config})
+	result, err := runArgsWithClientFactory([]string{"-verify-membership", input, "-output", output, "-credentials", config}, construct)
 	if err != nil {
 		t.Fatal("bounded missing-anchor capture failed")
 	}
@@ -182,8 +174,8 @@ func TestMembershipCaptureAndReplayWithoutIndexedAnchorAreOfflineAndImmutable(t 
 	if second, _ := os.ReadFile(output); string(second) != string(first) {
 		t.Fatal("existing membership evidence changed")
 	}
-	if requests != 0 {
-		t.Fatal("missing-anchor capture or replay attempted transport")
+	if constructions != 1 {
+		t.Fatal("offline replay unexpectedly constructed a source client")
 	}
 }
 
@@ -197,6 +189,245 @@ func TestMembershipSummaryPreservesAvailableHeadWithoutAssetDetails(t *testing.T
 	_ = json.Unmarshal(encoded, &summary)
 	if summary["masterchain_seqno"] != float64(123) || summary["membership"] != "matched" {
 		t.Fatal("membership summary lost the observed head or outcome")
+	}
+}
+
+func TestSaleReplayIsOfflineAndSummaryContainsNoAssetOrPersonalFacts(t *testing.T) {
+	for _, name := range []string{"not_complete", "complete", "unknown", "empty"} {
+		path := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "toncenter-sales", name+".json")
+		value, err := runArgsWithClientFactory([]string{"-replay-sale", path, "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("sale replay constructed a source client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("offline indexed-sale replay failed", err)
+		}
+		summary := value.(map[string]any)
+		if summary["status"] != "replayed" || summary["source_requests"] != 0 || summary["recorded_request_count"] != 1 || summary["scope"] != "provider_indexed_sale_state_only" {
+			t.Fatal("sale replay fabricated a request or scope")
+		}
+		encoded, _ := json.Marshal(value)
+		for _, private := range []string{"0:", "PRIVATE_SECRET", "full_price", "owner", "bidder", "finality"} {
+			if strings.Contains(string(encoded), private) {
+				t.Fatal("indexed-sale summary leaked private/asset facts")
+			}
+		}
+	}
+}
+
+func TestSaleModesRejectMissingBindingAndMixedInputsBeforeCredentials(t *testing.T) {
+	contract, nft := "0:"+strings.Repeat("b", 64), "0:"+strings.Repeat("a", 64)
+	for _, args := range [][]string{
+		{"-sale-contract", contract}, {"-sale-nft", nft},
+		{"-sale-contract", nft, "-sale-nft", nft},
+		{"-sale-contract", "invalid", "-sale-nft", nft},
+		{"-sale-contract", contract, "-sale-nft", nft, "-replay", "transfer.json"},
+		{"-sale-contract", contract, "-sale-nft", nft, "-gift-reference", "ref.json"},
+		{"-replay-sale", "sale.json", "-replay-membership", "member.json"},
+		{"-replay-sale", "sale.json", "-sale-nft", nft},
+	} {
+		_, err := runArgsWithClientFactory(args, func(string) (*toncenter.Client, error) {
+			t.Fatal("invalid sale mode reached source construction")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != toncenter.ErrInvalid {
+			t.Fatal("ambiguous sale capture mode accepted")
+		}
+	}
+}
+
+func TestAuctionReplayUsesNoCredentialsOrSourceAndReturnsOnlySafeFacts(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "toncenter-auctions")
+	for _, name := range []string{"not_ended", "ended", "canceled", "zero_bid", "unknown", "empty"} {
+		result, err := runArgsWithClientFactory([]string{"-replay-auction", filepath.Join(root, name+".json"), "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("offline auction replay constructed a source client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("auction replay failed", name)
+		}
+		summary := result.(map[string]any)
+		if summary["status"] != "replayed" || summary["source_requests"] != 0 || summary["recorded_request_count"] != 1 || summary["scope"] != "provider_indexed_auction_state_only" {
+			t.Fatal("auction replay misreported source work")
+		}
+		data, _ := json.Marshal(summary)
+		for _, forbidden := range []string{"PRIVATE_SECRET", "0:", "last_bid", "owner", "bidder", "winner", "finality", "freshness"} {
+			if strings.Contains(string(data), forbidden) {
+				t.Fatal("auction summary exposed asset or personal details")
+			}
+		}
+	}
+}
+
+func TestAuctionModesRejectAmbiguityBeforeCredentials(t *testing.T) {
+	contract, nft := "0:"+strings.Repeat("e", 64), "0:"+strings.Repeat("a", 64)
+	for _, args := range [][]string{
+		{"-auction-contract", contract}, {"-auction-nft", nft},
+		{"-auction-contract", nft, "-auction-nft", nft},
+		{"-auction-contract", "invalid", "-auction-nft", nft},
+		{"-auction-contract", contract, "-auction-nft", nft, "-sale-contract", contract, "-sale-nft", nft},
+		{"-auction-contract", contract, "-auction-nft", nft, "-replay", "transfer.json"},
+		{"-auction-contract", contract, "-auction-nft", nft, "-verify-membership", "member.json"},
+		{"-replay-auction", "auction.json", "-replay-sale", "sale.json"},
+		{"-replay-auction", "auction.json", "-auction-nft", nft},
+		{"-replay-auction", "auction.json", "-sale-nft", nft},
+	} {
+		_, err := runArgsWithClientFactory(args, func(string) (*toncenter.Client, error) {
+			t.Fatal("ambiguous auction mode reached credentials/source")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != toncenter.ErrInvalid {
+			t.Fatal("ambiguous auction mode accepted")
+		}
+	}
+}
+
+func TestTelemintReplayIsOfflineAndReturnsNoAssetOrPersonalFacts(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "toncenter-telemint")
+	for _, name := range []string{"username", "number", "missing_name", "zero_bid", "past_deadline", "empty"} {
+		result, err := runArgsWithClientFactory([]string{"-replay-telemint", filepath.Join(root, name+".json"), "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("offline telemint replay constructed a source client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("offline telemint replay failed", name)
+		}
+		summary := result.(map[string]any)
+		if summary["status"] != "replayed" || summary["source_requests"] != 0 || summary["recorded_request_count"] != 1 || summary["outcome"] != "unavailable" || summary["scope"] != "provider_indexed_telemint_asset_facts_only" {
+			t.Fatal("replay fabricated source work or an outcome")
+		}
+		data, _ := json.Marshal(summary)
+		for _, forbidden := range []string{"PRIVATE_SECRET", "0:", "fixture_user", "88812345678", "token_name", "bidder", "beneficiary", "owner", "finality", "freshness"} {
+			if strings.Contains(string(data), forbidden) {
+				t.Fatal("telemint summary exposed asset or personal facts")
+			}
+		}
+	}
+}
+
+func TestTelemintModesRequireCanonicalCompleteIndependentContext(t *testing.T) {
+	nft := "0:" + strings.Repeat("d", 64)
+	valid := []string{"-telemint-nft", nft, "-telemint-kind", "username", "-telemint-value", "fixture_user"}
+	for _, args := range [][]string{
+		{"-telemint-nft", nft}, {"-telemint-kind", "username"}, {"-telemint-value", "fixture_user"},
+		{"-telemint-nft", nft, "-telemint-kind", "username"},
+		{"-telemint-nft", nft, "-telemint-kind", "gift", "-telemint-value", "fixture_user"},
+		{"-telemint-nft", nft, "-telemint-kind", "username", "-telemint-value", "@Fixture_User"},
+		{"-telemint-nft", "invalid", "-telemint-kind", "username", "-telemint-value", "fixture_user"},
+		append(append([]string{}, valid...), "-replay-auction", "auction.json"),
+		append(append([]string{}, valid...), "-nft-address", nft),
+		append(append([]string{}, valid...), "-sale-contract", "0:"+strings.Repeat("e", 64), "-sale-nft", nft),
+		{"-replay-telemint", "telemint.json", "-replay-sale", "sale.json"},
+		{"-replay-telemint", "telemint.json", "-telemint-kind", "username"},
+	} {
+		_, err := runArgsWithClientFactory(args, func(string) (*toncenter.Client, error) {
+			t.Fatal("invalid telemint context reached source construction")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != toncenter.ErrInvalid {
+			t.Fatal("ambiguous/noncanonical telemint mode accepted")
+		}
+	}
+}
+
+func TestAuctionGetterReplayIsOfflineAndDoesNotClaimDeploymentOrIdentity(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "ton-auction-getters")
+	for _, name := range []string{"telemint", "gift_v1", "gift_v2_pending", "zero", "no_auction", "failed"} {
+		result, err := runArgsWithClientFactory([]string{"-replay-auction-getter", filepath.Join(root, name+".json"), "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("getter replay constructed a source client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("getter replay failed", name)
+		}
+		summary := result.(map[string]any)
+		if summary["source_requests"] != 0 || summary["deployment_verified"] != false || summary["outcome"] != "unavailable" || summary["dataset"] != "synthetic-ton-auction-getter-v1" {
+			t.Fatal("getter replay inferred source work or deployment/lifecycle proof")
+		}
+		data, _ := json.Marshal(summary)
+		for _, forbidden := range []string{"PRIVATE_SECRET", "code_hash", "bidder", "bid_ts", "winner", "finality", "freshness"} {
+			if strings.Contains(string(data), forbidden) {
+				t.Fatal("getter summary exposed private or unsupported facts")
+			}
+		}
+	}
+	_, err := runArgsWithClientFactory([]string{"-replay-auction-getter", "getter.json", "-replay-auction", "auction.json"}, func(string) (*toncenter.Client, error) {
+		t.Fatal("ambiguous replay constructed a client")
+		return nil, toncenter.ErrInvalid
+	})
+	if err != toncenter.ErrInvalid {
+		t.Fatal("ambiguous getter replay accepted")
+	}
+}
+
+func TestCodeReplayIsOfflineAndKeepsPrivateAndProofFactsOutOfSummary(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "toncenter-code")
+	for _, name := range []string{"matched_library", "unrecognized", "inactive", "suspended", "missing_code", "missing_suspension"} {
+		result, err := runArgsWithClientFactory([]string{"-replay-code", filepath.Join(root, name+".json"), "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("offline code replay created client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("code replay failed", name)
+		}
+		s := result.(map[string]any)
+		if s["source_requests"] != 0 || s["recorded_request_count"] != 2 || s["deployment_verified"] != false || s["outcome"] != "unavailable" {
+			t.Fatal("replay fabricated requests or proof")
+		}
+		data, _ := json.Marshal(s)
+		for _, key := range []string{"PRIVATE_SECRET", "0:", "code_hash", "root_hash", "owner", "bidder", "balance", "boc"} {
+			if strings.Contains(string(data), key) {
+				t.Fatal("code summary exposed source/personal details")
+			}
+		}
+	}
+	for _, args := range [][]string{{"-capture-code", "invalid"}, {"-capture-code", "0:" + strings.Repeat("a", 64), "-replay-code", "code.json"}, {"-replay-code", "code.json", "-replay-auction-getter", "getter.json"}} {
+		_, err := runArgsWithClientFactory(args, func(string) (*toncenter.Client, error) {
+			t.Fatal("invalid mode reached client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != toncenter.ErrInvalid {
+			t.Fatal("ambiguous/noncanonical code mode accepted")
+		}
+	}
+}
+
+func TestAuctionCaptureReplayIsOfflineAndOmitsAddressesAndBidderFacts(t *testing.T) {
+	root := filepath.Join("..", "..", "..", "..", "tests", "fixtures", "ton-auction-capture")
+	for _, name := range []string{"observed", "zero", "no_auction", "failed", "unrecognized", "inactive", "suspended", "missing_code", "missing_suspension"} {
+		result, err := runArgsWithClientFactory([]string{"-replay-auction-capture", filepath.Join(root, name+".json"), "-credentials", "PRIVATE_SECRET_MISSING"}, func(string) (*toncenter.Client, error) {
+			t.Fatal("offline auction capture replay created client")
+			return nil, toncenter.ErrInvalid
+		})
+		if err != nil {
+			t.Fatal("auction capture replay failed", name)
+		}
+		s := result.(map[string]any)
+		want := 2
+		if name == "observed" || name == "zero" || name == "no_auction" || name == "failed" {
+			want = 3
+		}
+		if s["source_requests"] != 0 || s["recorded_request_count"] != want || s["deployment_verified"] != false || s["outcome"] != "unavailable" {
+			t.Fatal("replay invented source calls or proof")
+		}
+		data, _ := json.Marshal(s)
+		for _, forbidden := range []string{"PRIVATE_SECRET", "0:", "code_hash", "root_hash", "bidder", "owner", "balance", "boc"} {
+			if strings.Contains(string(data), forbidden) {
+				t.Fatal("auction capture summary exposed source or private facts")
+			}
+		}
+	}
+	for _, args := range [][]string{
+		{"-capture-auction-getter", "invalid"},
+		{"-capture-auction-getter", "0:" + strings.Repeat("a", 64), "-replay-auction-capture", "sample.json"},
+		{"-replay-auction-capture", "sample.json", "-replay-auction-getter", "getter.json"},
+	} {
+		if _, err := runArgsWithClientFactory(args, func(string) (*toncenter.Client, error) {
+			t.Fatal("invalid mode reached source")
+			return nil, toncenter.ErrInvalid
+		}); err != toncenter.ErrInvalid {
+			t.Fatal("ambiguous/invalid capture mode accepted")
+		}
 	}
 }
 

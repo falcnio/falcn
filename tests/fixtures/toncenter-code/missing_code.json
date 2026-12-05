@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-code-v1",
+  "privacy": "account-code-facts-only-v1",
+  "snapshot": {
+    "account": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "head": {
+      "workchain": -1,
+      "seqno": 100,
+      "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    },
+    "account_code": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 100,
+        "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "file_hash": null
+      },
+      "state": "active",
+      "suspended": false,
+      "code": null,
+      "reference": null
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v3/masterchainInfo",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 0
+      },
+      {
+        "endpoint": "/api/v2/getAddressInformation",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 0
+      }
+    ]
+  },
+  "snapshot_sha256": "0ac9e9430669268e42c9c51a17078abc3097195f9c2e961a75a5c7f0ca763478",
+  "facts": {
+    "status": "unavailable",
+    "reason": "code_unavailable",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-auction-capture-v1",
+  "privacy": "block-bound-auction-numeric-facts-only-v1",
+  "snapshot": {
+    "code": {
+      "schema_version": 1,
+      "dataset": "recorded-toncenter-code-v1",
+      "privacy": "account-code-facts-only-v1",
+      "snapshot": {
+        "account": "0:ca0cfd519f763102b5bec9d9e3af43592ea362fb773fa319ea09c4f162c171e0",
+        "head": {
+          "workchain": -1,
+          "seqno": 109769577,
+          "root_hash": "b9e93c7064ce2bd63aa96e0301f320a9dc69e875337ada91abeebd8db1b8611e"
+        },
+        "account_code": {
+          "block": {
+            "workchain": -1,
+            "shard": "-9223372036854775808",
+            "seqno": 109769577,
+            "root_hash": "b9e93c7064ce2bd63aa96e0301f320a9dc69e875337ada91abeebd8db1b8611e",
+            "file_hash": "4ebdedf72006ca025825b490bfa9f7ab56f43dbd71b4faca54f59ea1f66c97ab"
+          },
+          "state": "active",
+          "suspended": false,
+          "code": {
+            "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+            "cell_count": 1,
+            "byte_length": 50,
+            "depth": 0,
+            "library_references": 1,
+            "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+          },
+          "reference": {
+            "contract": "TelegramGiftNftItem",
+            "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+            "catalog_revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+            "types_sha256": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c",
+            "method": "get_telemint_auction_state"
+          }
+        },
+        "calls": [
+          {
+            "endpoint": "/api/v3/masterchainInfo",
+            "observed_at": "2026-12-05T03:43:17.0626485Z",
+            "elapsed_ms": 374.15
+          },
+          {
+            "endpoint": "/api/v2/getAddressInformation",
+            "observed_at": "2026-12-05T03:43:17.1937167Z",
+            "elapsed_ms": 130.42
+          }
+        ]
+      },
+      "snapshot_sha256": "ae56146079dd73b0122de88fda79b1f689f2a35d0450ef84c5589b7a16f325c0",
+      "facts": {
+        "status": "catalog_matched",
+        "reason": "provider_code_hash_matches_reference",
+        "deployment_verified": false,
+        "outcome": "unavailable"
+      }
+    },
+    "getter": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 109769577,
+        "root_hash": "b9e93c7064ce2bd63aa96e0301f320a9dc69e875337ada91abeebd8db1b8611e",
+        "file_hash": "4ebdedf72006ca025825b490bfa9f7ab56f43dbd71b4faca54f59ea1f66c97ab"
+      },
+      "state": {
+        "exit_code": 219,
+        "bid": null,
+        "bid_ts": null,
+        "min_bid": null,
+        "end_time_unix": null
+      }
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v2/runGetMethod",
+        "observed_at": "2026-12-05T03:43:17.3420059Z",
+        "elapsed_ms": 147.56
+      }
+    ]
+  },
+  "snapshot_sha256": "e7222109ebd3c94ead7b6a0cdd12a5c9830b31e11c03c091e7a2e518ae12b735",
+  "facts": {
+    "status": "unavailable",
+    "reason": "no_auction_reported",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

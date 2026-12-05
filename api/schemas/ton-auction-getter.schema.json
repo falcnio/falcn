@@ -1,0 +1,306 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:ton-auction-getter:v1",
+  "title": "Catalog-bound numeric auction getter projection",
+  "description": "No account/height/deployment proof, bidder identity or live provenance. Go additionally checks compiled reference integrity and exact uint120 bounds.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-ton-auction-getter-v1",
+        "unattributed-ton-auction-getter-v1"
+      ]
+    },
+    "privacy": {
+      "const": "auction-getter-numeric-facts-only-v1"
+    },
+    "deployment_verified": {
+      "const": false
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "type": "string"
+        },
+        "code_hash": {
+          "type": "string"
+        },
+        "catalog_revision": {
+          "type": "string"
+        },
+        "types_sha256": {
+          "type": "string"
+        },
+        "method": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "contract",
+        "code_hash",
+        "catalog_revision",
+        "types_sha256",
+        "method"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "contract": {
+              "const": "TelemintNftItem"
+            },
+            "code_hash": {
+              "const": "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca"
+            },
+            "catalog_revision": {
+              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+            },
+            "types_sha256": {
+              "const": "fe444fde65687d613fe054afece61e2040e891e92f9d358c859812decf606ddc"
+            },
+            "method": {
+              "const": "get_telemint_auction_state"
+            }
+          }
+        },
+        {
+          "properties": {
+            "contract": {
+              "const": "TelegramGiftNftItem"
+            },
+            "code_hash": {
+              "const": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32"
+            },
+            "catalog_revision": {
+              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+            },
+            "types_sha256": {
+              "const": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c"
+            },
+            "method": {
+              "const": "get_telemint_auction_state"
+            }
+          }
+        },
+        {
+          "properties": {
+            "contract": {
+              "const": "TelegramGiftNftItem"
+            },
+            "code_hash": {
+              "const": "30dcd7d5b6fcf5968c2791e1e31ad732f2672f2986e1d6970eb03cca22d23251"
+            },
+            "catalog_revision": {
+              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+            },
+            "types_sha256": {
+              "const": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c"
+            },
+            "method": {
+              "const": "get_telemint_auction_state"
+            }
+          }
+        }
+      ]
+    },
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "exit_code": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,36})(?![\\s\\S])"
+        },
+        "bid_ts": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "min_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,36})(?![\\s\\S])"
+        },
+        "end_time_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        }
+      },
+      "required": [
+        "exit_code",
+        "bid",
+        "bid_ts",
+        "min_bid",
+        "end_time_unix"
+      ]
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "observed",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "numeric_getter_fields_only",
+            "no_auction_reported",
+            "getter_failed"
+          ]
+        },
+        "outcome": {
+          "const": "unavailable"
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "outcome"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "deployment_verified",
+    "reference",
+    "state",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "state": {
+          "properties": {
+            "exit_code": {
+              "enum": [
+                0,
+                1
+              ]
+            },
+            "bid": {
+              "type": "string"
+            },
+            "bid_ts": {
+              "type": "integer"
+            },
+            "min_bid": {
+              "type": "string"
+            },
+            "end_time_unix": {
+              "type": "integer"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "observed"
+            },
+            "reason": {
+              "const": "numeric_getter_fields_only"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "state": {
+          "properties": {
+            "exit_code": {
+              "const": 219
+            },
+            "bid": {
+              "type": "null"
+            },
+            "bid_ts": {
+              "type": "null"
+            },
+            "min_bid": {
+              "type": "null"
+            },
+            "end_time_unix": {
+              "type": "null"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "no_auction_reported"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "state": {
+          "properties": {
+            "exit_code": {
+              "not": {
+                "enum": [
+                  0,
+                  1,
+                  219
+                ]
+              }
+            },
+            "bid": {
+              "type": "null"
+            },
+            "bid_ts": {
+              "type": "null"
+            },
+            "min_bid": {
+              "type": "null"
+            },
+            "end_time_unix": {
+              "type": "null"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "getter_failed"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

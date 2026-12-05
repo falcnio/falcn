@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-nft-comparison-v1",
+  "privacy": "public-nft-facts-only-v1",
+  "snapshot": {
+    "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "calls": [
+      {
+        "operation": "toncenter_nft",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_index": "42",
+          "index_domain": "uint256",
+          "initialized": true,
+          "provider_collection_verified": null,
+          "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "data_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      },
+      {
+        "operation": "tonapi_nft",
+        "observed_at": "2026-12-05T00:00:05Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_index": "42",
+          "index_domain": "int64",
+          "initialized": null,
+          "provider_collection_verified": true,
+          "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "data_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "1e5e67265a2fd34dc86b0cd12c914dbbf8a90d239c6db72880676891b618cfba",
+  "facts": {
+    "status": "matched",
+    "reason": "public_asset_facts_agree",
+    "item_binding": "matched",
+    "collection_agreement": "matched",
+    "index_agreement": "matched",
+    "code_hash_agreement": "matched",
+    "data_hash_agreement": "matched",
+    "chain_verified": false
+  }
+}

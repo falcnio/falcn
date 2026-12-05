@@ -49,3 +49,23 @@ sudo docker compose -p lochin-testing --profile platform down
 ```
 
 The server and Docker installation remain available for later work.
+
+## Measured hybrid SSH option
+
+The 2026-12-04 crypto review observed that the workstation's system Windows
+OpenSSH 9.5p2 lists no hybrid KEX. The installed Git OpenSSH 10.2p1 successfully
+negotiated `sntrup761x25519-sha512@openssh.com` with this server. For current
+verification use an appropriately maintained hybrid-capable client and retain
+known-host checking. A scoped Windows command is:
+
+```powershell
+& 'C:\Program Files\Git\usr\bin\ssh.exe' -i <external-owner-only-key> -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=C:/Users/hamro/.ssh/known_hosts -o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com ubuntu@63.185.87.94
+```
+
+Use the corresponding Git `scp.exe` with the same options for source packages.
+An incompatible peer must fail this restricted command; do not silently retry
+with weaker KEX or disable host verification. No global SSH setting, host key,
+authentication key or server daemon change is required for this measured option.
+The observed host signature is Ed25519, so this is hybrid key-agreement evidence
+and does not claim post-quantum authentication. See
+[the inventory](../docs/security/cryptography-inventory.md).

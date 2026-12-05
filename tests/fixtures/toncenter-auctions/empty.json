@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-auction-v1",
+  "privacy": "auction-asset-facts-only-v1",
+  "snapshot": {
+    "requested": {
+      "contract_address": "0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "auction": null
+  },
+  "snapshot_sha256": "43e1f42ccdb8b185c2aa94735f37d0e085e1a02a30f0ef18a5441a479fc24bb4",
+  "call": {
+    "endpoint": "/api/v3/nft/sales",
+    "observed_at": "2026-12-04T00:00:00Z",
+    "elapsed_ms": 0
+  },
+  "facts": {
+    "indexed_record": false,
+    "end_state": "unavailable",
+    "reason": "indexed_record_unavailable"
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-telegram-auction-v1",
+  "privacy_policy": "auction-aggregates-v1",
+  "client_layer": 233,
+  "schema_selection_sha256": "ae1ad74d97ada21e8d7540090970e2333594ef2472eaa435496b732dc436d961",
+  "records_sha256": "4b6f987a39f2d6af2921b621e73d60aa562be850ae77716ab347b57baadd2e17",
+  "records": [
+    {
+      "method": "payments.getStarGiftAuctionState",
+      "observed_at": "2026-12-01T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "release_auction",
+        "constructor_id": "6b39f4ec",
+        "gift_id": "5000000000000000001",
+        "requested_version": 7,
+        "state": {
+          "constructor_id": "fe333952"
+        }
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "gift_id": "5000000000000000001",
+        "requested_version": 7,
+        "state": "not_modified",
+        "active": null,
+        "finished": null
+      }
+    }
+  ]
+}

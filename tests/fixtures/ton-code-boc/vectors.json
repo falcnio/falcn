@@ -1,0 +1,398 @@
+{
+  "dataset": "synthetic-and-public-code-only-v1",
+  "oracle": {
+    "package": "@ton/core",
+    "version": "0.63.1"
+  },
+  "upstream": {
+    "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+    "path": "data/telemint/telegram_gift_nft_item/testdata/TelegramGiftNftItem.boc",
+    "sha256": "5cd9bd7d1b8d51fdb79fe671be27d304382f9b03f4e03372827c143cf9bf6a28"
+  },
+  "vectors": [
+    {
+      "name": "empty_idx0_crc0",
+      "boc": "te6ccgEBAQEAAgAAAA==",
+      "expected": {
+        "code_hash": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+        "cell_count": 1,
+        "byte_length": 13,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "empty_idx0_crc1",
+      "boc": "te6cckEBAQEAAgAAAEysuc0=",
+      "expected": {
+        "code_hash": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+        "cell_count": 1,
+        "byte_length": 17,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "empty_idx1_crc0",
+      "boc": "te6ccoEBAQEAAgACAAA=",
+      "expected": {
+        "code_hash": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+        "cell_count": 1,
+        "byte_length": 14,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "empty_idx1_crc1",
+      "boc": "te6ccsEBAQEAAgACAAC4Afhr",
+      "expected": {
+        "code_hash": "96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7",
+        "cell_count": 1,
+        "byte_length": 18,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "aligned_idx0_crc0",
+      "boc": "te6ccgEBAQEAAwAAAkI=",
+      "expected": {
+        "code_hash": "c5b4e0129d946e66c03060b0ae32d92c6e74d82f2059e9a61fdc103142aa86e8",
+        "cell_count": 1,
+        "byte_length": 14,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "aligned_idx0_crc1",
+      "boc": "te6cckEBAQEAAwAAAkKYCpzh",
+      "expected": {
+        "code_hash": "c5b4e0129d946e66c03060b0ae32d92c6e74d82f2059e9a61fdc103142aa86e8",
+        "cell_count": 1,
+        "byte_length": 18,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "aligned_idx1_crc0",
+      "boc": "te6ccoEBAQEAAwADAAJC",
+      "expected": {
+        "code_hash": "c5b4e0129d946e66c03060b0ae32d92c6e74d82f2059e9a61fdc103142aa86e8",
+        "cell_count": 1,
+        "byte_length": 15,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "aligned_idx1_crc1",
+      "boc": "te6ccsEBAQEAAwADAAJCUh2q3w==",
+      "expected": {
+        "code_hash": "c5b4e0129d946e66c03060b0ae32d92c6e74d82f2059e9a61fdc103142aa86e8",
+        "cell_count": 1,
+        "byte_length": 19,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "seven_bits_idx0_crc0",
+      "boc": "te6ccgEBAQEAAwAAAbU=",
+      "expected": {
+        "code_hash": "fb19f42e24e204e44382b4b047cda6ea1331f28922aeff9af810fe2206c5d311",
+        "cell_count": 1,
+        "byte_length": 14,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "seven_bits_idx0_crc1",
+      "boc": "te6cckEBAQEAAwAAAbWfqd/y",
+      "expected": {
+        "code_hash": "fb19f42e24e204e44382b4b047cda6ea1331f28922aeff9af810fe2206c5d311",
+        "cell_count": 1,
+        "byte_length": 18,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "seven_bits_idx1_crc0",
+      "boc": "te6ccoEBAQEAAwADAAG1",
+      "expected": {
+        "code_hash": "fb19f42e24e204e44382b4b047cda6ea1331f28922aeff9af810fe2206c5d311",
+        "cell_count": 1,
+        "byte_length": 15,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "seven_bits_idx1_crc1",
+      "boc": "te6ccsEBAQEAAwADAAG1Vb7pzA==",
+      "expected": {
+        "code_hash": "fb19f42e24e204e44382b4b047cda6ea1331f28922aeff9af810fe2206c5d311",
+        "cell_count": 1,
+        "byte_length": 19,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "max_bits_idx0_crc0",
+      "boc": "te6ccgEBAQEAggAA////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////",
+      "expected": {
+        "code_hash": "82970d4664b7683c3d14d49b1f9ff34966128170301a7becc27af1adbe6a31c9",
+        "cell_count": 1,
+        "byte_length": 141,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "max_bits_idx0_crc1",
+      "boc": "te6cckEBAQEAggAA////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////a+tpxA==",
+      "expected": {
+        "code_hash": "82970d4664b7683c3d14d49b1f9ff34966128170301a7becc27af1adbe6a31c9",
+        "cell_count": 1,
+        "byte_length": 145,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "max_bits_idx1_crc0",
+      "boc": "te6ccoEBAQEAggCCAP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////w==",
+      "expected": {
+        "code_hash": "82970d4664b7683c3d14d49b1f9ff34966128170301a7becc27af1adbe6a31c9",
+        "cell_count": 1,
+        "byte_length": 142,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "max_bits_idx1_crc1",
+      "boc": "te6ccsEBAQEAggCCAP///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////3QpzrA=",
+      "expected": {
+        "code_hash": "82970d4664b7683c3d14d49b1f9ff34966128170301a7becc27af1adbe6a31c9",
+        "cell_count": 1,
+        "byte_length": 146,
+        "depth": 0,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "shared_dag_idx0_crc0",
+      "boc": "te6ccgEBAwEADAACAeACAQEB8AIAAqo=",
+      "expected": {
+        "code_hash": "bf857356024a5709f62d94bffe33cb5c4bfa2e86d769e03bc52a351bd540870c",
+        "cell_count": 3,
+        "byte_length": 23,
+        "depth": 2,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "shared_dag_idx0_crc1",
+      "boc": "te6cckEBAwEADAACAeACAQEB8AIAAqo2f3zR",
+      "expected": {
+        "code_hash": "bf857356024a5709f62d94bffe33cb5c4bfa2e86d769e03bc52a351bd540870c",
+        "cell_count": 3,
+        "byte_length": 27,
+        "depth": 2,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "shared_dag_idx1_crc0",
+      "boc": "te6ccoEBAwEADAAFCQwCAeACAQEB8AIAAqo=",
+      "expected": {
+        "code_hash": "bf857356024a5709f62d94bffe33cb5c4bfa2e86d769e03bc52a351bd540870c",
+        "cell_count": 3,
+        "byte_length": 26,
+        "depth": 2,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "shared_dag_idx1_crc1",
+      "boc": "te6ccsEBAwEADAAFCQwCAeACAQEB8AIAAqoSJoQY",
+      "expected": {
+        "code_hash": "bf857356024a5709f62d94bffe33cb5c4bfa2e86d769e03bc52a351bd540870c",
+        "cell_count": 3,
+        "byte_length": 30,
+        "depth": 2,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "four_refs_idx0_crc0",
+      "boc": "te6ccgEBBQEAEgAEAAECAwQAAgEAAgIAAgMAAgQ=",
+      "expected": {
+        "code_hash": "bc457477c50b544bc5bde1d641ebd0be1479cba25ee0bb4b5ccaefa8d43a94ce",
+        "cell_count": 5,
+        "byte_length": 29,
+        "depth": 1,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "four_refs_idx0_crc1",
+      "boc": "te6cckEBBQEAEgAEAAECAwQAAgEAAgIAAgMAAgSi5jcv",
+      "expected": {
+        "code_hash": "bc457477c50b544bc5bde1d641ebd0be1479cba25ee0bb4b5ccaefa8d43a94ce",
+        "cell_count": 5,
+        "byte_length": 33,
+        "depth": 1,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "four_refs_idx1_crc0",
+      "boc": "te6ccoEBBQEAEgAGCQwPEgQAAQIDBAACAQACAgACAwACBA==",
+      "expected": {
+        "code_hash": "bc457477c50b544bc5bde1d641ebd0be1479cba25ee0bb4b5ccaefa8d43a94ce",
+        "cell_count": 5,
+        "byte_length": 34,
+        "depth": 1,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "four_refs_idx1_crc1",
+      "boc": "te6ccsEBBQEAEgAGCQwPEgQAAQIDBAACAQACAgACAwACBKfBmEI=",
+      "expected": {
+        "code_hash": "bc457477c50b544bc5bde1d641ebd0be1479cba25ee0bb4b5ccaefa8d43a94ce",
+        "cell_count": 5,
+        "byte_length": 38,
+        "depth": 1,
+        "library_references": 0,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "library_reference_idx0_crc0",
+      "boc": "te6ccgEBAQEAIwAIQgIkmL1j8+nMLCDHmr5YiZpIFuoVaFW41PzUfNpLrp6RGg==",
+      "expected": {
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "cell_count": 1,
+        "byte_length": 46,
+        "depth": 0,
+        "library_references": 1,
+        "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+      }
+    },
+    {
+      "name": "library_reference_idx0_crc1",
+      "boc": "te6cckEBAQEAIwAIQgIkmL1j8+nMLCDHmr5YiZpIFuoVaFW41PzUfNpLrp6RGh53gcA=",
+      "expected": {
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "cell_count": 1,
+        "byte_length": 50,
+        "depth": 0,
+        "library_references": 1,
+        "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+      }
+    },
+    {
+      "name": "library_reference_idx1_crc0",
+      "boc": "te6ccoEBAQEAIwAjCEICJJi9Y/PpzCwgx5q+WImaSBbqFWhVuNT81HzaS66ekRo=",
+      "expected": {
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "cell_count": 1,
+        "byte_length": 47,
+        "depth": 0,
+        "library_references": 1,
+        "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+      }
+    },
+    {
+      "name": "library_reference_idx1_crc1",
+      "boc": "te6ccsEBAQEAIwAjCEICJJi9Y/PpzCwgx5q+WImaSBbqFWhVuNT81HzaS66ekRqzhqou",
+      "expected": {
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "cell_count": 1,
+        "byte_length": 51,
+        "depth": 0,
+        "library_references": 1,
+        "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+      }
+    },
+    {
+      "name": "library_child_idx0_crc0",
+      "boc": "te6ccgEBAgEAJgABAAEIQgIkmL1j8+nMLCDHmr5YiZpIFuoVaFW41PzUfNpLrp6RGg==",
+      "expected": {
+        "code_hash": "c409650f2cdc0f5f0d65e19fb5a0d0bbeb7bb22526fb6d6d5636afe9b8f5edec",
+        "cell_count": 2,
+        "byte_length": 49,
+        "depth": 1,
+        "library_references": 1,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "library_child_idx0_crc1",
+      "boc": "te6cckEBAgEAJgABAAEIQgIkmL1j8+nMLCDHmr5YiZpIFuoVaFW41PzUfNpLrp6RGsXsbjo=",
+      "expected": {
+        "code_hash": "c409650f2cdc0f5f0d65e19fb5a0d0bbeb7bb22526fb6d6d5636afe9b8f5edec",
+        "cell_count": 2,
+        "byte_length": 53,
+        "depth": 1,
+        "library_references": 1,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "library_child_idx1_crc0",
+      "boc": "te6ccoEBAgEAJgADJgEAAQhCAiSYvWPz6cwsIMeavliJmkgW6hVoVbjU/NR82kuunpEa",
+      "expected": {
+        "code_hash": "c409650f2cdc0f5f0d65e19fb5a0d0bbeb7bb22526fb6d6d5636afe9b8f5edec",
+        "cell_count": 2,
+        "byte_length": 51,
+        "depth": 1,
+        "library_references": 1,
+        "root_library_hash": null
+      }
+    },
+    {
+      "name": "library_child_idx1_crc1",
+      "boc": "te6ccsEBAgEAJgADJgEAAQhCAiSYvWPz6cwsIMeavliJmkgW6hVoVbjU/NR82kuunpEax9Nuzg==",
+      "expected": {
+        "code_hash": "c409650f2cdc0f5f0d65e19fb5a0d0bbeb7bb22526fb6d6d5636afe9b8f5edec",
+        "cell_count": 2,
+        "byte_length": 55,
+        "depth": 1,
+        "library_references": 1,
+        "root_library_hash": null
+      }
+    }
+  ]
+}

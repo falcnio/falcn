@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-nft-comparison-v1",
+  "privacy": "public-nft-facts-only-v1",
+  "snapshot": {
+    "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "calls": [
+      {
+        "operation": "toncenter_nft",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 503,
+        "error": "HTTP_UNAVAILABLE",
+        "item": null
+      }
+    ]
+  },
+  "snapshot_sha256": "38e2dd7882241f63338e9d85646231d6a736ce1a87fc3f8c5ad7dcc8ad5119df",
+  "facts": {
+    "status": "unavailable",
+    "reason": "provider_request_unavailable",
+    "item_binding": "unavailable",
+    "collection_agreement": "unavailable",
+    "index_agreement": "unavailable",
+    "code_hash_agreement": "unavailable",
+    "data_hash_agreement": "unavailable",
+    "chain_verified": false
+  }
+}

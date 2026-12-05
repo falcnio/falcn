@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "source_url": "https://core.telegram.org/schema/json",
+  "methods": ["payments.getStarGiftAuctionState"],
+  "constructors": ["starGift", "inputStarGiftAuction"],
+  "result_types": ["payments.StarGiftAuctionState", "StarGiftAuctionState", "AuctionBidLevel", "StarGiftAuctionRound"],
+  "excluded_constructors": {
+    "starGiftAuctionUserState": "Never traverse or retain the session's bid or recipient state."
+  },
+  "required_fields": {
+    "method:payments.getStarGiftAuctionState": {"auction": "InputStarGiftAuction", "version": "int"},
+    "constructor:starGift": {"id": "long", "auction": "flags.11?true"},
+    "constructor:payments.starGiftAuctionState": {"gift": "StarGift", "state": "StarGiftAuctionState"},
+    "constructor:starGiftAuctionState": {
+      "version": "int", "start_date": "int", "end_date": "int", "min_bid_amount": "long",
+      "bid_levels": "Vector<AuctionBidLevel>", "next_round_at": "int", "last_gift_num": "int",
+      "gifts_left": "int", "current_round": "int", "total_rounds": "int", "rounds": "Vector<StarGiftAuctionRound>"
+    },
+    "constructor:starGiftAuctionStateFinished": {"start_date": "int", "end_date": "int", "average_price": "long", "listed_count": "flags.0?int", "fragment_listed_count": "flags.1?int"},
+    "constructor:auctionBidLevel": {"pos": "int", "amount": "long"},
+    "constructor:starGiftAuctionRound": {"num": "int", "duration": "int"},
+    "constructor:starGiftAuctionRoundExtendable": {"num": "int", "duration": "int", "extend_top": "int", "extend_window": "int"}
+  }
+}

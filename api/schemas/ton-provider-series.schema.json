@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:ton-provider-series:v1",
+  "title": "Bounded alternating provider head measurements",
+  "description": "Only public block and call facts. Python also validates alternating order, request budget, UTC pacing/window, stop-on-error, exact nearest-rank summaries and snapshot digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-ton-provider-series-v1",
+        "recorded-ton-provider-series-v1"
+      ]
+    },
+    "privacy": {
+      "const": "chain-block-facts-only-v1"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "planned_rounds": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 12
+        },
+        "pace_seconds": {
+          "const": 4.2
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "finished_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z$"
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 24,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "toncenter_head",
+                  "tonapi_head"
+                ]
+              },
+              "requested_seqno": {
+                "type": "null"
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              "elapsed_ms": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30000
+              },
+              "http_status": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "enum": [
+                  null,
+                  "RATE_LIMITED",
+                  "HTTP_UNAVAILABLE",
+                  "TRANSPORT_UNAVAILABLE",
+                  "DECODE_UNAVAILABLE"
+                ]
+              },
+              "block": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "workchain": {
+                        "const": -1
+                      },
+                      "shard": {
+                        "const": "-9223372036854775808"
+                      },
+                      "seqno": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "root_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                      },
+                      "file_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "workchain",
+                      "shard",
+                      "seqno",
+                      "root_hash",
+                      "file_hash"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "requested_seqno",
+              "observed_at",
+              "elapsed_ms",
+              "http_status",
+              "error",
+              "block"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "error": {
+                    "type": "null"
+                  },
+                  "block": {
+                    "type": "object"
+                  },
+                  "http_status": {
+                    "const": 200
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "RATE_LIMITED"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "const": 429
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "HTTP_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "type": "integer",
+                    "not": {
+                      "enum": [
+                        200,
+                        429
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "TRANSPORT_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "enum": [
+                      null,
+                      200
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "DECODE_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "const": 200
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "planned_rounds",
+        "pace_seconds",
+        "started_at",
+        "finished_at",
+        "calls"
+      ]
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "completed",
+            "stopped"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "round_budget_complete",
+            "provider_request_unavailable"
+          ]
+        },
+        "completed_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12
+        },
+        "request_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24
+        },
+        "window_ms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 600000
+        },
+        "chain_verified": {
+          "const": false
+        },
+        "toncenter_head": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempt_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "success_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "error_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "rate_limited_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "min_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p50_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p95_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p99_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "first_seqno": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_seqno": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "head_regressions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            }
+          },
+          "required": [
+            "attempt_count",
+            "success_count",
+            "error_count",
+            "rate_limited_count",
+            "min_ms",
+            "p50_ms",
+            "p95_ms",
+            "p99_ms",
+            "max_ms",
+            "first_seqno",
+            "last_seqno",
+            "head_regressions"
+          ]
+        },
+        "tonapi_head": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "attempt_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "success_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "error_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "rate_limited_count": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            },
+            "min_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p50_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p95_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "p99_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "max_ms": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 30000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "first_seqno": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "last_seqno": {
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "head_regressions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 24
+            }
+          },
+          "required": [
+            "attempt_count",
+            "success_count",
+            "error_count",
+            "rate_limited_count",
+            "min_ms",
+            "p50_ms",
+            "p95_ms",
+            "p99_ms",
+            "max_ms",
+            "first_seqno",
+            "last_seqno",
+            "head_regressions"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "completed_rounds",
+        "request_count",
+        "window_ms",
+        "chain_verified",
+        "toncenter_head",
+        "tonapi_head"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "completed"
+            },
+            "reason": {
+              "const": "round_budget_complete"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "stopped"
+            },
+            "reason": {
+              "const": "provider_request_unavailable"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

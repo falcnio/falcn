@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:ton-provider-comparison:v1",
+  "title": "Bounded provider masterchain comparison without chain proof",
+  "description": "Blocks/call timings only. Python additionally checks call order, common-height selection, timestamps, exact hash agreement, error paths and snapshot digest.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-ton-provider-comparison-v1",
+        "recorded-ton-provider-comparison-v1"
+      ]
+    },
+    "privacy": {
+      "const": "chain-block-facts-only-v1"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "toncenter_head",
+                  "tonapi_head",
+                  "toncenter_block",
+                  "tonapi_block"
+                ]
+              },
+              "requested_seqno": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 2147483647
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              "elapsed_ms": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30000
+              },
+              "http_status": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "enum": [
+                  null,
+                  "RATE_LIMITED",
+                  "HTTP_UNAVAILABLE",
+                  "TRANSPORT_UNAVAILABLE",
+                  "DECODE_UNAVAILABLE"
+                ]
+              },
+              "block": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "workchain": {
+                        "const": -1
+                      },
+                      "shard": {
+                        "const": "-9223372036854775808"
+                      },
+                      "seqno": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 2147483647
+                      },
+                      "root_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                      },
+                      "file_hash": {
+                        "type": "string",
+                        "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                      }
+                    },
+                    "required": [
+                      "workchain",
+                      "shard",
+                      "seqno",
+                      "root_hash",
+                      "file_hash"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "requested_seqno",
+              "observed_at",
+              "elapsed_ms",
+              "http_status",
+              "error",
+              "block"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "error": {
+                    "type": "null"
+                  },
+                  "block": {
+                    "type": "object"
+                  },
+                  "http_status": {
+                    "const": 200
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "RATE_LIMITED"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "const": 429
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "HTTP_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "type": "integer",
+                    "not": {
+                      "enum": [
+                        200,
+                        429
+                      ]
+                    }
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "TRANSPORT_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "enum": [
+                      null,
+                      200
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "DECODE_UNAVAILABLE"
+                  },
+                  "block": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "const": 200
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "calls"
+      ]
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "provider_block_hashes_agree",
+            "provider_block_hashes_disagree",
+            "provider_request_unavailable"
+          ]
+        },
+        "head_seqno_delta": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": -2147483647,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "comparison_seqno": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "chain_verified": {
+          "const": false
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "head_seqno_delta",
+        "comparison_seqno",
+        "chain_verified"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "matched"
+            },
+            "reason": {
+              "const": "provider_block_hashes_agree"
+            }
+          }
+        },
+        "snapshot": {
+          "properties": {
+            "calls": {
+              "minItems": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "mismatch"
+            },
+            "reason": {
+              "const": "provider_block_hashes_disagree"
+            }
+          }
+        },
+        "snapshot": {
+          "properties": {
+            "calls": {
+              "minItems": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "provider_request_unavailable"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

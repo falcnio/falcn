@@ -1,104 +1,18 @@
 package toncenter
 
 import (
-	"encoding/base64"
-	"encoding/binary"
-	"encoding/hex"
+	"github.com/lochin-app/lochin/libs/sources"
 	"hash/crc32"
-	"strconv"
-	"strings"
 )
 
 var getterAddressCRC32C = crc32.MakeTable(crc32.Castagnoli)
 
-// decodeGetterAddress accepts only the one-cell, ordinary level-zero BOC shape
-// needed for a single MsgAddress. It does not interpret arbitrary cells or proofs.
-// Header/address layouts: ton/crypto/tl/boc.tlb and crypto/block/block.tlb.
 func decodeGetterAddress(encoded string) (*string, error) {
-	if len(encoded) == 0 || len(encoded) > 256 || strings.ContainsAny(encoded, "\r\n \t") {
+	value, err := sources.DecodeAddressBOC(encoded)
+	if err != nil {
 		return nil, ErrInvalid
 	}
-	var data []byte
-	for _, encoding := range []*base64.Encoding{base64.StdEncoding.Strict(), base64.RawStdEncoding.Strict(), base64.URLEncoding.Strict(), base64.RawURLEncoding.Strict()} {
-		decoded, err := encoding.DecodeString(encoded)
-		if err == nil {
-			data = decoded
-			break
-		}
-	}
-	if len(data) < 6 || binary.BigEndian.Uint32(data[:4]) != 0xb5ee9c72 {
-		return nil, ErrInvalid
-	}
-	flags := data[4]
-	sizeWidth, offsetWidth := int(flags&7), int(data[5])
-	if flags&0x38 != 0 || sizeWidth < 1 || sizeWidth > 4 || offsetWidth < 1 || offsetWidth > 8 {
-		return nil, ErrInvalid
-	}
-	if flags&0x40 != 0 {
-		if len(data) < 10 {
-			return nil, ErrInvalid
-		}
-		end := len(data) - 4
-		if binary.LittleEndian.Uint32(data[end:]) != crc32.Checksum(data[:end], getterAddressCRC32C) {
-			return nil, ErrInvalid
-		}
-		data = data[:end]
-	}
-	position := 6
-	cells, ok := readGetterBOCUint(data, &position, sizeWidth)
-	if !ok || cells != 1 {
-		return nil, ErrInvalid
-	}
-	roots, ok := readGetterBOCUint(data, &position, sizeWidth)
-	if !ok || roots != 1 {
-		return nil, ErrInvalid
-	}
-	absent, ok := readGetterBOCUint(data, &position, sizeWidth)
-	if !ok || absent != 0 {
-		return nil, ErrInvalid
-	}
-	total, ok := readGetterBOCUint(data, &position, offsetWidth)
-	// addr_none has 2 bits; addr_std without anycast has 267 bits. Including
-	// the two descriptors, these are the only possible cell byte lengths.
-	if !ok || total != 3 && total != 36 {
-		return nil, ErrInvalid
-	}
-	root, ok := readGetterBOCUint(data, &position, sizeWidth)
-	if !ok || root != 0 {
-		return nil, ErrInvalid
-	}
-	if flags&0x80 != 0 {
-		end, ok := readGetterBOCUint(data, &position, offsetWidth)
-		if !ok || end != total {
-			return nil, ErrInvalid
-		}
-	}
-	if uint64(len(data)-position) != total {
-		return nil, ErrInvalid
-	}
-	cell := data[position:]
-	// Descriptor zero excludes references, exotic cells, stored hashes and
-	// nonzero levels; the bits descriptor and top-up bit must also be exact.
-	if cell[0] != 0 {
-		return nil, ErrInvalid
-	}
-	if len(cell) == 3 && cell[1] == 1 && cell[2] == 0x20 {
-		return nil, nil
-	}
-	if len(cell) != 36 || cell[1] != 67 {
-		return nil, ErrInvalid
-	}
-	payload := cell[2:]
-	if payload[0]&0xe0 != 0x80 || payload[33]&0x1f != 0x10 {
-		return nil, ErrInvalid
-	}
-	workchain := int8((payload[0]&0x1f)<<3 | payload[1]>>5)
-	var account [32]byte
-	for index := range account {
-		account[index] = payload[index+1]<<3 | payload[index+2]>>5
-	}
-	value := strconv.FormatInt(int64(workchain), 10) + ":" + hex.EncodeToString(account[:])
-	return &value, nil
+	return value, nil
 }
 
 // Widths are checked before reading. Provider cell counts never allocate storage.

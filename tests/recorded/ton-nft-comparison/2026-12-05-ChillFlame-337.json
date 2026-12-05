@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-nft-comparison-v1",
+  "privacy": "public-nft-facts-only-v1",
+  "snapshot": {
+    "nft_address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e",
+    "calls": [
+      {
+        "operation": "toncenter_nft",
+        "observed_at": "2026-12-05T05:47:56.123843Z",
+        "elapsed_ms": 430.7,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e",
+          "collection_address": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b",
+          "source_index": "15514274551188286990811809436266046921216055656763923755406317684790849329458",
+          "index_domain": "uint256",
+          "initialized": true,
+          "provider_collection_verified": null,
+          "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+          "data_hash": "d2446b0f0d91939b0b81d2524a9991d7dd2d93d79e4532b3b567fe4f084dd0b0"
+        }
+      },
+      {
+        "operation": "tonapi_nft",
+        "observed_at": "2026-12-05T05:48:00.776582Z",
+        "elapsed_ms": 306.44,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e",
+          "collection_address": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b",
+          "source_index": "-3824455680331982542",
+          "index_domain": "int64",
+          "initialized": null,
+          "provider_collection_verified": true,
+          "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+          "data_hash": "d2446b0f0d91939b0b81d2524a9991d7dd2d93d79e4532b3b567fe4f084dd0b0"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "4d502cdc2ccb14c966104de213fa2b707e05e4c57afa4e317046f6f0ee8d4a4a",
+  "facts": {
+    "status": "partial",
+    "reason": "some_facts_unavailable",
+    "item_binding": "matched",
+    "collection_agreement": "matched",
+    "index_agreement": "unavailable",
+    "code_hash_agreement": "matched",
+    "data_hash_agreement": "matched",
+    "chain_verified": false
+  }
+}

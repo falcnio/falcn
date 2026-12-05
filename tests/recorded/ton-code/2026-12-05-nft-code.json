@@ -1,0 +1,58 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-toncenter-code-v1",
+  "privacy": "account-code-facts-only-v1",
+  "snapshot": {
+    "account": "0:ca0cfd519f763102b5bec9d9e3af43592ea362fb773fa319ea09c4f162c171e0",
+    "head": {
+      "workchain": -1,
+      "seqno": 109766643,
+      "root_hash": "d014e1aea66060a49527bfa670bcce6a5587c85a403271a59323739e97e165bf"
+    },
+    "account_code": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 109766643,
+        "root_hash": "d014e1aea66060a49527bfa670bcce6a5587c85a403271a59323739e97e165bf",
+        "file_hash": "7d15b136b13dbb9531b27d33b03de8379707c4b90c398a1bb0d41336798fdc22"
+      },
+      "state": "active",
+      "suspended": false,
+      "code": {
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "cell_count": 1,
+        "byte_length": 50,
+        "depth": 0,
+        "library_references": 1,
+        "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+      },
+      "reference": {
+        "contract": "TelegramGiftNftItem",
+        "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "catalog_revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+        "types_sha256": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c",
+        "method": "get_telemint_auction_state"
+      }
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v3/masterchainInfo",
+        "observed_at": "2026-12-05T03:23:33.4851004Z",
+        "elapsed_ms": 406.77
+      },
+      {
+        "endpoint": "/api/v2/getAddressInformation",
+        "observed_at": "2026-12-05T03:23:33.6484846Z",
+        "elapsed_ms": 163.39
+      }
+    ]
+  },
+  "snapshot_sha256": "338a8af65f6831051ed2c412a41aad3476100af3ff1f65a51a8c2d1ff416f422",
+  "facts": {
+    "status": "catalog_matched",
+    "reason": "provider_code_hash_matches_reference",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

@@ -1,0 +1,61 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-auction-capture-v1",
+  "privacy": "block-bound-auction-numeric-facts-only-v1",
+  "snapshot": {
+    "code": {
+      "schema_version": 1,
+      "dataset": "synthetic-toncenter-code-v1",
+      "privacy": "account-code-facts-only-v1",
+      "snapshot": {
+        "account": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "head": {
+          "workchain": -1,
+          "seqno": 100,
+          "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "account_code": {
+          "block": {
+            "workchain": -1,
+            "shard": "-9223372036854775808",
+            "seqno": 100,
+            "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "file_hash": null
+          },
+          "state": "active",
+          "suspended": null,
+          "code": null,
+          "reference": null
+        },
+        "calls": [
+          {
+            "endpoint": "/api/v3/masterchainInfo",
+            "observed_at": "2026-12-05T00:00:00Z",
+            "elapsed_ms": 0
+          },
+          {
+            "endpoint": "/api/v2/getAddressInformation",
+            "observed_at": "2026-12-05T00:00:00Z",
+            "elapsed_ms": 0
+          }
+        ]
+      },
+      "snapshot_sha256": "1a657796dcf723626b8bb9d2bb1c158f7f92c85b9d5faf81633c91ad4c42e2b9",
+      "facts": {
+        "status": "unavailable",
+        "reason": "suspension_unavailable",
+        "deployment_verified": false,
+        "outcome": "unavailable"
+      }
+    },
+    "getter": null,
+    "calls": []
+  },
+  "snapshot_sha256": "678b07cb0bfe6ac846670addc4be1adc149144eb375d0e061d38622e29e05381",
+  "facts": {
+    "status": "unavailable",
+    "reason": "suspension_unavailable",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

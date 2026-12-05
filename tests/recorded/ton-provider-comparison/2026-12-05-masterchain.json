@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-provider-comparison-v1",
+  "privacy": "chain-block-facts-only-v1",
+  "snapshot": {
+    "calls": [
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T04:02:06.801700Z",
+        "elapsed_ms": 432.62,
+        "http_status": 200,
+        "error": "DECODE_UNAVAILABLE",
+        "block": null
+      }
+    ]
+  },
+  "snapshot_sha256": "4bab87614b97e544c51b80cf4f1e3246a881fa8734c6e41dc4a36f5b81aa6496",
+  "facts": {
+    "status": "unavailable",
+    "reason": "provider_request_unavailable",
+    "head_seqno_delta": null,
+    "comparison_seqno": null,
+    "chain_verified": false
+  }
+}

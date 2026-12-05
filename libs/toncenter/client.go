@@ -30,12 +30,21 @@ type Client struct {
 func (c *Client) String() string   { return "ToncenterClient(redacted)" }
 func (c *Client) GoString() string { return c.String() }
 
+// sourceTransport owns its TLS policy and does not inherit a mutable global
+// DefaultTransport. Keep Go's maintained key-exchange defaults (including
+// hybrid ML-KEM); certificate/hostname verification is always enabled.
+// TLS 1.3 alone does not establish that a peer negotiated hybrid exchange.
+func sourceTransport() *http.Transport {
+	return sources.NewHTTPTransport()
+}
+
 func NewClient(apiKey string) (*Client, error) {
 	if !regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`).MatchString(apiKey) {
 		return nil, ErrInvalid
 	}
 	return &Client{apiKey: apiKey, http: &http.Client{
 		Timeout:       20 * time.Second,
+		Transport:     sourceTransport(),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}, now: func() time.Time { return time.Now().UTC() }}, nil
 }

@@ -1,5 +1,83 @@
 # Bounded Telegram budget measurements
 
+## Multi-collection campaign (next Spike A measurement)
+
+The original short baseline below stays replayable and unchanged. The next
+tool, `ops/measure_telegram_campaign.py`, prepares a longer mixed workload on
+one transient dedicated session. The operator confirmed one dedicated account
+is available on 2026-12-05; four-session provisioning/scaling remains open.
+
+First inspect the request budget offline:
+
+```powershell
+.\.venv\Scripts\python.exe ops/measure_telegram_campaign.py --plan
+```
+
+The default is **600 seconds at 1 request/s**, five observed collections, two
+selected items per collection and resale first pages requested with `limit=100`.
+The hard read cap is **606**, including the initial catalog and five discovery
+pages. The callback deadline is 696 seconds; login, the initial catalog read and
+logout are outside that deadline. RPCs have a 15-second timeout. OS suspension
+can delay timers/cancellation, so recorded elapsed time is not clamped to the
+configured deadline. Do not suspend the workstation during a trial.
+
+Use the existing external credentials and stable workstation egress. Sign in
+only through hidden terminal prompts; do not enter account data in chat:
+
+```powershell
+.\.venv\Scripts\python.exe ops/measure_telegram_campaign.py --output docs/verification/2026-12-05-telegram-campaign-1rps.json
+```
+
+The output must be new. No session file/string, account identifier, owner,
+original gift details, bidder, raw response or gift identity is retained.
+Memory-only login, disabled entity/update persistence, safe errors and attempted
+logout reuse the existing helper. A timeout, auth failure, malformed response or
+flood wait stops the entire campaign, including later rate stages. Respect any
+reported wait; do not switch accounts or retry automatically.
+
+Discovery uses the first five distinct catalog entries with observed resale
+stock, not guessed slugs or issued supply. Each page must supply at least two
+distinct valid items; insufficient data ends the run without silently reducing
+the requested cohort. Measured calls interleave catalog, resale, detail and
+value info. Catalog reads alternate full and conditional hashes. Resale reads
+rotate collections; detail/value reads rotate the exact discovered items. Only
+the first page is read, with no pagination sweep or media request.
+
+The report retains aggregate per-method timings/counts, per-stage elapsed time,
+achieved overall start rate, minimum start spacing and actual distinct targets
+successfully measured. Requested page size and observed min/max returned sizes
+are separate. A selected ten-item cohort does not assert that every item was
+successfully measured before a stop. Successful RPC percentiles use nearest rank
+and exclude pacing/validation; absent samples stay null. Single-error partial
+reports preserve the actual profiled read count.
+
+```powershell
+.\.venv\Scripts\python.exe ops/measure_telegram_campaign.py --check docs/verification/2026-12-05-telegram-campaign-1rps.json
+```
+
+This is offline shape/semantic validation, not proof of the observations. Rates
+are bounded to increasing integers 1–3, stages to 60–1800 seconds and the planned
+combined stage window to one hour. Higher stages are opt-in and never start
+after a failure; inspect the default trial before choosing a subsequent trial.
+The default mixed workload is preliminary, not representative of every production
+method frequency, collection or traffic condition.
+
+Completion of a campaign does **not** complete Spike A. `safe_rate_rps` and
+`required_session_count` remain null and `spike_a_complete` remains false. Still
+required: repeated representative trials, measured polling demand, a defensible
+headroom/session-count decision, KMS-backed persistent session custody, four
+dedicated sessions and stable-egress/account-versus-IP evidence. One account
+cannot establish multi-session scaling or justify multiplying its observed rate.
+
+The current Telethon stable session/error documentation was reviewed on
+2026-12-05; it identifies itself as 1.45.0, while this checkout pins 1.46.0.
+Offline tests therefore also use actual installed 1.46.0 SDK objects. References:
+[session persistence](https://docs.telethon.dev/en/stable/concepts/sessions.html),
+[flood waits](https://docs.telethon.dev/en/stable/concepts/errors.html) and the
+[official resale method](https://core.telegram.org/method/payments.getResaleStarGifts).
+
+## Original short baseline
+
 This is a partial Phase 0 Spike A experiment for plan §6.2.2 and §20.2. It
 measures four official read methods on one transient dedicated session. It does
 not complete Spike A, provision the four encrypted persistent sessions, or

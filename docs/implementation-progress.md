@@ -1185,3 +1185,45 @@ See the [decision records](decisions/0001-foundation.md).
   untracked status entries at inspection. Presence and local test success do
   not imply these extensions have been committed, merged or deployed.
   Only this review record was added; existing implementation work is preserved.
+
+## GitHub publication and Spike A campaign checkpoint — 2026-12-05
+
+- Published the preserved source/privacy/verification work as `98834dd` on
+  `codex/phase-0-validation-checkpoint`, based on current `main` after PR #9.
+  [Draft PR #10](https://github.com/lochin-app/lochin/pull/10) targets `main`.
+  Both push/PR workflow runs passed Windows, Ubuntu/race and full-platform jobs.
+  No PR was merged. Publication checked 410 candidate files against the three
+  configured secret values with zero matches and no forbidden credential/session
+  paths. Gitleaks' 31 findings were reviewed as source-file SHA-256 entries in
+  historical manifests; no broad ignore was introduced.
+- The user requested continuation from Phase 0 Spike A and confirmed **one
+  dedicated Telegram account** is available. Continued on the separate
+  `codex/spike-a-session-lifecycle` branch, retaining PR #10 as its prerequisite.
+  Four-session provisioning/scaling is still an external unmet prerequisite;
+  no account is created, replaced or rotated to bypass waits.
+- Reread plan §6.2.1–6.2.4, §6.10, §15.6, §16, §18 and §20.2/§20.4.
+  Added a separate bounded mixed campaign, closed aggregate report schema,
+  offline planner/checker and runbook/ADR. Default: one ten-minute 1-rps stage,
+  five observed collections, two selected items each, requested resale pages of
+  100 and at most 606 profiled reads including discovery. Shared high-resolution
+  pacing, first-error stop, safe failures, exact observed request context and
+  memory-only login/logout reuse the existing tested boundaries. Conditional/full
+  catalog reads and all four measured methods are interleaved. Actual returned
+  page sizes and distinct successfully measured targets remain explicit.
+- Final local verification passed: Go vet/unit checks, all **198 Python
+  contracts** including real HTTP/OpenAPI and 14 new campaign checks, both
+  Telegram pins, TON ABI reference verification and whitespace checks. The
+  campaign tests use actual installed SDK objects with synthetic private fields,
+  fake clocks, early/late wakes, cancellation, floods/auth errors, duplicate or
+  insufficient cohorts, closed reports and rejected completion/rate claims.
+  Original plan, baseline measurement/report, Go source and applied migrations
+  remain unchanged. No new public route or data projection is introduced.
+- The interactive workstation terminal is open for a single default trial;
+  authentication and the live result are pending. The tool has made no claimed
+  successful measured upstream reads yet. Login values stay at hidden terminal
+  prompts, and no session is persisted. Any subsequent report must be validated
+  and recorded separately; offline tests do not establish live compatibility.
+- `safe_rate_rps`/`required_session_count` remain null and `spike_a_complete`
+  remains false. Repeated representative trials, measured demand/headroom,
+  KMS-backed session custody, stable-egress/account-versus-IP evidence and four
+  dedicated sessions are still required. All complete Phase 0 spikes stay open.

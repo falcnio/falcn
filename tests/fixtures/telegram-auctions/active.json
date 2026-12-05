@@ -1,0 +1,113 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-telegram-auction-v1",
+  "privacy_policy": "auction-aggregates-v1",
+  "client_layer": 233,
+  "schema_selection_sha256": "ae1ad74d97ada21e8d7540090970e2333594ef2472eaa435496b732dc436d961",
+  "records_sha256": "e7da15b2baed4bd72e50d3dab6507d6537f102a5f462649e1047c78415e9bc18",
+  "records": [
+    {
+      "method": "payments.getStarGiftAuctionState",
+      "observed_at": "2026-12-01T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "release_auction",
+        "constructor_id": "6b39f4ec",
+        "gift_id": "5000000000000000001",
+        "requested_version": 0,
+        "state": {
+          "constructor_id": "771a4e66",
+          "start_date": 1796083200,
+          "end_date": 1796169600,
+          "version": 7,
+          "min_bid_amount": "9007199254740993",
+          "next_round_at": 1796169600,
+          "last_gift_num": 100,
+          "gifts_left": 200,
+          "current_round": 1,
+          "total_rounds": 10,
+          "bid_levels": [
+            {
+              "constructor_id": "310240cc",
+              "pos": 1,
+              "amount": "9223372036854775807"
+            },
+            {
+              "constructor_id": "310240cc",
+              "pos": 200,
+              "amount": "9007199254740993"
+            }
+          ],
+          "rounds": [
+            {
+              "constructor_id": "3aae0528",
+              "num": 1,
+              "duration": 60
+            },
+            {
+              "constructor_id": "0aa021e5",
+              "num": 8,
+              "duration": 120,
+              "extend_top": 10,
+              "extend_window": 30
+            }
+          ]
+        }
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-01T00:00:00Z",
+        "gift_id": "5000000000000000001",
+        "requested_version": 0,
+        "state": "active_or_pending",
+        "active": {
+          "version": 7,
+          "start_at": "2026-12-01T00:00:00Z",
+          "end_at": "2026-12-02T00:00:00Z",
+          "min_bid": {
+            "currency": "STARS",
+            "amount": "9007199254740993"
+          },
+          "next_round_at": "2026-12-02T00:00:00Z",
+          "last_gift_num": 100,
+          "gifts_left": 200,
+          "current_round": 1,
+          "total_rounds": 10,
+          "bid_levels": [
+            {
+              "position": 1,
+              "amount": {
+                "currency": "STARS",
+                "amount": "9223372036854775807"
+              }
+            },
+            {
+              "position": 200,
+              "amount": {
+                "currency": "STARS",
+                "amount": "9007199254740993"
+              }
+            }
+          ],
+          "rounds": [
+            {
+              "first_round": 1,
+              "duration_s": 60,
+              "extend_top": null,
+              "extend_window_s": null
+            },
+            {
+              "first_round": 8,
+              "duration_s": 120,
+              "extend_top": 10,
+              "extend_window_s": 30
+            }
+          ]
+        },
+        "finished": null
+      }
+    }
+  ]
+}

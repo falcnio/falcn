@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-auction-getter-v1",
+  "privacy": "auction-getter-numeric-facts-only-v1",
+  "deployment_verified": false,
+  "reference": {
+    "contract": "TelemintNftItem",
+    "code_hash": "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca",
+    "catalog_revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+    "types_sha256": "fe444fde65687d613fe054afece61e2040e891e92f9d358c859812decf606ddc",
+    "method": "get_telemint_auction_state"
+  },
+  "state": {
+    "exit_code": 1,
+    "bid": "0",
+    "bid_ts": 0,
+    "min_bid": "0",
+    "end_time_unix": 0
+  },
+  "facts": {
+    "status": "observed",
+    "reason": "numeric_getter_fields_only",
+    "outcome": "unavailable"
+  }
+}

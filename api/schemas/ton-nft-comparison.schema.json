@@ -1,0 +1,419 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:ton-nft-comparison:v1",
+  "title": "Bounded provider-reported NFT asset comparison",
+  "description": "Owner/bidder/metadata/media omitted. Python checks request binding, source numeric domains, exact index bounds, call order/pacing, derived facts and snapshot digest. No common-height or chain proof.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-ton-nft-comparison-v1",
+        "recorded-ton-nft-comparison-v1"
+      ]
+    },
+    "privacy": {
+      "const": "public-nft-facts-only-v1"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "calls": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "operation": {
+                "enum": [
+                  "toncenter_nft",
+                  "tonapi_nft"
+                ]
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z$"
+              },
+              "elapsed_ms": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30000
+              },
+              "http_status": {
+                "oneOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 100,
+                    "maximum": 599
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "error": {
+                "enum": [
+                  null,
+                  "RATE_LIMITED",
+                  "HTTP_UNAVAILABLE",
+                  "TRANSPORT_UNAVAILABLE",
+                  "DECODE_UNAVAILABLE"
+                ]
+              },
+              "item": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "address": {
+                        "type": "string",
+                        "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+                      },
+                      "collection_address": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "source_index": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^(?:0|-?[1-9][0-9]{0,77})(?![\\s\\S])"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "index_domain": {
+                        "enum": [
+                          "uint256",
+                          "int64"
+                        ]
+                      },
+                      "initialized": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "provider_collection_verified": {
+                        "oneOf": [
+                          {
+                            "type": "boolean"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "code_hash": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "data_hash": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    },
+                    "required": [
+                      "address",
+                      "collection_address",
+                      "source_index",
+                      "index_domain",
+                      "initialized",
+                      "provider_collection_verified",
+                      "code_hash",
+                      "data_hash"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "operation",
+              "observed_at",
+              "elapsed_ms",
+              "http_status",
+              "error",
+              "item"
+            ],
+            "oneOf": [
+              {
+                "properties": {
+                  "error": {
+                    "type": "null"
+                  },
+                  "http_status": {
+                    "const": 200
+                  },
+                  "item": {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "RATE_LIMITED"
+                  },
+                  "http_status": {
+                    "const": 429
+                  },
+                  "item": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "HTTP_UNAVAILABLE"
+                  },
+                  "http_status": {
+                    "type": "integer",
+                    "not": {
+                      "enum": [
+                        200,
+                        429
+                      ]
+                    }
+                  },
+                  "item": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "TRANSPORT_UNAVAILABLE"
+                  },
+                  "http_status": {
+                    "enum": [
+                      null,
+                      200
+                    ]
+                  },
+                  "item": {
+                    "type": "null"
+                  }
+                }
+              },
+              {
+                "properties": {
+                  "error": {
+                    "const": "DECODE_UNAVAILABLE"
+                  },
+                  "http_status": {
+                    "const": 200
+                  },
+                  "item": {
+                    "type": "null"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      },
+      "required": [
+        "nft_address",
+        "calls"
+      ]
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "matched",
+            "partial",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "public_asset_facts_agree",
+            "some_facts_unavailable",
+            "reported_asset_facts_disagree",
+            "provider_request_unavailable",
+            "item_not_reported",
+            "toncenter_item_not_initialized"
+          ]
+        },
+        "item_binding": {
+          "enum": [
+            "matched",
+            "unavailable"
+          ]
+        },
+        "collection_agreement": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "index_agreement": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "code_hash_agreement": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "data_hash_agreement": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "chain_verified": {
+          "const": false
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "item_binding",
+        "collection_agreement",
+        "index_agreement",
+        "code_hash_agreement",
+        "data_hash_agreement",
+        "chain_verified"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "matched"
+            },
+            "reason": {
+              "enum": [
+                "public_asset_facts_agree"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "partial"
+            },
+            "reason": {
+              "enum": [
+                "some_facts_unavailable"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "mismatch"
+            },
+            "reason": {
+              "enum": [
+                "reported_asset_facts_disagree"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "enum": [
+                "provider_request_unavailable",
+                "item_not_reported",
+                "toncenter_item_not_initialized"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

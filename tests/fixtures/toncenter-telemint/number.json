@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-telemint-v1",
+  "privacy": "telemint-asset-facts-only-v1",
+  "snapshot": {
+    "requested": {
+      "nft_address": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "asset_type": "number",
+      "value": "88812345678"
+    },
+    "telemint": {
+      "binding": {
+        "nft_address": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "asset_type": "number",
+        "value": "88812345678"
+      },
+      "provider_kind": "telemint",
+      "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "data_hash": null,
+      "created_at_unix": 0,
+      "last_transaction_lt": "18446744073709551615",
+      "token_name": "88812345678",
+      "bid": "9007199254740993",
+      "min_bid": "0",
+      "max_bid": "99999999999999999999999999999999999999",
+      "initial_min_bid": "0",
+      "bid_ts": "0",
+      "end_time_unix": 1900000000
+    }
+  },
+  "snapshot_sha256": "c89564e81b392397355768043373b28a4becd3ead7953a774d15edabc128b10f",
+  "call": {
+    "endpoint": "/api/v3/nft/sales",
+    "observed_at": "2026-12-04T00:00:00Z",
+    "elapsed_ms": 0
+  },
+  "facts": {
+    "indexed_record": true,
+    "name_binding": "matched",
+    "outcome": "unavailable",
+    "reason": "provider_token_name_only"
+  }
+}

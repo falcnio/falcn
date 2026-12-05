@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-provider-comparison-v1",
+  "privacy": "chain-block-facts-only-v1",
+  "snapshot": {
+    "calls": [
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 100,
+          "root_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 102,
+          "root_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      {
+        "operation": "tonapi_block",
+        "requested_seqno": 100,
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": "DECODE_UNAVAILABLE",
+        "block": null
+      }
+    ]
+  },
+  "snapshot_sha256": "45bda4caf97a7d6d7cbe0ef9a0fcb365547af2acbed80347e101c9cec27b070c",
+  "facts": {
+    "status": "unavailable",
+    "reason": "provider_request_unavailable",
+    "head_seqno_delta": 2,
+    "comparison_seqno": 100,
+    "chain_verified": false
+  }
+}

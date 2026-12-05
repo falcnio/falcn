@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-auction-getter-v1",
+  "privacy": "auction-getter-numeric-facts-only-v1",
+  "deployment_verified": false,
+  "reference": {
+    "contract": "TelegramGiftNftItem",
+    "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+    "catalog_revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+    "types_sha256": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c",
+    "method": "get_telemint_auction_state"
+  },
+  "state": {
+    "exit_code": 0,
+    "bid": "9007199254740993",
+    "bid_ts": 0,
+    "min_bid": "1329227995784915872903807060280344575",
+    "end_time_unix": 1
+  },
+  "facts": {
+    "status": "observed",
+    "reason": "numeric_getter_fields_only",
+    "outcome": "unavailable"
+  }
+}

@@ -1,0 +1,362 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:toncenter-indexed-auction:v1",
+  "title": "Privacy-filtered provider indexed Getgems auction observation",
+  "description": "Internal Phase 0 source projection, not an approved ABI, winner, sold outcome, finalized event or public route. Go also validates digests, binding equality, exact uint64 bounds, timestamps and recomputed facts.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-toncenter-auction-v1",
+        "recorded-toncenter-auction-v1"
+      ]
+    },
+    "privacy": {
+      "const": "auction-asset-facts-only-v1"
+    },
+    "snapshot": {
+      "$ref": "#/$defs/Snapshot"
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "call": {
+      "$ref": "#/$defs/Call"
+    },
+    "facts": {
+      "$ref": "#/$defs/Facts"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "call",
+    "facts"
+  ],
+  "$defs": {
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "contract_address",
+        "nft_address"
+      ]
+    },
+    "IndexedAuction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "provider_kind": {
+          "const": "getgems_auction"
+        },
+        "code_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "data_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "created_at_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "last_transaction_lt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,19})(?![\\s\\S])"
+        },
+        "end_flag": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "end_time_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295,
+          "description": "Raw source end_time. Past, future and zero do not establish ended/active state or freshness."
+        },
+        "last_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "min_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "max_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "last_bid_at_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "is_canceled": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Provider flag only. It does not establish a canonical cancellation or settlement event."
+        }
+      },
+      "required": [
+        "binding",
+        "provider_kind",
+        "code_hash",
+        "data_hash",
+        "created_at_unix",
+        "last_transaction_lt",
+        "end_flag",
+        "end_time_unix",
+        "last_bid",
+        "min_bid",
+        "max_bid",
+        "last_bid_at_unix",
+        "is_canceled"
+      ]
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requested": {
+          "$ref": "#/$defs/Binding"
+        },
+        "auction": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IndexedAuction"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "requested",
+        "auction"
+      ]
+    },
+    "Call": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "const": "/api/v3/nft/sales"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z(?![\\s\\S])"
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "endpoint",
+        "observed_at",
+        "elapsed_ms"
+      ]
+    },
+    "Facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indexed_record": {
+          "type": "boolean"
+        },
+        "end_state": {
+          "enum": [
+            "unavailable",
+            "not_ended",
+            "ended_outcome_unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "indexed_record_unavailable",
+            "end_flag_unavailable",
+            "provider_end_flag_only"
+          ]
+        }
+      },
+      "required": [
+        "indexed_record",
+        "end_state",
+        "reason"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "auction": {
+              "type": "null"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": false
+            },
+            "end_state": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "indexed_record_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "auction": {
+              "type": "object",
+              "properties": {
+                "end_flag": {
+                  "const": null
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "end_state": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "end_flag_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "auction": {
+              "type": "object",
+              "properties": {
+                "end_flag": {
+                  "const": false
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "end_state": {
+              "const": "not_ended"
+            },
+            "reason": {
+              "const": "provider_end_flag_only"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "auction": {
+              "type": "object",
+              "properties": {
+                "end_flag": {
+                  "const": true
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "end_state": {
+              "const": "ended_outcome_unavailable"
+            },
+            "reason": {
+              "const": "provider_end_flag_only"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,353 @@
+{
+  "schema_version": 1,
+  "source_url": "https://core.telegram.org/schema/json",
+  "retrieved_at": "2026-12-04T01:57:41Z",
+  "source_sha256": "41184a3013dc6494beced0b5e033fa5bf43a149047dca362b9af51606254f46e",
+  "watchlist_sha256": "5937755ed712cf90c1a391dba74ac3db524b67f97332ff3811c77350705c3ff9",
+  "selection_sha256": "ae1ad74d97ada21e8d7540090970e2333594ef2472eaa435496b732dc436d961",
+  "symbols": {
+    "constructor:auctionBidLevel": {
+      "kind": "constructor",
+      "name": "auctionBidLevel",
+      "id": "310240cc",
+      "result_type": "AuctionBidLevel",
+      "params": [
+        {
+          "name": "pos",
+          "type": "int"
+        },
+        {
+          "name": "amount",
+          "type": "long"
+        },
+        {
+          "name": "date",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:inputStarGiftAuction": {
+      "kind": "constructor",
+      "name": "inputStarGiftAuction",
+      "id": "02e16c98",
+      "result_type": "InputStarGiftAuction",
+      "params": [
+        {
+          "name": "gift_id",
+          "type": "long"
+        }
+      ]
+    },
+    "constructor:payments.starGiftAuctionState": {
+      "kind": "constructor",
+      "name": "payments.starGiftAuctionState",
+      "id": "6b39f4ec",
+      "result_type": "payments.StarGiftAuctionState",
+      "params": [
+        {
+          "name": "gift",
+          "type": "StarGift"
+        },
+        {
+          "name": "state",
+          "type": "StarGiftAuctionState"
+        },
+        {
+          "name": "user_state",
+          "type": "StarGiftAuctionUserState"
+        },
+        {
+          "name": "timeout",
+          "type": "int"
+        },
+        {
+          "name": "users",
+          "type": "Vector<User>"
+        },
+        {
+          "name": "chats",
+          "type": "Vector<Chat>"
+        }
+      ]
+    },
+    "constructor:starGift": {
+      "kind": "constructor",
+      "name": "starGift",
+      "id": "313a9547",
+      "result_type": "StarGift",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "limited",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "sold_out",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "birthday",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "require_premium",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "limited_per_user",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "peer_color_available",
+          "type": "flags.10?true"
+        },
+        {
+          "name": "auction",
+          "type": "flags.11?true"
+        },
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "sticker",
+          "type": "Document"
+        },
+        {
+          "name": "stars",
+          "type": "long"
+        },
+        {
+          "name": "availability_remains",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "availability_total",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "availability_resale",
+          "type": "flags.4?long"
+        },
+        {
+          "name": "convert_stars",
+          "type": "long"
+        },
+        {
+          "name": "first_sale_date",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "last_sale_date",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "upgrade_stars",
+          "type": "flags.3?long"
+        },
+        {
+          "name": "resell_min_stars",
+          "type": "flags.4?long"
+        },
+        {
+          "name": "title",
+          "type": "flags.5?string"
+        },
+        {
+          "name": "released_by",
+          "type": "flags.6?Peer"
+        },
+        {
+          "name": "per_user_total",
+          "type": "flags.8?int"
+        },
+        {
+          "name": "per_user_remains",
+          "type": "flags.8?int"
+        },
+        {
+          "name": "locked_until_date",
+          "type": "flags.9?int"
+        },
+        {
+          "name": "auction_slug",
+          "type": "flags.11?string"
+        },
+        {
+          "name": "gifts_per_round",
+          "type": "flags.11?int"
+        },
+        {
+          "name": "auction_start_date",
+          "type": "flags.11?int"
+        },
+        {
+          "name": "upgrade_variants",
+          "type": "flags.12?int"
+        },
+        {
+          "name": "background",
+          "type": "flags.13?StarGiftBackground"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionRound": {
+      "kind": "constructor",
+      "name": "starGiftAuctionRound",
+      "id": "3aae0528",
+      "result_type": "StarGiftAuctionRound",
+      "params": [
+        {
+          "name": "num",
+          "type": "int"
+        },
+        {
+          "name": "duration",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionRoundExtendable": {
+      "kind": "constructor",
+      "name": "starGiftAuctionRoundExtendable",
+      "id": "0aa021e5",
+      "result_type": "StarGiftAuctionRound",
+      "params": [
+        {
+          "name": "num",
+          "type": "int"
+        },
+        {
+          "name": "duration",
+          "type": "int"
+        },
+        {
+          "name": "extend_top",
+          "type": "int"
+        },
+        {
+          "name": "extend_window",
+          "type": "int"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionState": {
+      "kind": "constructor",
+      "name": "starGiftAuctionState",
+      "id": "771a4e66",
+      "result_type": "StarGiftAuctionState",
+      "params": [
+        {
+          "name": "version",
+          "type": "int"
+        },
+        {
+          "name": "start_date",
+          "type": "int"
+        },
+        {
+          "name": "end_date",
+          "type": "int"
+        },
+        {
+          "name": "min_bid_amount",
+          "type": "long"
+        },
+        {
+          "name": "bid_levels",
+          "type": "Vector<AuctionBidLevel>"
+        },
+        {
+          "name": "top_bidders",
+          "type": "Vector<long>"
+        },
+        {
+          "name": "next_round_at",
+          "type": "int"
+        },
+        {
+          "name": "last_gift_num",
+          "type": "int"
+        },
+        {
+          "name": "gifts_left",
+          "type": "int"
+        },
+        {
+          "name": "current_round",
+          "type": "int"
+        },
+        {
+          "name": "total_rounds",
+          "type": "int"
+        },
+        {
+          "name": "rounds",
+          "type": "Vector<StarGiftAuctionRound>"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionStateFinished": {
+      "kind": "constructor",
+      "name": "starGiftAuctionStateFinished",
+      "id": "972dabbf",
+      "result_type": "StarGiftAuctionState",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "start_date",
+          "type": "int"
+        },
+        {
+          "name": "end_date",
+          "type": "int"
+        },
+        {
+          "name": "average_price",
+          "type": "long"
+        },
+        {
+          "name": "listed_count",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "fragment_listed_count",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "fragment_listed_url",
+          "type": "flags.1?string"
+        }
+      ]
+    },
+    "constructor:starGiftAuctionStateNotModified": {
+      "kind": "constructor",
+      "name": "starGiftAuctionStateNotModified",
+      "id": "fe333952",
+      "result_type": "StarGiftAuctionState",
+      "params": []
+    },
+    "method:payments.getStarGiftAuctionState": {
+      "kind": "method",
+      "name": "payments.getStarGiftAuctionState",
+      "id": "5c9ff4d6",
+      "result_type": "payments.StarGiftAuctionState",
+      "params": [
+        {
+          "name": "auction",
+          "type": "InputStarGiftAuction"
+        },
+        {
+          "name": "version",
+          "type": "int"
+        }
+      ]
+    }
+  }
+}

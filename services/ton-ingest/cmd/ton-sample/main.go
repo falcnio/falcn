@@ -26,51 +26,11 @@ func credentialsPath() string {
 }
 
 func loadKey(path string) (string, error) {
-	absolute, err := filepath.Abs(path)
+	key, err := sources.ReadExternalProviderKey(path, "toncenter")
 	if err != nil {
 		return "", toncenter.ErrInvalid
 	}
-	absolute, err = filepath.EvalSymlinks(absolute)
-	if err != nil {
-		return "", toncenter.ErrInvalid
-	}
-	wd, _ := os.Getwd()
-	for root := wd; ; root = filepath.Dir(root) {
-		if data, err := os.ReadFile(filepath.Join(root, "go.mod")); err == nil && strings.Contains(string(data), "module github.com/lochin-app/lochin") {
-			if strings.EqualFold(filepath.VolumeName(root), filepath.VolumeName(absolute)) {
-				rel, err := filepath.Rel(root, absolute)
-				if err != nil || rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && !filepath.IsAbs(rel) {
-					return "", toncenter.ErrInvalid
-				}
-			}
-			break
-		}
-		if filepath.Dir(root) == root {
-			break
-		}
-	}
-	file, err := os.Open(absolute)
-	if err != nil {
-		return "", toncenter.ErrInvalid
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, 65537))
-	if err != nil || len(data) > 65536 || sources.ValidateJSON(data) != nil {
-		return "", toncenter.ErrInvalid
-	}
-	var config struct {
-		Version  uint16          `json:"schema_version"`
-		Telegram json.RawMessage `json:"telegram"`
-		Chain    json.RawMessage `json:"chain"`
-	}
-	var chain struct {
-		Provider string `json:"provider"`
-		APIKey   string `json:"api_key"`
-	}
-	if sources.DecodeObject(data, &config, []string{"schema_version", "chain"}, nil, "telegram") != nil || config.Version != 1 || sources.DecodeObject(config.Chain, &chain, []string{"provider", "api_key"}, nil) != nil || chain.Provider != "toncenter" {
-		return "", toncenter.ErrInvalid
-	}
-	return chain.APIKey, nil
+	return key, nil
 }
 
 func readBounded(path string, limit int64) ([]byte, error) {
@@ -135,7 +95,66 @@ func transferResult(bundle toncenter.Bundle, filtered bool) map[string]any {
 		"finality": bundle.Facts.Finality, "reason": bundle.Facts.Reason, "ownership_payload_retained": false, "scope": scope}
 }
 
+func saleResult(status string, bundle toncenter.SaleBundle) map[string]any {
+	requests := 0
+	if status == "captured" {
+		requests = 1
+	}
+	return map[string]any{"status": status, "recorded_request_count": 1, "source_requests": requests, "indexed_record": bundle.Facts.IndexedRecord,
+		"completion": bundle.Facts.Completion, "identities_retained": false,
+		"scope": "provider_indexed_sale_state_only"}
+}
+
+func auctionResult(status string, bundle toncenter.AuctionBundle) map[string]any {
+	requests := 0
+	if status == "captured" {
+		requests = 1
+	}
+	return map[string]any{"status": status, "recorded_request_count": 1, "source_requests": requests,
+		"indexed_record": bundle.Facts.IndexedRecord, "end_state": bundle.Facts.EndState,
+		"identities_retained": false, "scope": "provider_indexed_auction_state_only"}
+}
+
+func telemintResult(status string, bundle toncenter.TelemintBundle) map[string]any {
+	requests := 0
+	if status == "captured" {
+		requests = 1
+	}
+	return map[string]any{"status": status, "recorded_request_count": 1, "source_requests": requests,
+		"indexed_record": bundle.Facts.IndexedRecord, "name_binding": bundle.Facts.NameBinding,
+		"outcome": bundle.Facts.Outcome, "identities_retained": false,
+		"scope": "provider_indexed_telemint_asset_facts_only"}
+}
+
+func codeResult(status string, bundle toncenter.CodeBundle) map[string]any {
+	requests := 0
+	if status == "captured" {
+		requests = 2
+	}
+	return map[string]any{"status": status, "source_requests": requests, "recorded_request_count": 2,
+		"code_status": bundle.Facts.Status, "deployment_verified": false, "outcome": "unavailable",
+		"identities_retained": false, "scope": "provider_block_bound_code_only"}
+}
+
+func auctionCaptureResult(status string, bundle toncenter.AuctionCaptureBundle) map[string]any {
+	count := 2 + len(bundle.Snapshot.Calls)
+	requests := 0
+	if status == "captured" {
+		requests = count
+	}
+	return map[string]any{"status": status, "source_requests": requests, "recorded_request_count": count,
+		"code_status": bundle.Snapshot.Code.Facts.Status, "getter_status": bundle.Facts.Status,
+		"reason": bundle.Facts.Reason, "deployment_verified": false, "outcome": "unavailable",
+		"identities_retained": false, "scope": "provider_block_bound_auction_getter_only"}
+}
+
 func runArgs(args []string) (any, error) {
+	return runArgsWithClientFactory(args, toncenter.NewClient)
+}
+
+// Tests inject a client factory rather than weakening the production transport
+// or relying on process-global HTTP state to prevent upstream requests.
+func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.Client, error)) (any, error) {
 	flags := flag.NewFlagSet("ton-sample", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
 	path := flags.String("credentials", credentialsPath(), "External protected development credential file")
@@ -143,6 +162,21 @@ func runArgs(args []string) (any, error) {
 	replay := flags.String("replay", "", "Replay an existing sanitized transfer bundle offline")
 	replayDiscovery := flags.String("replay-discovery", "", "Replay an existing gift-discovery bundle offline")
 	replayMembership := flags.String("replay-membership", "", "Replay an existing gift-membership bundle offline")
+	replaySale := flags.String("replay-sale", "", "Replay a sanitized indexed-sale bundle offline")
+	saleContract := flags.String("sale-contract", "", "One exact canonical fixed-price contract address")
+	saleNFT := flags.String("sale-nft", "", "Independent expected NFT address for the indexed-sale read")
+	replayAuction := flags.String("replay-auction", "", "Replay a sanitized indexed-auction bundle offline")
+	auctionContract := flags.String("auction-contract", "", "One exact canonical Getgems auction contract address")
+	auctionNFT := flags.String("auction-nft", "", "Independent expected NFT address for the indexed-auction read")
+	replayTelemint := flags.String("replay-telemint", "", "Replay a sanitized indexed-telemint bundle offline")
+	replayAuctionGetter := flags.String("replay-auction-getter", "", "Replay a catalog-bound numeric getter sample offline")
+	replayCode := flags.String("replay-code", "", "Replay a sanitized provider block/code sample offline")
+	captureCode := flags.String("capture-code", "", "One canonical raw NFT account for a bounded code sample")
+	captureAuctionGetter := flags.String("capture-auction-getter", "", "One canonical raw NFT for a block-bound numeric auction getter")
+	replayAuctionCapture := flags.String("replay-auction-capture", "", "Replay a sanitized block-bound auction getter bundle offline")
+	telemintNFT := flags.String("telemint-nft", "", "Exact canonical NFT/auction address for a telemint read")
+	telemintKind := flags.String("telemint-kind", "", "Independent expected asset type: username or number")
+	telemintValue := flags.String("telemint-value", "", "Independent expected canonical public collectible name")
 	giftReference := flags.String("gift-reference", "", "Existing closed public Telegram gift reference")
 	verifyMembership := flags.String("verify-membership", "", "Verify saved gift-discovery evidence through contract getters")
 	nftAddress := flags.String("nft-address", "", "Optional exact canonical raw NFT address for live transfer sampling")
@@ -150,7 +184,7 @@ func runArgs(args []string) (any, error) {
 		return nil, toncenter.ErrInvalid
 	}
 	modes := 0
-	for _, value := range []string{*replay, *replayDiscovery, *replayMembership, *giftReference, *verifyMembership, *nftAddress} {
+	for _, value := range []string{*replay, *replayDiscovery, *replayMembership, *replaySale, *saleContract, *replayAuction, *auctionContract, *replayTelemint, *replayAuctionGetter, *replayCode, *captureCode, *captureAuctionGetter, *replayAuctionCapture, *telemintNFT, *giftReference, *verifyMembership, *nftAddress} {
 		if value != "" {
 			modes++
 		}
@@ -158,7 +192,22 @@ func runArgs(args []string) (any, error) {
 	if modes > 1 || *nftAddress != "" && !canonicalNFTAddress(*nftAddress) {
 		return nil, toncenter.ErrInvalid
 	}
-	if *replay != "" || *replayDiscovery != "" || *replayMembership != "" {
+	if *captureCode != "" && !canonicalNFTAddress(*captureCode) || *captureAuctionGetter != "" && !canonicalNFTAddress(*captureAuctionGetter) {
+		return nil, toncenter.ErrInvalid
+	}
+	saleBinding := toncenter.SaleBinding{ContractAddress: *saleContract, NFTAddress: *saleNFT}
+	if (*saleContract == "") != (*saleNFT == "") || *saleContract != "" && saleBinding.Validate() != nil {
+		return nil, toncenter.ErrInvalid
+	}
+	auctionBinding := toncenter.AuctionBinding{ContractAddress: *auctionContract, NFTAddress: *auctionNFT}
+	if (*auctionContract == "") != (*auctionNFT == "") || *auctionContract != "" && auctionBinding.Validate() != nil {
+		return nil, toncenter.ErrInvalid
+	}
+	telemintBinding := toncenter.TelemintBinding{NFTAddress: *telemintNFT, AssetType: *telemintKind, Value: *telemintValue}
+	if (*telemintNFT != "" || *telemintKind != "" || *telemintValue != "") && telemintBinding.Validate() != nil {
+		return nil, toncenter.ErrInvalid
+	}
+	if *replay != "" || *replayDiscovery != "" || *replayMembership != "" || *replaySale != "" || *replayAuction != "" || *replayTelemint != "" || *replayAuctionGetter != "" || *replayCode != "" || *replayAuctionCapture != "" {
 		input := *replay
 		if *replayDiscovery != "" {
 			input = *replayDiscovery
@@ -166,9 +215,71 @@ func runArgs(args []string) (any, error) {
 		if *replayMembership != "" {
 			input = *replayMembership
 		}
+		if *replaySale != "" {
+			input = *replaySale
+		}
+		if *replayAuction != "" {
+			input = *replayAuction
+		}
+		if *replayTelemint != "" {
+			input = *replayTelemint
+		}
+		if *replayAuctionGetter != "" {
+			input = *replayAuctionGetter
+		}
+		if *replayCode != "" {
+			input = *replayCode
+		}
+		if *replayAuctionCapture != "" {
+			input = *replayAuctionCapture
+		}
 		data, err := readBounded(input, sources.MaxObservationBytes)
 		if err != nil {
 			return nil, toncenter.ErrInvalid
+		}
+		if *replayAuctionCapture != "" {
+			var bundle toncenter.AuctionCaptureBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return auctionCaptureResult("replayed", bundle), nil
+		}
+		if *replayCode != "" {
+			var bundle toncenter.CodeBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return codeResult("replayed", bundle), nil
+		}
+		if *replayAuctionGetter != "" {
+			var sample toncenter.AuctionGetterSample
+			if json.Unmarshal(data, &sample) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return map[string]any{"status": "replayed", "dataset": sample.Dataset, "source_requests": 0,
+				"getter_status": sample.Facts.Status, "outcome": sample.Facts.Outcome,
+				"deployment_verified": false, "identities_retained": false}, nil
+		}
+		if *replayTelemint != "" {
+			var bundle toncenter.TelemintBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return telemintResult("replayed", bundle), nil
+		}
+		if *replayAuction != "" {
+			var bundle toncenter.AuctionBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return auctionResult("replayed", bundle), nil
+		}
+		if *replaySale != "" {
+			var bundle toncenter.SaleBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return saleResult("replayed", bundle), nil
 		}
 		if *replayMembership != "" {
 			var bundle toncenter.MembershipBundle
@@ -215,13 +326,43 @@ func runArgs(args []string) (any, error) {
 	if err != nil {
 		return nil, &toncenter.APIError{Code: "CREDENTIAL_CONFIG_UNAVAILABLE"}
 	}
-	client, err := toncenter.NewClient(key)
+	client, err := newClient(key)
 	if err != nil {
 		return nil, err
 	}
 	var captured any
 	var summary map[string]any
-	if *verifyMembership != "" {
+	if *captureAuctionGetter != "" {
+		bundle, err := client.CaptureAuctionGetter(context.Background(), *captureAuctionGetter)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, auctionCaptureResult("captured", bundle)
+	} else if *captureCode != "" {
+		bundle, err := client.CaptureCode(context.Background(), *captureCode)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, codeResult("captured", bundle)
+	} else if *telemintNFT != "" {
+		bundle, err := client.CaptureTelemint(context.Background(), telemintBinding)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, telemintResult("captured", bundle)
+	} else if *auctionContract != "" {
+		bundle, err := client.CaptureAuction(context.Background(), auctionBinding)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, auctionResult("captured", bundle)
+	} else if *saleContract != "" {
+		bundle, err := client.CaptureSale(context.Background(), saleBinding)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, saleResult("captured", bundle)
+	} else if *verifyMembership != "" {
 		bundle, err := client.VerifyMembership(context.Background(), discovery)
 		if err != nil {
 			return nil, err

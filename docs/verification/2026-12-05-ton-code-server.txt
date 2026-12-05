@@ -1,0 +1,449 @@
+Source: baseline 0dbf2ba plus preserved source/privacy work plus provider block-bound account-code evidence
+No source credentials uploaded; replay only, no provider calls
+Started: 2026-12-05T03:29:11Z
+2
+               total        used        free      shared  buff/cache   available
+Mem:            7816        1592         895          33        5681        6224
+Swap:              0           0           0
+/tmp/lochin-ton-code-20261205.tar.gz: OK
+{'verified_source_files': 251}
+{
+  "status": "verified",
+  "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+  "file_count": 4,
+  "contract_count": 2,
+  "code_hash_count": 3,
+  "deployment_verified": false
+}
+{
+  "status": "verified",
+  "symbol_count": 38,
+  "selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e"
+}
+{
+  "status": "verified",
+  "symbol_count": 10,
+  "selection_sha256": "ae1ad74d97ada21e8d7540090970e2333594ef2472eaa435496b732dc436d961"
+}
+35f2627869c3e5474ed509e1a27d129fa565116f30c7ea7e7166912528d680cb
+go version go1.26.11 linux/amd64
+Go: go1.26.11
+Scanner: govulncheck@v1.10.0
+DB: https://vuln.go.dev
+DB updated: 2026-12-04 21:12:45 +0000 UTC
+
+No vulnerabilities found.
+test_embedded_schema_etag_and_head (test_api.APIContract.test_embedded_schema_etag_and_head) ... ok
+test_live_responses_match_spec (test_api.APIContract.test_live_responses_match_spec) ... ok
+test_metrics_are_real_and_do_not_contain_query_identifiers (test_api.APIContract.test_metrics_are_real_and_do_not_contain_query_identifiers) ... ok
+test_unimplemented_and_disallowed_requests_are_problems (test_api.APIContract.test_unimplemented_and_disallowed_requests_are_problems) ... ok
+test_all_synthetic_and_recorded_samples_match_the_closed_contract (test_gift_discovery.GiftDiscoveryTests.test_all_synthetic_and_recorded_samples_match_the_closed_contract) ... ok
+test_call_contract_is_bounded_and_ordered_without_claiming_membership_proof (test_gift_discovery.GiftDiscoveryTests.test_call_contract_is_bounded_and_ordered_without_claiming_membership_proof) ... ok
+test_nonsequential_collection_sentinel_is_exact_and_not_an_item_index (test_gift_discovery.GiftDiscoveryTests.test_nonsequential_collection_sentinel_is_exact_and_not_an_item_index) ... ok
+test_private_identity_metadata_and_payload_fields_are_rejected_at_each_boundary (test_gift_discovery.GiftDiscoveryTests.test_private_identity_metadata_and_payload_fields_are_rejected_at_each_boundary) ... ok
+test_recorded_and_synthetic_bundle_labels_must_match_reference_provenance (test_gift_discovery.GiftDiscoveryTests.test_recorded_and_synthetic_bundle_labels_must_match_reference_provenance) ... ok
+test_recorded_gift_reference_discovery_and_transfer_bind_the_same_asset (test_gift_discovery.GiftDiscoveryTests.test_recorded_gift_reference_discovery_and_transfer_bind_the_same_asset) ... ok
+test_reference_keeps_case_sensitive_observed_slug_and_bounded_source_identity (test_gift_discovery.GiftDiscoveryTests.test_reference_keeps_case_sensitive_observed_slug_and_bounded_source_identity) ... ok
+test_required_nullable_evidence_distinguishes_unknown_false_and_zero (test_gift_discovery.GiftDiscoveryTests.test_required_nullable_evidence_distinguishes_unknown_false_and_zero) ... ok
+test_uint256_indices_and_uint64_logical_times_are_exact_decimal_strings (test_gift_discovery.GiftDiscoveryTests.test_uint256_indices_and_uint64_logical_times_are_exact_decimal_strings) ... ok
+test_exact_observed_reference_has_whole_file_and_validated_record_provenance (test_gift_reference.GiftReferenceTests.test_exact_observed_reference_has_whole_file_and_validated_record_provenance) ... ok
+test_export_has_only_public_reference_fields_and_refuses_existing_output (test_gift_reference.GiftReferenceTests.test_export_has_only_public_reference_fields_and_refuses_existing_output) ... ok
+test_invalid_input_summary_never_exposes_paths_or_parser_details (test_gift_reference.GiftReferenceTests.test_invalid_input_summary_never_exposes_paths_or_parser_details) ... ok
+test_missing_nft_stays_null_and_slug_case_is_not_guessed (test_gift_reference.GiftReferenceTests.test_missing_nft_stays_null_and_slug_case_is_not_guessed) ... ok
+test_recorded_references_preserve_observed_address_or_unavailability (test_gift_reference.GiftReferenceTests.test_recorded_references_preserve_observed_address_or_unavailability) ... ok
+test_resale_detail_address_mismatch_is_rejected_even_with_valid_replay_digest (test_gift_reference.GiftReferenceTests.test_resale_detail_address_mismatch_is_rejected_even_with_valid_replay_digest) ... ok
+test_shared_byte_parser_retains_duplicate_and_byte_budget_checks (test_gift_reference.GiftReferenceTests.test_shared_byte_parser_retains_duplicate_and_byte_budget_checks) ... ok
+test_source_is_read_once_so_aba_changes_cannot_split_provenance_from_facts (test_gift_reference.GiftReferenceTests.test_source_is_read_once_so_aba_changes_cannot_split_provenance_from_facts) ... ok
+test_tampered_identity_private_fields_and_record_digests_are_rejected (test_gift_reference.GiftReferenceTests.test_tampered_identity_private_fields_and_record_digests_are_rejected) ... ok
+test_explicitly_structural_and_redacted_fixtures_match_contract (test_private_identity.PrivateIdentityContracts.test_explicitly_structural_and_redacted_fixtures_match_contract) ... ok
+test_only_explicit_available_views_have_typed_exact_peer_identifiers (test_private_identity.PrivateIdentityContracts.test_only_explicit_available_views_have_typed_exact_peer_identifiers) ... ok
+test_redacted_and_unavailable_views_require_null_personal_fields (test_private_identity.PrivateIdentityContracts.test_redacted_and_unavailable_views_require_null_personal_fields) ... ok
+test_required_storage_fields_cannot_be_missing_null_or_case_aliased (test_private_identity.PrivateIdentityContracts.test_required_storage_fields_cannot_be_missing_null_or_case_aliased) ... ok
+test_routing_metadata_and_crypto_format_are_bounded (test_private_identity.PrivateIdentityContracts.test_routing_metadata_and_crypto_format_are_bounded) ... ok
+test_storage_rejects_plaintext_original_details_bidder_and_key_material (test_private_identity.PrivateIdentityContracts.test_storage_rejects_plaintext_original_details_bidder_and_key_material) ... ok
+test_all_synthetic_observations_match_the_contract (test_source_fixtures.SourceFixtureContract.test_all_synthetic_observations_match_the_contract) ... ok
+test_missing_observations_cannot_default_to_zero_or_end_of_feed (test_source_fixtures.SourceFixtureContract.test_missing_observations_cannot_default_to_zero_or_end_of_feed) ... ok
+test_money_style_integer_precision_and_rarity_shapes (test_source_fixtures.SourceFixtureContract.test_money_style_integer_precision_and_rarity_shapes) ... ok
+test_private_and_unknown_fields_are_not_in_the_contract (test_source_fixtures.SourceFixtureContract.test_private_and_unknown_fields_are_not_in_the_contract) ... ok
+test_errors_redirects_malformed_and_oversized_responses_do_not_retry (test_source_probes.SourceProbeTests.test_errors_redirects_malformed_and_oversized_responses_do_not_retry) ... ok
+test_one_fixed_host_request_and_aggregate_output (test_source_probes.SourceProbeTests.test_one_fixed_host_request_and_aggregate_output) ... ok
+test_wrong_provider_never_sends_key (test_source_probes.SourceProbeTests.test_wrong_provider_never_sends_key) ... ok
+test_capture_failure_cannot_report_connected_from_catalog_alone (test_source_probes.TelegramProbeTests.test_capture_failure_cannot_report_connected_from_catalog_alone) ... ok
+test_login_failure_exposes_only_allowlisted_error_and_stage (test_source_probes.TelegramProbeTests.test_login_failure_exposes_only_allowlisted_error_and_stage) ... ok
+test_transient_login_discards_payload_and_logs_out (test_source_probes.TelegramProbeTests.test_transient_login_discards_payload_and_logs_out) ... ok
+test_capture_is_bounded_and_discards_resale_envelope_identities (test_telegram_adapter.CaptureFlowTests.test_capture_is_bounded_and_discards_resale_envelope_identities) ... ok
+test_wrong_collection_stops_before_detail_and_writes_no_bundle (test_telegram_adapter.CaptureFlowTests.test_wrong_collection_stops_before_detail_and_writes_no_bundle) ... ok
+test_address_crc_tag_and_workchain_are_verified (test_telegram_adapter.TelegramAdapterTests.test_address_crc_tag_and_workchain_are_verified) ... ok
+test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero (test_telegram_adapter.TelegramAdapterTests.test_catalog_unknown_facts_do_not_become_remaining_stock_or_zero) ... ok
+test_committed_wire_bundles_are_closed_and_replayable (test_telegram_adapter.TelegramAdapterTests.test_committed_wire_bundles_are_closed_and_replayable) ... ok
+test_cross_method_identity_and_complete_capture_are_required (test_telegram_adapter.TelegramAdapterTests.test_cross_method_identity_and_complete_capture_are_required) ... ok
+test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids (test_telegram_adapter.TelegramAdapterTests.test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids) ... ok
+test_required_constructor_and_attribute_changes_fail_closed (test_telegram_adapter.TelegramAdapterTests.test_required_constructor_and_attribute_changes_fail_closed) ... ok
+test_sanitized_bundle_replays_and_tampering_is_detected (test_telegram_adapter.TelegramAdapterTests.test_sanitized_bundle_replays_and_tampering_is_detected) ... ok
+test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize (test_telegram_adapter.TelegramAdapterTests.test_sdk_constructor_ids_match_pin_and_private_fields_never_serialize) ... ok
+test_offline_replay_and_exclusive_output_require_no_login (test_telegram_auctions.AuctionCLITests.test_offline_replay_and_exclusive_output_require_no_login) ... ok
+test_collect_sanitizes_raw_parser_errors_and_response_mismatch (test_telegram_auctions.AuctionCaptureTests.test_collect_sanitizes_raw_parser_errors_and_response_mismatch) ... ok
+test_exactly_one_observed_auction_request (test_telegram_auctions.AuctionCaptureTests.test_exactly_one_observed_auction_request) ... ok
+test_rpc_errors_timeout_and_cancellation_never_retry_or_publish (test_telegram_auctions.AuctionCaptureTests.test_rpc_errors_timeout_and_cancellation_never_retry_or_publish) ... ok
+test_unknown_or_nonauction_candidate_makes_zero_requests (test_telegram_auctions.AuctionCaptureTests.test_unknown_or_nonauction_candidate_makes_zero_requests) ... ok
+test_all_variants_and_exact_stars_match_closed_schema (test_telegram_auctions.TelegramAuctionTests.test_all_variants_and_exact_stars_match_closed_schema) ... ok
+test_control_and_old_versions_do_not_invent_fresh_state (test_telegram_auctions.TelegramAuctionTests.test_control_and_old_versions_do_not_invent_fresh_state) ... ok
+test_identity_constructor_missing_and_invalid_fields_fail_closed (test_telegram_auctions.TelegramAuctionTests.test_identity_constructor_missing_and_invalid_fields_fail_closed) ... ok
+test_private_fields_are_never_accessed_even_for_validation (test_telegram_auctions.TelegramAuctionTests.test_private_fields_are_never_accessed_even_for_validation) ... ok
+test_schema_rejects_mixed_states_and_private_fields (test_telegram_auctions.TelegramAuctionTests.test_schema_rejects_mixed_states_and_private_fields) ... ok
+test_supplemental_pin_integrity_and_all_committed_fixtures (test_telegram_auctions.TelegramAuctionTests.test_supplemental_pin_integrity_and_all_committed_fixtures) ... ok
+test_unknown_private_alias_duplicate_and_forged_replay_fail (test_telegram_auctions.TelegramAuctionTests.test_unknown_private_alias_duplicate_and_forged_replay_fail) ... ok
+test_vectors_sparse_order_and_round_variants_are_bounded (test_telegram_auctions.TelegramAuctionTests.test_vectors_sparse_order_and_round_variants_are_bounded) ... ok
+test_bundle_pins_labels_digests_types_and_method_are_bound (test_telegram_collectibles.TelegramCollectibleTests.test_bundle_pins_labels_digests_types_and_method_are_bound) ... ok
+test_cli_is_offline_and_errors_never_echo_values_paths_or_raw_data (test_telegram_collectibles.TelegramCollectibleTests.test_cli_is_offline_and_errors_never_echo_values_paths_or_raw_data) ... ok
+test_currency_exponents_and_zero_remain_explicit_without_fx_or_aliases (test_telegram_collectibles.TelegramCollectibleTests.test_currency_exponents_and_zero_remain_explicit_without_fx_or_aliases) ... ok
+test_fixture_replay_is_deterministic_and_matches_closed_schema (test_telegram_collectibles.TelegramCollectibleTests.test_fixture_replay_is_deterministic_and_matches_closed_schema) ... ok
+test_input_shape_is_validated_without_guessing_issuance_or_identity (test_telegram_collectibles.TelegramCollectibleTests.test_input_shape_is_validated_without_guessing_issuance_or_identity) ... ok
+test_missing_malformed_future_or_unrecognized_sdk_facts_fail_closed (test_telegram_collectibles.TelegramCollectibleTests.test_missing_malformed_future_or_unrecognized_sdk_facts_fail_closed) ... ok
+test_normalized_json_cannot_smuggle_private_fields_or_fabricated_state (test_telegram_collectibles.TelegramCollectibleTests.test_normalized_json_cannot_smuggle_private_fields_or_fabricated_state) ... ok
+test_privacy_fields_are_never_traversed (test_telegram_collectibles.TelegramCollectibleTests.test_privacy_fields_are_never_traversed) ... ok
+test_sdk_username_and_number_shapes_keep_exact_purchase_prices (test_telegram_collectibles.TelegramCollectibleTests.test_sdk_username_and_number_shapes_keep_exact_purchase_prices) ... ok
+test_wire_context_and_all_consumed_fields_are_closed_and_required (test_telegram_collectibles.TelegramCollectibleTests.test_wire_context_and_all_consumed_fields_are_closed_and_required) ... ok
+test_all_four_methods_at_each_rate_share_one_pacing_budget (test_telegram_measurement.MeasurementFlowTests.test_all_four_methods_at_each_rate_share_one_pacing_budget) ... ok
+test_conditional_catalog_accepts_not_modified_without_fabricating_rows (test_telegram_measurement.MeasurementFlowTests.test_conditional_catalog_accepts_not_modified_without_fabricating_rows) ... ok
+test_deadline_stops_without_starting_a_call_at_or_after_the_bound (test_telegram_measurement.MeasurementFlowTests.test_deadline_stops_without_starting_a_call_at_or_after_the_bound) ... ok
+test_discovery_failure_has_no_measured_samples (test_telegram_measurement.MeasurementFlowTests.test_discovery_failure_has_no_measured_samples) ... ok
+test_early_timeout_with_short_duration_is_not_a_deadline (test_telegram_measurement.MeasurementFlowTests.test_early_timeout_with_short_duration_is_not_a_deadline) ... ok
+test_early_timer_wakeups_recheck_the_shared_spacing_target (test_telegram_measurement.MeasurementFlowTests.test_early_timer_wakeups_recheck_the_shared_spacing_target) ... ok
+test_failure_codes_are_safe_and_no_later_calls_are_sent (test_telegram_measurement.MeasurementFlowTests.test_failure_codes_are_safe_and_no_later_calls_are_sent) ... ok
+test_first_flood_wait_keeps_partial_counts_and_stops_every_later_method (test_telegram_measurement.MeasurementFlowTests.test_first_flood_wait_keeps_partial_counts_and_stops_every_later_method) ... ok
+test_inflight_timeout_cancels_the_rpc (test_telegram_measurement.MeasurementFlowTests.test_inflight_timeout_cancels_the_rpc) ... ok
+test_schema_drift_stops_before_any_followup_read (test_telegram_measurement.MeasurementFlowTests.test_schema_drift_stops_before_any_followup_read) ... ok
+test_slow_requests_do_not_accumulate_catch_up_bursts (test_telegram_measurement.MeasurementFlowTests.test_slow_requests_do_not_accumulate_catch_up_bursts) ... ok
+test_source_call_cap_prevents_an_extra_client_call (test_telegram_measurement.MeasurementFlowTests.test_source_call_cap_prevents_an_extra_client_call) ... ok
+test_wait_variants_stop_without_automatic_retry_or_later_methods (test_telegram_measurement.MeasurementFlowTests.test_wait_variants_stop_without_automatic_retry_or_later_methods) ... ok
+test_committed_aggregate_report_is_closed_and_count_consistent_when_present (test_telegram_measurement.MeasurementReportTests.test_committed_aggregate_report_is_closed_and_count_consistent_when_present) ... ok
+test_duplicate_oversized_and_nonfinite_report_inputs_are_rejected (test_telegram_measurement.MeasurementReportTests.test_duplicate_oversized_and_nonfinite_report_inputs_are_rejected) ... ok
+test_initial_catalog_failure_is_attributed_without_inventing_samples (test_telegram_measurement.MeasurementReportTests.test_initial_catalog_failure_is_attributed_without_inventing_samples) ... ok
+test_invalid_configuration_is_rejected_before_requests (test_telegram_measurement.MeasurementReportTests.test_invalid_configuration_is_rejected_before_requests) ... ok
+test_missing_samples_are_null_and_login_failure_is_not_success (test_telegram_measurement.MeasurementReportTests.test_missing_samples_are_null_and_login_failure_is_not_success) ... ok
+test_report_round_trip_is_closed_and_rejects_inconsistent_claims (test_telegram_measurement.MeasurementReportTests.test_report_round_trip_is_closed_and_rejects_inconsistent_claims) ... ok
+test_cli_exit_codes_and_active_pin_survives_errors (test_telegram_schema_watch.TelegramSchemaWatchTests.test_cli_exit_codes_and_active_pin_survives_errors) ... ok
+test_malformed_and_duplicate_schema_is_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_malformed_and_duplicate_schema_is_rejected) ... ok
+test_network_unavailability_is_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_network_unavailability_is_not_drift) ... ok
+test_new_union_variant_and_missing_symbols_are_detected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_new_union_variant_and_missing_symbols_are_detected) ... ok
+test_pin_integrity_and_private_constructor_exclusion (test_telegram_schema_watch.TelegramSchemaWatchTests.test_pin_integrity_and_private_constructor_exclusion) ... ok
+test_tampered_pin_and_config_are_rejected (test_telegram_schema_watch.TelegramSchemaWatchTests.test_tampered_pin_and_config_are_rejected) ... ok
+test_unrelated_changes_order_and_id_sign_do_not_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_unrelated_changes_order_and_id_sign_do_not_drift) ... ok
+test_used_id_parameter_order_type_and_optional_bit_drift (test_telegram_schema_watch.TelegramSchemaWatchTests.test_used_id_parameter_order_type_and_optional_bit_drift) ... ok
+test_currency_scale_is_not_assumed_or_converted_through_fx (test_telegram_values.TelegramValueTests.test_currency_scale_is_not_assumed_or_converted_through_fx) ... ok
+test_invalid_units_prices_constructors_and_missing_facts_fail (test_telegram_values.TelegramValueTests.test_invalid_units_prices_constructors_and_missing_facts_fail) ... ok
+test_null_and_observed_zero_remain_distinct (test_telegram_values.TelegramValueTests.test_null_and_observed_zero_remain_distinct) ... ok
+test_private_optional_fields_and_urls_are_never_serialized (test_telegram_values.TelegramValueTests.test_private_optional_fields_and_urls_are_never_serialized) ... ok
+test_usd_minor_units_are_exact_and_source_units_are_retained (test_telegram_values.TelegramValueTests.test_usd_minor_units_are_exact_and_source_units_are_retained) ... ok
+test_v1_remains_replayable_and_v2_binds_currency_pin_and_item (test_telegram_values.TelegramValueTests.test_v1_remains_replayable_and_v2_binds_currency_pin_and_item) ... ok
+test_opt_in_adds_exactly_one_bound_value_request (test_telegram_values.ValueCaptureTests.test_opt_in_adds_exactly_one_bound_value_request) ... ok
+test_numeric_precision_nullable_failures_and_raw_sentinels_are_preserved (test_ton_abi.AuctionGetterContracts.test_numeric_precision_nullable_failures_and_raw_sentinels_are_preserved) ... ok
+test_private_fields_provenance_and_lifecycle_claims_are_rejected (test_ton_abi.AuctionGetterContracts.test_private_fields_provenance_and_lifecycle_claims_are_rejected) ... ok
+test_six_synthetic_variants_preserve_catalog_context_without_proof_claims (test_ton_abi.AuctionGetterContracts.test_six_synthetic_variants_preserve_catalog_context_without_proof_claims) ... ok
+test_pin_rejects_private_extra_fields_and_duplicate_keys (test_ton_abi.TONReferenceContracts.test_pin_rejects_private_extra_fields_and_duplicate_keys) ... ok
+test_pinned_files_metadata_and_selected_getter_layout_verify_offline (test_ton_abi.TONReferenceContracts.test_pinned_files_metadata_and_selected_getter_layout_verify_offline) ... ok
+test_rehashed_layout_changes_do_not_silently_accept_private_slot_drift (test_ton_abi.TONReferenceContracts.test_rehashed_layout_changes_do_not_silently_accept_private_slot_drift) ... ok
+test_tampered_or_missing_reference_files_are_rejected (test_ton_abi.TONReferenceContracts.test_tampered_or_missing_reference_files_are_rejected) ... ok
+test_all_six_variants_are_explicitly_synthetic_and_closed (test_toncenter_auctions.ToncenterAuctionContracts.test_all_six_variants_are_explicitly_synthetic_and_closed) ... ok
+test_bidder_owner_fee_and_metadata_fields_are_excluded (test_toncenter_auctions.ToncenterAuctionContracts.test_bidder_owner_fee_and_metadata_fields_are_excluded) ... ok
+test_deadlines_and_flags_remain_independent_provider_facts (test_toncenter_auctions.ToncenterAuctionContracts.test_deadlines_and_flags_remain_independent_provider_facts) ... ok
+test_nullable_fields_cannot_disappear_or_change_case (test_toncenter_auctions.ToncenterAuctionContracts.test_nullable_fields_cannot_disappear_or_change_case) ... ok
+test_source_amounts_keep_precision_without_currency_or_scale_claims (test_toncenter_auctions.ToncenterAuctionContracts.test_source_amounts_keep_precision_without_currency_or_scale_claims) ... ok
+test_zero_false_null_empty_and_cancel_flags_do_not_become_outcomes (test_toncenter_auctions.ToncenterAuctionContracts.test_zero_false_null_empty_and_cancel_flags_do_not_become_outcomes) ... ok
+test_code_graph_counts_hashes_and_nullable_fields_keep_types (test_toncenter_code.AccountCodeContracts.test_code_graph_counts_hashes_and_nullable_fields_keep_types) ... ok
+test_independent_oracle_vectors_cover_header_variants_and_public_code (test_toncenter_code.AccountCodeContracts.test_independent_oracle_vectors_cover_header_variants_and_public_code) ... ok
+test_missing_and_inactive_states_cannot_claim_catalog_or_lifecycle_proof (test_toncenter_code.AccountCodeContracts.test_missing_and_inactive_states_cannot_claim_catalog_or_lifecycle_proof) ... ok
+test_recorded_sample_retains_only_provider_block_code_evidence (test_toncenter_code.AccountCodeContracts.test_recorded_sample_retains_only_provider_block_code_evidence) ... ok
+test_request_block_and_endpoint_shapes_do_not_allow_unanchored_fallback (test_toncenter_code.AccountCodeContracts.test_request_block_and_endpoint_shapes_do_not_allow_unanchored_fallback) ... ok
+test_six_synthetic_states_are_closed_and_never_verified_deployments (test_toncenter_code.AccountCodeContracts.test_six_synthetic_states_are_closed_and_never_verified_deployments) ... ok
+test_storage_owner_balance_and_raw_code_fields_are_excluded (test_toncenter_code.AccountCodeContracts.test_storage_owner_balance_and_raw_code_fields_are_excluded) ... ok
+test_recorded_membership_embeds_the_same_discovery (test_toncenter_membership.MembershipContractTests.test_recorded_membership_embeds_the_same_discovery) ... ok
+test_schema_rejects_raw_stack_owner_and_rounded_index (test_toncenter_membership.MembershipContractTests.test_schema_rejects_raw_stack_owner_and_rounded_index) ... ok
+test_all_four_explicitly_synthetic_variants_match_the_contract (test_toncenter_sales.ToncenterSaleContracts.test_all_four_explicitly_synthetic_variants_match_the_contract) ... ok
+test_complete_and_empty_do_not_claim_a_sold_or_removed_listing (test_toncenter_sales.ToncenterSaleContracts.test_complete_and_empty_do_not_claim_a_sold_or_removed_listing) ... ok
+test_nullable_fields_are_required_and_cannot_be_renamed (test_toncenter_sales.ToncenterSaleContracts.test_nullable_fields_are_required_and_cannot_be_renamed) ... ok
+test_owners_bidders_raw_metadata_and_publication_fields_are_excluded (test_toncenter_sales.ToncenterSaleContracts.test_owners_bidders_raw_metadata_and_publication_fields_are_excluded) ... ok
+test_prices_logical_times_and_nullable_facts_keep_their_source_types (test_toncenter_sales.ToncenterSaleContracts.test_prices_logical_times_and_nullable_facts_keep_their_source_types) ... ok
+test_all_synthetic_and_recorded_samples_match_the_closed_contract (test_toncenter_samples.ToncenterSampleTests.test_all_synthetic_and_recorded_samples_match_the_closed_contract) ... ok
+test_large_logical_time_requires_string_and_missing_finality_is_null (test_toncenter_samples.ToncenterSampleTests.test_large_logical_time_requires_string_and_missing_finality_is_null) ... ok
+test_private_fields_and_payloads_cannot_enter_persisted_projection (test_toncenter_samples.ToncenterSampleTests.test_private_fields_and_payloads_cannot_enter_persisted_projection) ... ok
+test_required_nullable_evidence_fields_cannot_silently_disappear (test_toncenter_samples.ToncenterSampleTests.test_required_nullable_evidence_fields_cannot_silently_disappear) ... ok
+test_amounts_and_bid_timestamps_keep_exact_source_string_types (test_toncenter_telemint.ToncenterTelemintContracts.test_amounts_and_bid_timestamps_keep_exact_source_string_types) ... ok
+test_bidder_beneficiary_owner_and_profile_fields_are_excluded (test_toncenter_telemint.ToncenterTelemintContracts.test_bidder_beneficiary_owner_and_profile_fields_are_excluded) ... ok
+test_missing_zero_empty_and_past_deadline_never_prove_an_outcome (test_toncenter_telemint.ToncenterTelemintContracts.test_missing_zero_empty_and_past_deadline_never_prove_an_outcome) ... ok
+test_nullable_facts_must_be_present_and_cannot_change_case (test_toncenter_telemint.ToncenterTelemintContracts.test_nullable_facts_must_be_present_and_cannot_change_case) ... ok
+test_request_names_are_canonical_and_type_is_explicit (test_toncenter_telemint.ToncenterTelemintContracts.test_request_names_are_canonical_and_type_is_explicit) ... ok
+test_six_explicitly_synthetic_variants_match_the_closed_contract (test_toncenter_telemint.ToncenterTelemintContracts.test_six_explicitly_synthetic_variants_match_the_closed_contract) ... ok
+
+----------------------------------------------------------------------
+Ran 142 tests in 2.820s
+
+OK
+{
+  "code_status": "unavailable",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "catalog_matched",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "unavailable",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "unavailable",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "unavailable",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "unrecognized",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+{
+  "code_status": "catalog_matched",
+  "deployment_verified": false,
+  "identities_retained": false,
+  "outcome": "unavailable",
+  "recorded_request_count": 2,
+  "scope": "provider_block_bound_code_only",
+  "source_requests": 0,
+  "status": "replayed"
+}
+?   	github.com/lochin-app/lochin/api	[no test files]
+ok  	github.com/lochin-app/lochin/libs/coverage	1.023s
+ok  	github.com/lochin-app/lochin/libs/events	1.020s
+ok  	github.com/lochin-app/lochin/libs/freshness	1.092s
+ok  	github.com/lochin-app/lochin/libs/ids	1.025s
+ok  	github.com/lochin-app/lochin/libs/money	1.025s
+ok  	github.com/lochin-app/lochin/libs/privacy	1.091s
+ok  	github.com/lochin-app/lochin/libs/sources	1.272s
+ok  	github.com/lochin-app/lochin/libs/toncenter	2.685s
+ok  	github.com/lochin-app/lochin/services/api-gateway	1.040s
+?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+ok  	github.com/lochin-app/lochin/services/ton-ingest/cmd/ton-sample	1.239s
+ok  	github.com/lochin-app/lochin/tests/fakes	1.205s
+?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+ Image lochin-testing-gateway Building 
+ Image lochin-testing-fake-telegram Building 
+ Image lochin-testing-fake-ton Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 1.49kB done
+#1 DONE 0.0s
+
+#2 [fake-telegram internal] load build definition from Dockerfile
+#2 transferring dockerfile: 1.11kB done
+#2 DONE 0.0s
+
+#3 [gateway internal] load metadata for docker.io/library/golang:1.26.11-alpine
+#3 DONE 0.7s
+
+#4 [fake-ton internal] load .dockerignore
+#4 transferring context: 1.46kB done
+#4 DONE 0.0s
+
+#5 [gateway build  1/10] FROM docker.io/library/golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab
+#5 resolve docker.io/library/golang:1.26.11-alpine@sha256:ecb67f987aa1a57794c91d19ade7ae0209f2f0f5496aaef9e6ae85ddf92d02ab 0.0s done
+#5 DONE 0.0s
+
+#6 [gateway internal] load build context
+#6 transferring context: 940.61kB 0.1s done
+#6 transferring context: 940.61kB 0.1s done
+#6 DONE 0.1s
+
+#7 [gateway build  2/10] WORKDIR /src
+#7 CACHED
+
+#8 [gateway build  3/10] COPY go.mod ./
+#8 CACHED
+
+#9 [gateway build  4/10] COPY api ./api
+#9 DONE 0.1s
+
+#10 [fake-ton build  5/10] COPY libs ./libs
+#10 DONE 0.1s
+
+#11 [gateway build  6/10] COPY services ./services
+#11 DONE 0.1s
+
+#12 [fake-telegram build  7/10] COPY tests/fakes ./tests/fakes
+#12 DONE 0.1s
+
+#13 [fake-telegram build  8/10] COPY tests/fixtures ./tests/fixtures
+#13 DONE 0.1s
+
+#14 [fake-telegram build  9/10] COPY tests/recorded ./tests/recorded
+#14 DONE 0.1s
+
+#15 [fake-ton build 10/10] RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture
+#15 0.742 ?   	github.com/lochin-app/lochin/api	[no test files]
+#15 0.961 ok  	github.com/lochin-app/lochin/libs/coverage	(cached)
+#15 0.993 ok  	github.com/lochin-app/lochin/libs/events	(cached)
+#15 1.000 ok  	github.com/lochin-app/lochin/libs/freshness	(cached)
+#15 1.010 ok  	github.com/lochin-app/lochin/libs/ids	(cached)
+#15 1.020 ok  	github.com/lochin-app/lochin/libs/money	(cached)
+#15 1.058 ok  	github.com/lochin-app/lochin/libs/privacy	(cached)
+#15 1.496 ok  	github.com/lochin-app/lochin/libs/sources	0.053s
+#15 5.579 ok  	github.com/lochin-app/lochin/libs/toncenter	0.240s
+#15 5.579 ok  	github.com/lochin-app/lochin/services/api-gateway	(cached)
+#15 5.579 ?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+#15 5.579 ok  	github.com/lochin-app/lochin/services/ton-ingest/cmd/ton-sample	0.046s
+#15 5.579 ok  	github.com/lochin-app/lochin/tests/fakes	(cached)
+#15 5.579 ?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+#15 DONE 6.9s
+
+#16 [gateway gateway 1/2] COPY --from=build /gateway /gateway
+#16 CACHED
+
+#17 [fake-ton source-fixture 1/2] COPY --from=build /source-fixture /source-fixture
+#17 CACHED
+
+#18 [fake-telegram] exporting to image
+#18 exporting layers done
+#18 exporting manifest sha256:4c833d36d0383cadc1dc338ae1c60aadd78000c1790a716188d36343c8de2442 0.0s done
+#18 exporting config sha256:e55ecd99efd2ec934ede0e1f31c3674bb4b6663abe70e16b23da1203b3f52488 done
+#18 exporting attestation manifest sha256:94e2da9b59a537e1758e6448db7b906f27541b4f09fbf4e2137fbd4cafecd97f 0.1s done
+#18 exporting manifest list sha256:69979b889606ccf88ad05e9a0809346d98aa619decd71d9d777f32289dd1e1cf 0.0s done
+#18 naming to docker.io/library/lochin-testing-fake-telegram:latest done
+#18 unpacking to docker.io/library/lochin-testing-fake-telegram:latest
+#18 unpacking to docker.io/library/lochin-testing-fake-telegram:latest 0.0s done
+#18 DONE 0.2s
+
+#19 [gateway] exporting to image
+#19 exporting layers done
+#19 exporting manifest sha256:20967a68778e0d80209d1abaefedaeb73c556c00bd208eca4ded98f383873d24 done
+#19 exporting config sha256:a683483ad81c6befe8c52912085ec7a0d45fbd6eec2e6f56a61d50fdc82781d0 done
+#19 exporting attestation manifest sha256:d8ae00cfa29f5fae1fa5667dab2985c55d999c2087bc942a2c90589a5a101f48 0.1s done
+#19 exporting manifest list sha256:df28c04b03c7537d8b236b8044dff4b8a51ea250e992ac72640e9f88c6a7cbd9 0.0s done
+#19 naming to docker.io/library/lochin-testing-gateway:latest 0.0s done
+#19 unpacking to docker.io/library/lochin-testing-gateway:latest 0.0s done
+#19 DONE 0.2s
+
+#20 [fake-ton] exporting to image
+#20 exporting layers done
+#20 exporting manifest sha256:dfa7f27b3c85c600baa7506f6cd5d47436b31289fdb6daf32df253de5c3371a8 0.0s done
+#20 exporting config sha256:d41478de7e199836a11f747e8fd41a5dd162b6f877f3a1330184957f7074346d 0.0s done
+#20 exporting attestation manifest sha256:eda36d8bd13650fc346acd06a9a45db58e57fc53d4dee7fc50e868e13c7bcae1 0.1s done
+#20 exporting manifest list sha256:00a2219cac385f5d6f5a5c9ddb25b13a03090de5177b20a6c372acd9d6936eb1 0.0s done
+#20 naming to docker.io/library/lochin-testing-fake-ton:latest done
+#20 unpacking to docker.io/library/lochin-testing-fake-ton:latest 0.0s done
+#20 DONE 0.3s
+
+#21 [gateway] resolving provenance for metadata file
+#21 DONE 0.1s
+
+#22 [fake-telegram] resolving provenance for metadata file
+#22 DONE 0.1s
+
+#23 [fake-ton] resolving provenance for metadata file
+#23 DONE 0.0s
+ Image lochin-testing-fake-telegram Built 
+ Image lochin-testing-fake-ton Built 
+ Image lochin-testing-gateway Built 
+ Container lochin-testing-gateway-1 Running 
+ Container lochin-testing-fake-telegram-1 Running 
+ Container lochin-testing-fake-ton-1 Running 
+ Container lochin-testing-postgres-1 Running 
+ Container lochin-testing-redis-1 Running 
+ Container lochin-testing-typesense-1 Running 
+ Container lochin-testing-clickhouse-1 Running 
+ Container lochin-testing-redpanda-1 Running 
+ Container lochin-testing-fake-ton-1 Waiting 
+ Container lochin-testing-postgres-1 Waiting 
+ Container lochin-testing-redis-1 Waiting 
+ Container lochin-testing-typesense-1 Waiting 
+ Container lochin-testing-clickhouse-1 Waiting 
+ Container lochin-testing-redpanda-1 Waiting 
+ Container lochin-testing-gateway-1 Waiting 
+ Container lochin-testing-fake-telegram-1 Waiting 
+ Container lochin-testing-redis-1 Healthy 
+ Container lochin-testing-postgres-1 Healthy 
+ Container lochin-testing-fake-ton-1 Healthy 
+ Container lochin-testing-fake-telegram-1 Healthy 
+ Container lochin-testing-typesense-1 Healthy 
+ Container lochin-testing-clickhouse-1 Healthy 
+ Container lochin-testing-gateway-1 Healthy 
+ Container lochin-testing-redpanda-1 Healthy 
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+BEGIN
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX
+CREATE FUNCTION
+CREATE TRIGGER
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+CREATE TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+ALTER TABLE
+ALTER TABLE
+INSERT 0 1
+COMMIT
+BEGIN
+DO
+ROLLBACK
+          version          |          applied_at           
+---------------------------+-------------------------------
+ 001_foundation            | 2026-12-03 05:28:04.010937+00
+ 002_name_identifier_shape | 2026-12-03 05:39:09.373068+00
+(2 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+Deployed synthetic catalog, gift, chain pagination/finality and fault contracts passed.
+{'running_services': 8, 'published_ports_loopback_only': True}
+Completed: 2026-12-05T03:31:59Z
+Exit code: 0

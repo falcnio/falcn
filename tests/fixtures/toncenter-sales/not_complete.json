@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-sale-v1",
+  "privacy": "sale-asset-facts-only-v1",
+  "snapshot": {
+    "requested": {
+      "contract_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "sale": {
+      "binding": {
+        "contract_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "provider_kind": "getgems_sale",
+      "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "data_hash": null,
+      "created_at_unix": 0,
+      "last_transaction_lt": "18446744073709551615",
+      "is_complete": false,
+      "full_price": "9007199254740993"
+    }
+  },
+  "snapshot_sha256": "57807d4b0d9b66eb542d13a8bf9a78bb716dab2a7909812d457108939b92ef35",
+  "call": {
+    "endpoint": "/api/v3/nft/sales",
+    "observed_at": "2026-12-04T00:00:00Z",
+    "elapsed_ms": 0
+  },
+  "facts": {
+    "indexed_record": true,
+    "completion": "not_complete",
+    "reason": "provider_contract_state_only"
+  }
+}

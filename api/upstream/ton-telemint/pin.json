@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "repository": "https://github.com/ton-blockchain/abis",
+  "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+  "retrieved_at": "2026-12-05T02:43:45Z",
+  "files": [
+    {
+      "path": "info.toml",
+      "upstream_path": "data/telemint/info.toml",
+      "sha256": "2089a27c694aefe96551350d0a20ddb1beb0615fde1754eab5b1f4e39211444a"
+    },
+    {
+      "path": "telemint_nft_item.types.tolk",
+      "upstream_path": "data/telemint/types/telemint_nft_item.types.tolk",
+      "sha256": "fe444fde65687d613fe054afece61e2040e891e92f9d358c859812decf606ddc"
+    },
+    {
+      "path": "telegram_gift_nft_item.types.tolk",
+      "upstream_path": "data/telemint/telegram_gift_nft_item/types/telegram_gift_nft_item.types.tolk",
+      "sha256": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c"
+    },
+    {
+      "path": "LICENSE.txt",
+      "upstream_path": "LICENSE",
+      "sha256": "f668e6538d3e3bddf985af87f9b74fd6da1784115395157ea2f70d6c7aab439d"
+    }
+  ],
+  "contracts": [
+    {
+      "name": "TelemintNftItem",
+      "code_hashes": [
+        "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca"
+      ],
+      "types_path": "telemint_nft_item.types.tolk",
+      "state_reply": "TelemintAuctionStateReply",
+      "method": "get_telemint_auction_state",
+      "no_auction_exit_code": 219
+    },
+    {
+      "name": "TelegramGiftNftItem",
+      "code_hashes": [
+        "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+        "30dcd7d5b6fcf5968c2791e1e31ad732f2672f2986e1d6970eb03cca22d23251"
+      ],
+      "types_path": "telegram_gift_nft_item.types.tolk",
+      "state_reply": "TelegramGiftAuctionStateReply",
+      "method": "get_telemint_auction_state",
+      "no_auction_exit_code": 219
+    }
+  ],
+  "scope": "catalog-reference-only",
+  "deployment_verified": false
+}

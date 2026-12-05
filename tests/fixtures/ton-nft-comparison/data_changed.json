@@ -1,0 +1,55 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-nft-comparison-v1",
+  "privacy": "public-nft-facts-only-v1",
+  "snapshot": {
+    "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "calls": [
+      {
+        "operation": "toncenter_nft",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_index": "42",
+          "index_domain": "uint256",
+          "initialized": true,
+          "provider_collection_verified": null,
+          "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "data_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      },
+      {
+        "operation": "tonapi_nft",
+        "observed_at": "2026-12-05T00:00:05Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_index": "42",
+          "index_domain": "int64",
+          "initialized": null,
+          "provider_collection_verified": true,
+          "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "data_hash": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "0e71e4c9b99ed20c7b42182357e400ab2eed7b06dc70fefaa8853d550fc4b507",
+  "facts": {
+    "status": "mismatch",
+    "reason": "reported_asset_facts_disagree",
+    "item_binding": "matched",
+    "collection_agreement": "matched",
+    "index_agreement": "matched",
+    "code_hash_agreement": "matched",
+    "data_hash_agreement": "mismatch",
+    "chain_verified": false
+  }
+}

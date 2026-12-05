@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-telegram-collectible-v1",
+  "privacy_policy": "collectible-purchases-v1",
+  "client_layer": 233,
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "fiat_registry_sha256": "cd19362b9e4b3517f27abfec96b4f6b944d38703702d994d0cadc41f86375e9a",
+  "records_sha256": "07214815db790fcf86afc4f386231a35c993add44384ae05917677b4cfde0bfc",
+  "records": [
+    {
+      "method": "fragment.getCollectibleInfo",
+      "observed_at": "2026-12-04T00:00:00Z",
+      "elapsed_ms": 0,
+      "wire": {
+        "kind": "collectible_info",
+        "constructor_id": "6ebdff91",
+        "collectible": {
+          "asset_type": "username",
+          "value": "fixture_name",
+          "constructor_id": "e39460a9"
+        },
+        "purchase_date": 1796083200,
+        "currency": "USD",
+        "amount": "9007199254740993",
+        "crypto_currency": "TON",
+        "crypto_amount": "9223372036854775807"
+      },
+      "observation": {
+        "schema_version": 1,
+        "source": "telegram",
+        "provider": "telegram",
+        "observed_at": "2026-12-04T00:00:00Z",
+        "asset_type": "username",
+        "value": "fixture_name",
+        "purchased_at": "2026-12-01T00:00:00Z",
+        "fiat_price": {
+          "currency": "USD",
+          "minor_units": "9007199254740993",
+          "exponent": 2,
+          "decimal": "90071992547409.93"
+        },
+        "crypto_price": {
+          "currency": "TON",
+          "minor_units": "9223372036854775807",
+          "exponent": null,
+          "decimal": null
+        }
+      }
+    }
+  ]
+}

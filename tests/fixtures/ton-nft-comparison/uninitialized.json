@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-nft-comparison-v1",
+  "privacy": "public-nft-facts-only-v1",
+  "snapshot": {
+    "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "calls": [
+      {
+        "operation": "toncenter_nft",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 1.25,
+        "http_status": 200,
+        "error": null,
+        "item": {
+          "address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "collection_address": "0:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "source_index": "42",
+          "index_domain": "uint256",
+          "initialized": false,
+          "provider_collection_verified": null,
+          "code_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "data_hash": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "4458ff45366f84833e019e90671d30ce3eb8f4fb100a3b40974a2aba0bdf9556",
+  "facts": {
+    "status": "unavailable",
+    "reason": "toncenter_item_not_initialized",
+    "item_binding": "unavailable",
+    "collection_agreement": "unavailable",
+    "index_agreement": "unavailable",
+    "code_hash_agreement": "unavailable",
+    "data_hash_agreement": "unavailable",
+    "chain_verified": false
+  }
+}

@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-provider-comparison-v1",
+  "privacy": "chain-block-facts-only-v1",
+  "snapshot": {
+    "calls": [
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T04:03:09.063079Z",
+        "elapsed_ms": 360.55,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 109772527,
+          "root_hash": "c7192e6f689eaed9906309f1ef01e7317edc2be5e38ff2fd35d4f3fa092df352",
+          "file_hash": "c8e9c7e6e2afc58991161ce33ce4eb8429196c5b2727826ac7d17e756a261d9b"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T04:03:13.807178Z",
+        "elapsed_ms": 453.2,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 109772539,
+          "root_hash": "11cb1d564b71ba3fe3e727d5c7a2d30de15f5685919b0025e67cb3db99a57f11",
+          "file_hash": "b8469337d0b907df08718bfcc1d975dd150ecaf09c56c30202e9cd14d6b11508"
+        }
+      },
+      {
+        "operation": "tonapi_block",
+        "requested_seqno": 109772527,
+        "observed_at": "2026-12-05T04:03:18.420041Z",
+        "elapsed_ms": 273.44,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 109772527,
+          "root_hash": "c7192e6f689eaed9906309f1ef01e7317edc2be5e38ff2fd35d4f3fa092df352",
+          "file_hash": "c8e9c7e6e2afc58991161ce33ce4eb8429196c5b2727826ac7d17e756a261d9b"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "01671a2c3677f651bf8f75f682803de71f88b95a285500729b16adbb56a0c250",
+  "facts": {
+    "status": "matched",
+    "reason": "provider_block_hashes_agree",
+    "head_seqno_delta": 12,
+    "comparison_seqno": 109772527,
+    "chain_verified": false
+  }
+}

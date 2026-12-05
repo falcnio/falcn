@@ -1,0 +1,370 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:toncenter-indexed-telemint:v1",
+  "title": "Privacy-filtered provider indexed telemint asset facts",
+  "description": "Phase 0 candidate source contract, not approved deployed ABI, ownership/assignment, active auction, settlement or chain proof. Go also checks cross-field name/address bindings, digests, exact uint32/uint64 values and observation times.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-toncenter-telemint-v1",
+        "recorded-toncenter-telemint-v1"
+      ]
+    },
+    "privacy": {
+      "const": "telemint-asset-facts-only-v1"
+    },
+    "snapshot": {
+      "$ref": "#/$defs/Snapshot"
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "call": {
+      "$ref": "#/$defs/Call"
+    },
+    "facts": {
+      "$ref": "#/$defs/Facts"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "call",
+    "facts"
+  ],
+  "$defs": {
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "asset_type": {
+          "enum": [
+            "username",
+            "number"
+          ]
+        },
+        "value": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "nft_address",
+        "asset_type",
+        "value"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "asset_type": {
+              "const": "username"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]{1,32}(?![\\s\\S])"
+            }
+          }
+        },
+        {
+          "properties": {
+            "asset_type": {
+              "const": "number"
+            },
+            "value": {
+              "type": "string",
+              "pattern": "^888[0-9]{1,29}(?![\\s\\S])"
+            }
+          }
+        }
+      ]
+    },
+    "IndexedTelemint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "provider_kind": {
+          "const": "telemint"
+        },
+        "code_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "data_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "created_at_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "last_transaction_lt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,19})(?![\\s\\S])"
+        },
+        "token_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_]{1,32}(?![\\s\\S])",
+          "description": "Canonical public asset identifier only; must match independent request type/value. No profile linkage."
+        },
+        "bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "min_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "max_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "initial_min_bid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source integer string. Currency, scale, fee calculation, bid count and next bid are unverified."
+        },
+        "bid_ts": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,9})(?![\\s\\S])",
+          "description": "Exact source uint32-seconds string, not an integer JSON token; Go checks its bound and observation time."
+        },
+        "end_time_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647,
+          "description": "Raw provider int32 deadline. It never establishes auction lifecycle or freshness."
+        }
+      },
+      "required": [
+        "binding",
+        "provider_kind",
+        "code_hash",
+        "data_hash",
+        "created_at_unix",
+        "last_transaction_lt",
+        "token_name",
+        "bid",
+        "min_bid",
+        "max_bid",
+        "initial_min_bid",
+        "bid_ts",
+        "end_time_unix"
+      ]
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requested": {
+          "$ref": "#/$defs/Binding"
+        },
+        "telemint": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IndexedTelemint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "requested",
+        "telemint"
+      ]
+    },
+    "Call": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "const": "/api/v3/nft/sales"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z(?![\\s\\S])"
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "endpoint",
+        "observed_at",
+        "elapsed_ms"
+      ]
+    },
+    "Facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indexed_record": {
+          "type": "boolean"
+        },
+        "name_binding": {
+          "enum": [
+            "matched",
+            "unavailable"
+          ]
+        },
+        "outcome": {
+          "const": "unavailable"
+        },
+        "reason": {
+          "enum": [
+            "indexed_record_unavailable",
+            "token_name_unavailable",
+            "provider_token_name_only"
+          ]
+        }
+      },
+      "required": [
+        "indexed_record",
+        "name_binding",
+        "outcome",
+        "reason"
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "telemint": {
+              "type": "null"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": false
+            },
+            "name_binding": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "indexed_record_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "telemint": {
+              "type": "object",
+              "properties": {
+                "token_name": {
+                  "type": "null"
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "name_binding": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "token_name_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "telemint": {
+              "type": "object",
+              "properties": {
+                "token_name": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "name_binding": {
+              "const": "matched"
+            },
+            "reason": {
+              "const": "provider_token_name_only"
+            }
+          }
+        }
+      }
+    }
+  ]
+}

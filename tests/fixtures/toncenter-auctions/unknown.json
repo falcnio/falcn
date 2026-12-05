@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-toncenter-auction-v1",
+  "privacy": "auction-asset-facts-only-v1",
+  "snapshot": {
+    "requested": {
+      "contract_address": "0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "auction": {
+      "binding": {
+        "contract_address": "0:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "nft_address": "0:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      "provider_kind": "getgems_auction",
+      "code_hash": null,
+      "data_hash": null,
+      "created_at_unix": null,
+      "last_transaction_lt": null,
+      "end_flag": null,
+      "end_time_unix": 1,
+      "last_bid": null,
+      "min_bid": null,
+      "max_bid": null,
+      "last_bid_at_unix": null,
+      "is_canceled": null
+    }
+  },
+  "snapshot_sha256": "6deedd1ff4a502f79e1cb1fea24026270523455184b8c0ed91952000ddad667b",
+  "call": {
+    "endpoint": "/api/v3/nft/sales",
+    "observed_at": "2026-12-04T00:00:00Z",
+    "elapsed_ms": 0
+  },
+  "facts": {
+    "indexed_record": true,
+    "end_state": "unavailable",
+    "reason": "end_flag_unavailable"
+  }
+}

@@ -18,6 +18,12 @@
     },
     {
       "$ref": "#/$defs/GiftValue"
+    },
+    {
+      "$ref": "#/$defs/GiftAuction"
+    },
+    {
+      "$ref": "#/$defs/CollectiblePurchase"
     }
   ],
   "$defs": {
@@ -748,6 +754,431 @@
         "fragment_listed_count",
         "last_sale_on_fragment",
         "value_is_average"
+      ]
+    },
+    "AuctionStars": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "const": "STARS"
+        },
+        "amount": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,18})$"
+        }
+      },
+      "required": [
+        "currency",
+        "amount"
+      ]
+    },
+    "AuctionBidLevel": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "position": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "amount": {
+          "$ref": "#/$defs/AuctionStars"
+        }
+      },
+      "required": [
+        "position",
+        "amount"
+      ]
+    },
+    "AuctionRound": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "first_round": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "duration_s": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "extend_top": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "extend_window_s": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "first_round",
+        "duration_s",
+        "extend_top",
+        "extend_window_s"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "extend_top": {
+              "type": "null"
+            },
+            "extend_window_s": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "extend_top": {
+              "type": "integer"
+            },
+            "extend_window_s": {
+              "type": "integer"
+            }
+          }
+        }
+      ]
+    },
+    "AuctionActive": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "min_bid": {
+          "$ref": "#/$defs/AuctionStars"
+        },
+        "next_round_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "last_gift_num": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "gifts_left": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "current_round": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "total_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "bid_levels": {
+          "type": "array",
+          "maxItems": 2000,
+          "items": {
+            "$ref": "#/$defs/AuctionBidLevel"
+          }
+        },
+        "rounds": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/AuctionRound"
+          }
+        }
+      },
+      "required": [
+        "version",
+        "start_at",
+        "end_at",
+        "min_bid",
+        "next_round_at",
+        "last_gift_num",
+        "gifts_left",
+        "current_round",
+        "total_rounds",
+        "bid_levels",
+        "rounds"
+      ]
+    },
+    "AuctionFinished": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "average_price": {
+          "$ref": "#/$defs/AuctionStars"
+        },
+        "listed_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "fragment_listed_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "start_at",
+        "end_at",
+        "average_price",
+        "listed_count",
+        "fragment_listed_count"
+      ]
+    },
+    "GiftAuction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "telegram"
+        },
+        "provider": {
+          "enum": [
+            "telegram"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "gift_id": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]{0,18}$"
+        },
+        "requested_version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "state": {
+          "enum": [
+            "active_or_pending",
+            "finished",
+            "not_modified"
+          ]
+        },
+        "active": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuctionActive"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "finished": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/AuctionFinished"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "gift_id",
+        "requested_version",
+        "state",
+        "active",
+        "finished"
+      ],
+      "description": "Release-auction public aggregates only. not_modified is a control response with no replacement state or freshness assertion. Go and Python additionally check times, signed integer bounds, ordered positions and round segments.",
+      "oneOf": [
+        {
+          "properties": {
+            "state": {
+              "const": "active_or_pending"
+            },
+            "active": {
+              "$ref": "#/$defs/AuctionActive"
+            },
+            "finished": {
+              "type": "null"
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "finished"
+            },
+            "active": {
+              "type": "null"
+            },
+            "finished": {
+              "$ref": "#/$defs/AuctionFinished"
+            }
+          }
+        },
+        {
+          "properties": {
+            "state": {
+              "const": "not_modified"
+            },
+            "requested_version": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "active": {
+              "type": "null"
+            },
+            "finished": {
+              "type": "null"
+            }
+          }
+        }
+      ]
+    },
+    "SourceCryptoPrice": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z][A-Z0-9]{0,15}$"
+        },
+        "minor_units": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]{0,18})$"
+        },
+        "exponent": {
+          "type": "null"
+        },
+        "decimal": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "currency",
+        "minor_units",
+        "exponent",
+        "decimal"
+      ],
+      "description": "Exact source crypto units. No exponent, GRAM alias or FX value is inferred from a currency name."
+    },
+    "CollectiblePurchase": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "source": {
+          "const": "telegram"
+        },
+        "provider": {
+          "enum": [
+            "telegram"
+          ]
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "asset_type": {
+          "enum": [
+            "username",
+            "number"
+          ]
+        },
+        "value": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "purchased_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "fiat_price": {
+          "$ref": "#/$defs/SourceFiat"
+        },
+        "crypto_price": {
+          "$ref": "#/$defs/SourceCryptoPrice"
+        }
+      },
+      "required": [
+        "schema_version",
+        "source",
+        "provider",
+        "observed_at",
+        "asset_type",
+        "value",
+        "purchased_at",
+        "fiat_price",
+        "crypto_price"
+      ],
+      "description": "Session-visible purchase facts, bound to the request collectible. No ownership, assignment, listing, coverage or verified chain sale is inferred.",
+      "oneOf": [
+        {
+          "properties": {
+            "asset_type": {
+              "const": "username"
+            },
+            "value": {
+              "pattern": "^[a-z0-9_]{1,32}$"
+            }
+          }
+        },
+        {
+          "properties": {
+            "asset_type": {
+              "const": "number"
+            },
+            "value": {
+              "pattern": "^888[0-9]+$"
+            }
+          }
+        }
       ]
     }
   }

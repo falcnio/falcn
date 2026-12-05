@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-tonapi-nft-getter-v1",
+  "privacy": "nft-getter-public-facts-only-v1",
+  "snapshot": {
+    "binding": {
+      "nft_address": "0:ad0447120b3a9c80a9bae8b9587beac5d650f560cad1ac4dc4da24630f360e1e",
+      "expected_index": "15514274551188286990811809436266046921216055656763923755406317684790849329458",
+      "expected_collection": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b"
+    },
+    "state": {
+      "exit_code": 0,
+      "initialized": true,
+      "index": "15514274551188286990811809436266046921216055656763923755406317684790849329458",
+      "collection_address": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b"
+    },
+    "call": {
+      "endpoint": "/v2/blockchain/accounts/{account_id}/methods/get_nft_data",
+      "observed_at": "2026-12-05T07:49:37.6234883Z",
+      "elapsed_ms": 474.31
+    }
+  },
+  "snapshot_sha256": "38b80f1b98093582a8d0b0c561ab0cec7e065f7ce154b1f856fac35d82571d1a",
+  "facts": {
+    "status": "matched",
+    "reason": "provider_getter_facts_agree",
+    "chain_verified": false
+  }
+}

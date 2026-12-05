@@ -1,22 +1,56 @@
 # Implementation progress
 
-Updated: 2026-12-03 (Asia/Tashkent). Requirements source:
+Updated: 2026-12-05 (Asia/Tashkent). Requirements source:
 [`lochin-project-plan.md`](../lochin-project-plan.md), v0.2.
 
 ## Current checkpoint
 
-**Phase 0 — bounded Telegram and Toncenter source slices built.**
+**Phase 0 — bounded source validation; full spikes still open.**
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
 Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
 merged the typed catalog/gift/transfer observations and isolated synthetic source
 servers as `d286d87`. PR #3 merged schema pinning, drift review and source probes
 as `8aa6b57`. PR #4 merged the public-fact Telegram parser and sanitized replay
-as `a1de16d`. The current TON slice adds public NFT transfer/transaction decoding
-and provider-reported inclusion checks. This is not complete live source integration.
-The Phase 0 exit criteria are not met: no upstream budget measurements,
-12 M-document benchmark, renderer decision, legal sign-off, or partner route
-validation has been completed. No production data or public MVP is claimed.
+as `a1de16d`. Subsequent slices added localized values, one bounded Telegram
+budget baseline, NFT transfer/inclusion evidence, observed gift discovery and
+provider-run membership getters. Release-auction public aggregate contracts and
+Fragment username/+888 purchase contracts have synthetic replay; live compatibility
+for those methods is unmeasured.
+An offline broker-side owner encryption/redaction boundary is now implemented;
+durable key custody, authenticated sidecar and live privacy integration remain open.
+The subsequent crypto-news review raised Go to 1.26.11, added a known-vulnerability
+CI check and verified a TLS 1.3 source transport with local hybrid negotiation.
+Indexed fixed-price contract facts now have typed source projection and four
+synthetic offline variants; approved ABI/lifecycle decoding and live compatibility
+remain open.
+Indexed Getgems auctions now have a separate privacy projection and six synthetic
+offline variants, also without live compatibility or ABI approval.
+Indexed telemint facts now have an explicit username/+888 request binding and six
+synthetic variants; deployed ABI approval and live compatibility remain open.
+An immutable TON catalog reference now covers two families/three code hashes;
+numeric getter replay drops the bidder slot and still requires false deployment
+verification. A separate two-request public NFT sample now agrees on the requested
+masterchain block and pinned code hash; code bytes and account storage are dropped.
+One bounded auction getter now agrees with code at the requested block and reports
+exit 219 with null numeric facts. Cryptographic account/code proof and successful
+live numeric auction getter compatibility stay open.
+TonAPI credentials are now stored separately outside the checkout. One bounded
+provider comparison matched masterchain block 109772527; sustained budgets,
+latency rankings, NFT/event equivalence and chain proof remain unmeasured.
+A subsequent alternating head baseline completed 12 rounds/24 requests without
+observed errors or rate limits. Its small per-method sample statistics do not
+establish production tails, safe ceilings or primary-provider choice.
+An indexed NFT comparison now agrees on one gift's NFT/parent/code/data hashes.
+TonAPI's negative int64 index remains distinct from Toncenter's full uint256
+index; index comparison is unavailable and the result partial. No owner or
+metadata is retained and no NFT/event equivalence or collection proof is claimed.
+A separate TonAPI read-only getter now returns that gift's full uint256 index
+and expected parent. Owner/content slots are discarded; the indexed signed value
+remains unchanged, with no common-block, chain proof or production fallback claim.
+The Phase 0 exit criteria are not met: sustained representative source budgets,
+the 12 M-document benchmark, renderer decision, legal sign-off and partner route
+validation remain open. No production data or public MVP is claimed.
 
 The entire plan, sections 0–22 and appendices A–F, was read before implementation.
 The original plan is preserved. Relevant sections were reread after each piece:
@@ -44,10 +78,24 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Bounded Telegram adapter | Constructor-ID checks, public-field selection, sanitized catalog/resale/detail sample, Python replay and Go consumer checks; nullable unavailable catalog facts | §6.2, §16, §18 |
 | Toncenter NFT fact decoder | Bounded transfer/transaction/head capture; private-field omission; exact coordinates, non-emulation and provider-reported inclusion gates; no ownership event publication | §6.3, §7.7, §16 |
 | Telegram localized values | Public value-info DTO, pinned currency units, exact minor-unit strings, v2 capture/replay and explicit unknowns; actual sample is UZS; no FX assumption | §6.2.1, §7.3 |
+| Observed gift membership | One Telegram gift bound to its NFT/parent and provider-run TEP-62 getters at a requested height; no cryptographic proof or coverage denominator | §6.3.2–6.3.4 |
+| Release-auction aggregates | Separate constructor pin/watch, bounded opt-in capture, closed Python/Go/JSON contracts and three synthetic replay variants; no live auction sample | §6.2.1, §6.5, §16 |
+| Fragment purchase facts | Constructor-checked request/response selection, closed Python/Go/JSON contracts, exact fiat/source crypto units and three offline synthetic fixtures; no live capture or profile linkage | §6.2.1, §6.6, §7.2–7.3, §16 |
+| Private owner boundary | Typed owner-only identity, AES-GCM/AAD storage envelope, external custody/lease/quota contract, default redaction and synthetic rotation/deletion tests; no durable store, sidecar or live source | §8.8, §15.6, §16 |
+| Indexed fixed-price facts | Bound contract/NFT lookup, exact source integer price, nullable state, privacy projection and four synthetic capture/replay cases; no ABI approval, sold outcome, currency conversion, finality or event writes | §6.3, §7.3, §7.7, §16, §18 |
+| Indexed auction facts | Bound Getgems lookup, exact bid strings, independent nullable end/cancel flags, private-field rejection and six synthetic replay variants; no bidder identities, winners, settlements, ABI approval or live compatibility | §6.3, §6.5, §7.3, §7.7, §16, §18 |
+| Indexed telemint facts | NFT-as-auction/name/type binding, canonical public identifiers, exact bid/timestamp strings, privacy projection and six synthetic replays; no bidder/profile links, lifecycle outcome, collection authority, deployed ABI approval or live compatibility | §6.3, §6.6, §7.2–7.3, §16, §18 |
+| Pinned TON ABI/getter reference | Immutable official metadata/interfaces for two families/three hashes, offline integrity/layout checks and numeric-only getter replay; no deployed-code proof or live capture | §6.3, §16, §18.2, §20.2 |
+| Provider block-bound code evidence | Bounded TON cell hashes with 32 independent oracle vectors, six synthetic states and one two-request public code match; no library resolution, deployment proof or live auction getter | §6.3, §16, §18, §20.2 |
+| Block-bound auction getter capture | Two/three fixed reads, exact code/getter block binding, nine synthetic states and one recorded exit-219 replay; no bidder slots, lifecycle inference or deployment proof | §6.3, §16, §18, §20.2 |
+| Bounded provider comparison | Separate protected TonAPI key, fixed three-read common-height comparison, seven synthetic states and one root/file-hash match; no rate-tier, lag, consensus or sustained availability claim | §6.3.1, §16, §18, §20.2 |
+| Alternating provider head baseline | Fixed 2–12 rounds/24-request maximum, first-error stop, exact observed statistics, five synthetic cases and one 12-round replay; no production tails, safe ceiling or provider selection | §6.3.1/§6.3.5, §16, §18, §20.2 |
+| Cross-provider NFT facts | At most two bound indexed reads, exact labelled uint256/int64 domains, nine synthetic cases and one partial gift match; no owner/metadata, shared block, coverage or chain proof | §6.3.1–6.3.4, §7.2/§7.7, §16, §18 |
+| TonAPI full NFT getter | One fixed read-only call, exact uint256/index-parent agreement, seven synthetic states and one recorded match; owner/content/enrichment excluded, no common block, proof or general fallback | §6.3, §7.2/§7.7, §16, §18 |
 
-Offers, auctions, sales, partner tables, production source adapters, complete event payloads,
+Offers, durable auction state/events, sales, partner tables, production source adapters, complete event payloads,
 full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
-media processing and encryption/key lifecycle are still future work. The storage
+media processing and durable key custody/live privacy integration are still future work. The storage
 baseline and event metadata are not the complete canonical model.
 
 ## Server testing
@@ -132,8 +180,9 @@ target is inferred from these foundation checks.
 2. Complete the evidence register in [`phase-0-spikes.md`](phase-0-spikes.md).
    Authorized dedicated sessions/provider credentials are prerequisites for live
    budget measurements; do not embed credentials in this repository.
-3. Define typed event-family payloads and the privacy/encryption boundary;
-   implement transactional global sequence assignment and idempotent projections.
+3. Extend typed event-family payloads; finish durable custody, authenticated broker
+   and live privacy integration around the offline owner-encryption boundary.
+   Implement transactional global sequence assignment and idempotent projections.
 4. Connect observed catalog/item state to coverage, then build the Phase 1
    Typesense query/API slice behind the planned index interface.
 5. Proceed to the web client after its public API/data slice exists. Keep media
@@ -496,3 +545,643 @@ See the [decision records](decisions/0001-foundation.md).
   discovery and membership replay, Docker builds, database integrity and all
   eight loopback service bindings at `2026-12-04T01:49:45Z`. The runner used only
   public fixtures. See [the server log](verification/2026-12-04-gift-membership-server.txt).
+
+## Telegram release-auction aggregate checkpoint
+
+- Read the complete plan, sections 0–22 and appendices A–F, inspected the clean
+  checkout at `0dbf2ba`, and ran the existing baseline before continuing Phase 0.
+  Reread §6.2.1, §6.5, §7.7, §16, §18 and §20.2/§20.4 after the implementation.
+  The original plan and applied migrations are unchanged. Corrected the outdated
+  summary above: a bounded budget baseline exists, but sustained capacity and
+  all complete Phase 0 gates remain open.
+- Added constructor-checked release-auction aggregate selection, a closed
+  JSON Schema/Go consumer and three synthetic SDK-shaped replay fixtures.
+  Bidder identities, personal bid/recipient state, users/chats, per-bid dates,
+  URLs and artwork are never traversed or retained. Whole Stars remain exact
+  decimal strings, including values above JavaScript's integer precision.
+  Absent finished counts remain null, distinct from observed zero.
+- Preserved active/pending, finished and conditional-response semantics.
+  `not_modified` provides no replacement facts or freshness assertion; older
+  active responses remain evidence, without applying a cache transition.
+  Round records preserve segments and extensions, and bid levels preserve
+  sparse positions. Auction counts do not become supply/coverage or mint facts.
+  See [ADR 0010](decisions/0010-telegram-auction-aggregates.md).
+- Added a separate ten-symbol official schema pin/watch and opt-in capture.
+  Existing gift/value pins and fixtures are preserved. A capture makes one
+  catalog read and at most one auction request; unknown candidates make no
+  auction call. It has a finite deadline, no automatic retry, external
+  credentials and memory-only sessions with logout attempted. No live auction
+  sample or new login was performed. See [the runbook](../ops/runbooks/telegram-auctions.md).
+- Final local Go vet/unit checks and all 95 Python contracts passed, including
+  the real HTTP/OpenAPI suite. Both schema pins verify offline. Actionlint
+  v1.7.12, YAML parsing and whitespace checks passed. A short auction JSON fuzz
+  smoke run completed 324,952 executions without failure; it is not a sustained
+  fuzz campaign. Offline active-fixture replay averaged 0.073–0.079 ms per replay
+  across five batches of 1,000 on Python 3.12.10 / Windows AMD64 / 12 logical
+  CPUs. This measures one synthetic in-memory replay, not source/API latency.
+- No public route, storage write, event publication, persistent encryption,
+  subscription/poller, production telemetry or MVP readiness is introduced.
+  Live auction compatibility, Fragment/name methods, broader TON contracts,
+  encryption/privacy lifecycle and the remaining Phase 0 spikes are still open.
+- Dedicated Ubuntu verification exited 0 at `2026-12-04T02:11:39Z` for the
+  allow-listed archive recorded in [the evidence](verification/2026-12-04-telegram-auctions.md).
+  All 95 contracts, including real HTTP/OpenAPI, passed on the host with a
+  temporary public Go SDK. A network-disabled SDK container passed Go vet and
+  Linux race checks using source-only read-only mounts. Docker builds, existing
+  and fresh-database integrity, deployed fixtures and all eight loopback-bound
+  services passed. See [the server log](verification/2026-12-04-telegram-auctions-server.txt).
+  No credentials/sessions were uploaded, no volumes were reset and temporary
+  SSH-key/SDK copies were removed. Later documentation changes add evidence only.
+
+## Fragment purchase boundary checkpoint
+
+- Read the complete requirements plan and the current progress/spike registers
+  before continuing from the dirty `0dbf2ba` checkout. Preserved the pre-existing
+  release-auction work. The baseline passed Go vet/unit checks and all 95 Python
+  contracts before the next method-family slice.
+- Reread §6.2.1, §6.6, §7.2–7.3, §16, §18 and §20.2/§20.4 after implementation.
+  Added constructor-checked `fragment.getCollectibleInfo` request/response
+  selection, a closed normalized JSON Schema/Go consumer, three synthetic
+  SDK-shaped fixtures and an offline-only replay CLI. The existing schema pin
+  already covers all four used symbols and remains unchanged. See
+  [ADR 0011](decisions/0011-fragment-purchase-facts.md) and
+  [the runbook](../ops/runbooks/telegram-collectibles.md).
+- Fiat and crypto amounts preserve exact nonnegative signed-64 integer strings.
+  Fiat uses the existing integrity-checked exponent registry. Crypto names stay
+  as supplied; scale and formatted value are null even for TON. No GRAM alias,
+  FX conversion, current listing or ownership is inferred. Historical purchase
+  time stays distinct from observation time. Missing/unsupported facts fail
+  closed rather than becoming observed zero.
+- SDK URLs, owners, profile/account data and whole-object serialization are
+  never traversed. Replay accepts only explicitly synthetic bundles; there is
+  no live capture/login path. Request context supplies the identifier because
+  the response does not echo it. This is parser consistency evidence, not an
+  independently verified chain sale or visibility/coverage proof.
+- Local final Go vet/unit checks and all **105 Python contracts** passed,
+  including real HTTP/OpenAPI. Both protocol pins verify offline; formatting,
+  whitespace, unchanged-plan and unchanged-migration checks passed. A short
+  two-worker JSON fuzz smoke test completed 2,179 executions without failure.
+  Synthetic in-memory replay averaged 0.0486–0.0695 ms across five batches of
+  1,000 on Windows AMD64 / Python 3.12.10 / 12 logical CPUs. This measures one
+  offline fixture and supplies no upstream latency, polling budget or SLO.
+- No public route, storage write, event publication, production poller or
+  live personal data is introduced. Encryption/key lifecycle, public-visibility
+  policy, live Fragment/auction compatibility, broader TON contracts and all
+  remaining Phase 0 exit gates remain open. Original plan and applied migrations
+  are unchanged. Dedicated-server results are recorded in
+  [the verification evidence](verification/2026-12-04-telegram-collectibles.md).
+- Dedicated Ubuntu verification exited 0 at `2026-12-04T12:00:52Z`: all 105
+  contracts including real HTTP/OpenAPI, three offline replays, Go vet/race in a
+  network-disabled SDK container, Docker builds, existing/fresh database checks
+  and all eight loopback-bound services passed. Source archive/file hashes were
+  verified. No keys, sessions or live personal data were uploaded; no volume was
+  reset. The temporary SDK/key copies were removed. See
+  [the server log](verification/2026-12-04-telegram-collectibles-server.txt).
+
+## Private owner encryption boundary checkpoint
+
+- Continued from the verified auction/Fragment worktree without discarding its
+  changes. Reread plan §6.2.2, §7.5/§7.7, §8.8, §15.6, §16, §18 and
+  §20.2/§20.4 before/after this bounded Phase 0 privacy slice. Original plan,
+  recorded source fixtures, protocol pins and applied migrations are unchanged.
+- Added `libs/privacy`: a typed owner/host identity, standard-library AES-256-GCM
+  with generated nonces, authenticated environment/subject/key/schema binding,
+  bounded closed storage envelope and explicit owner view. Plain identity/key
+  objects refuse JSON and redact fmt/slog output. Original gift details, bidders,
+  phones, sessions and arbitrary payloads have no accepted fields.
+- Added the external broker-only custody contract: independent subject keys,
+  durable atomic seal permits, retained read generations, key leases and
+  irreversible subject tombstones. The only backend is random and ephemeral in
+  Go test files. No durable KMS integration, sidecar endpoint, key provisioning,
+  database writer or live source is enabled. Go memory clearing is best effort;
+  durable deletion/backup erasure and prior plaintext disclosures are not proven.
+- Default history/export projection returns redacted/null personal fields
+  without consulting custody. Explicit approved disclosure requires caller
+  visibility/entitlement checks. Missing/deleted keys, custody failure or invalid
+  authenticated payload returns unavailable/null; no fallback uses cached
+  plaintext or silently creates a replacement key. These are tested library
+  behaviors, not connected public history/snapshot endpoints.
+- Added the internal JSON Schema, three structural/redacted fixtures and six
+  Python contracts. The zero-filled ciphertext fixture deliberately cannot be
+  decrypted. Actual crypto tests create disposable synthetic keys in memory.
+  Tests cover nonce randomization, ciphertext/AAD tampering, retained rotations,
+  multi-generation deletion, subject isolation, concurrent seal quotas, deletion
+  leases, cancellation, provider failures and private/duplicate/alias JSON.
+- Local Go vet/unit checks and all **111 Python contracts**, including real
+  HTTP/OpenAPI, passed. Both source pins verify offline. Privacy statement
+  coverage is 91.6%. A short two-worker fuzz smoke test completed 151,952
+  executions without failure. The 200-iteration synthetic in-process protect/
+  approved-project benchmark measured 27,016 ns/op, 8,253 B/op and 128 allocs/op
+  on Windows AMD64 / Intel i5-12400 / 12 logical CPUs. Remote custody, disk,
+  production concurrency and SLOs are unmeasured.
+- See [ADR 0012](decisions/0012-private-owner-encryption-boundary.md),
+  [the runbook](../ops/runbooks/private-identities.md) and
+  [verification evidence](verification/2026-12-04-private-owner.md).
+  Durable custody/KMS, authenticated broker deployment, consent/public visibility,
+  session encryption, revocation through caches/exports and legal/restore drills
+  remain required before live personal data. Phase 0 is still open.
+- Dedicated Ubuntu verification exited 0 at `2026-12-04T12:20:29Z`: all 111
+  contracts with real HTTP/OpenAPI, Go vet/race in a network-disabled SDK
+  container, full Docker builds, existing/fresh database checks and all eight
+  loopback-bound services passed. Archive/file hashes were verified, live keys
+  and sessions were not uploaded and no volume was reset. Temporary SDK/key
+  copies were removed. See
+  [the retained server output](verification/2026-12-04-private-owner-server.txt).
+
+## Crypto-news, patch and transport checkpoint
+
+- The user requested current encryption-news research while continuing Phase 0.
+  Reviewed accessible primary NSA/vendor/NIST/Go/OpenSSH sources dated or current
+  on 2026-12-04. The separate theoretical lattice research and migration/privately
+  disclosed-discovery announcements are distinguished in
+  [the news review](security/2026-12-04-crypto-review.md). Inaccessible linked PDFs
+  are explicitly not counted as fully read. The original plan is unchanged.
+- Reread plan §5.1, §6.3.1, §15.6, §16.2–16.4, §18 and §20.2/§20.4.
+  Raised the module minimum, Docker builder and CI from Go 1.26.5 to **1.26.11**,
+  the maintained 1.26 patch observed in official release/download metadata.
+  Added pinned `govulncheck` v1.10.0 to CI/developer checks. Old verification
+  records retain their actual compiler versions. No global workstation Go/SSH
+  configuration was changed; Go's toolchain selection fetched the project SDK.
+- The Go Toncenter client now owns verified TLS 1.3 transport and keeps standard
+  Go key-exchange defaults. Loopback tests observe actual X25519MLKEM768 and
+  verified chains, reject TLS 1.2/untrusted roots/wrong hostnames, distinguish
+  classical TLS 1.3, and prevent mutable global transport from weakening a new
+  client. CLI factory injection keeps missing-prerequisite capture offline.
+- All local Go vet/unit and **111 Python contracts**, including real HTTP/OpenAPI,
+  passed on Go 1.26.11. Both protocol pins, actionlint v1.7.12, formatting and
+  whitespace checks passed. The Windows `govulncheck` run reported no known
+  vulnerabilities with database metadata dated `2026-11-24T15:56:00Z`; it does
+  not replace current cryptographic research or an independent audit. See
+  [the retained Windows commands/results](verification/2026-12-04-crypto-update-windows.txt).
+- The existing Git OpenSSH 10.2p1 negotiated
+  `sntrup761x25519-sha512@openssh.com` with the authorized test server using a
+  hybrid-only KEX option and strict known-host verification. Host authentication
+  was `ssh-ed25519` and remains classical. No daemon/authentication key was
+  changed. [Only safe negotiation metadata](verification/2026-12-04-crypto-update-ssh.json)
+  is retained; the full debug log and private key stay outside source/containers.
+- Added [ADR 0013](decisions/0013-crypto-patch-and-transport.md) and
+  [the crypto inventory](security/cryptography-inventory.md). AES-GCM payloads,
+  source observation formats, recorded fixtures and applied migrations are
+  unchanged. Actual provider/origin negotiation, Python/Telegram cryptography,
+  PQ authentication, durable KMS/broker/session integration and Phase 0 exit
+  gates remain open. See [current verification evidence](verification/2026-12-04-crypto-update.md).
+- Dedicated Ubuntu verification exited 0 at `2026-12-04T12:44:49Z` on Go
+  1.26.11: Linux govulncheck found no known vulnerabilities in its recorded
+  database, all 111 HTTP/source/privacy contracts and network-disabled Go
+  vet/race checks passed, and patched Docker builds, existing/fresh database
+  checks and all eight loopback services passed. Archive/file hashes were
+  verified. Hybrid-only SSH/SCP retained host verification; credentials and full
+  SSH debug output were not uploaded. Temporary SDK/key/debug/package copies
+  were removed. See [the server log](verification/2026-12-04-crypto-update-server.txt).
+
+## Indexed fixed-price contract facts checkpoint
+
+- Reread plan §6.3, §7.3/§7.7, §16, §18 and §20.2/§20.4. Continued Spike B
+  with a bounded source-contract foundation; the original plan and applied
+  migrations are unchanged. Official endpoint documentation supplies the request
+  shape/response example. A compatible provider documents the kind/completion
+  semantics; upstream schema retrieval and live compatibility remain unavailable.
+- Added an explicit contract/NFT binding, strict privacy projection, closed JSON
+  Schema, four synthetic fixtures and offline replay. An opt-in capture makes
+  one fixed-origin request, with existing TLS/timeout/size limits, no redirect
+  or retry, and no raw response persistence. Sellers, owners, bidders, fee
+  recipients, nested metadata and media never enter the retained projection.
+- Prices remain exact source integer strings; unit/scale, currency and FX are
+  unverified. Source zero/false/null stay distinct. Complete contracts expose
+  `complete_outcome_unavailable`, and empty results remain unavailable without
+  removing listings. No approved ABI, active listing, sale, ownership event,
+  transaction/message identity, finality or freshness is inferred.
+- Windows Go vet/unit checks and all **116 Python contracts**, including real
+  HTTP/OpenAPI, passed. Both schema pins and formatting/whitespace checks passed.
+  Toncenter package coverage is 90.7%. Govulncheck v1.10.0 found no known
+  vulnerabilities in its database dated `2026-11-24T15:56:00Z`.
+- The 200-iteration Windows synthetic decoder benchmark measured 78,502 ns/op,
+  33,944 B/op and 874 allocs/op. It measures no provider/network/storage latency.
+  The short two-worker bundle fuzz smoke test passed with only 4 executions;
+  substantive fuzz coverage and production concurrency are unmeasured.
+- See [ADR 0014](decisions/0014-indexed-sale-facts.md),
+  [the runbook](../ops/runbooks/toncenter-sales.md) and
+  [verification evidence](verification/2026-12-04-toncenter-sales.md).
+  Dedicated Linux/Docker verification exited 0 at `2026-12-04T13:16:59Z`:
+  180 source-file hashes, all 116 contracts, four offline CLI replays, Go
+  vet/race in a network-disabled SDK container, Docker builds, existing/fresh
+  database integrity checks and all eight loopback services passed. The remote
+  SDK/package copies and local temporary key/package were removed; no volume
+  was reset. Live fixtures, approved
+  code hashes/ABIs, lifecycle/currency evidence, auctions/telemint/P2P and all
+  remaining Spike B/Phase 0 exit gates remain open.
+
+## Indexed Getgems auction facts checkpoint
+
+- Reread plan §6.3/§6.5, §7.3/§7.7, §16, §18 and §20.2/§20.4 before and
+  after this source-contract slice. Original requirements and applied migrations
+  are unchanged. The official endpoint request and compatible-provider auction
+  shape were reviewed; upstream schema pinning, approved ABI/code hashes and
+  live Toncenter compatibility remain unverified.
+- Added a separate closed indexed-auction model/schema and six explicitly
+  synthetic fixtures: not-ended, ended, raw-cancelled, observed-zero, unknown
+  and empty. Optional flags, source timestamps and exact integer bid strings
+  preserve false/zero/null. Bidder, owner/seller and fee-recipient identities,
+  arbitrary NFT metadata, address books and media are excluded before persistence.
+- Provider end/cancel flags and deadlines remain independent observations;
+  winners, bid counts, settlements, refunds, cancellation events, active status,
+  transaction/message identity, finality and freshness are not inferred. An
+  empty lookup cannot remove an existing listing/auction. Units/scale, fees,
+  next-bid arithmetic and FX remain unverified. No canonical event is published.
+- Paired opt-in CLI flags allow one fixed-origin bounded read. Offline replay
+  runs before credentials/client construction and reports zero source requests.
+  Existing TLS, byte/time bounds and safe failures remain in force; no retry,
+  redirect, bidder lookup or polling is added.
+- Local Go vet/unit checks and all **122 Python contracts**, including real
+  HTTP/OpenAPI, passed. Both source pins, formatting and whitespace checks passed.
+  Toncenter package coverage is 91.3%. Govulncheck v1.10.0 found no known
+  vulnerabilities in its recorded `2026-11-24T15:56:00Z` database.
+- The Windows 200-iteration synthetic decoder benchmark measured 124,134 ns/op,
+  44,079 B/op and 1,184 allocs/op. The bounded two-worker fuzz smoke test passed
+  with 60,787 executions. Network/storage/production latency is unmeasured.
+- See [ADR 0015](decisions/0015-indexed-auction-facts.md),
+  [the runbook](../ops/runbooks/toncenter-auctions.md) and
+  [verification evidence](verification/2026-12-04-toncenter-auctions.md).
+  Dedicated Linux/Docker verification exited 0 at `2026-12-04T13:35:06Z`:
+  194 source-file hashes, all 122 contracts, six offline CLI replays, Go
+  vet/race in a network-disabled SDK container, Docker builds, existing/fresh
+  database checks and all eight loopback services passed. Temporary local key,
+  packages and public SDK copies were removed; no volume was reset. Live
+  fixtures, ABI/lifecycle evidence, telemint/P2P and remaining Spike B/Phase 0
+  exit gates stay open.
+
+## Indexed telemint asset facts checkpoint
+
+- Reread plan §6.3/§6.6, §7.2–7.3/§7.7, §16, §18 and §20.2/§20.4 before
+  and after this slice. Requirements/applied migrations are unchanged. Reviewed
+  the official endpoint, compatible-provider fields and first-party telemint
+  README/TL-B. Public API revision lookup was unavailable; no immutable source
+  pin, approved deployed ABI/code hash or live compatibility is claimed.
+- Added separate NFT-as-auction/type/name binding, closed typed/JSON contracts
+  and six synthetic replay variants. Returned contract and NFT must both match;
+  canonical source names must match explicit request context. Numeric username
+  text cannot infer number-collection membership. Missing names remain null.
+- Exact bid/min/max/initial-min strings and string-valued uint32 bid timestamps
+  preserve source precision and observed zero. Raw deadlines use the provider's
+  nonnegative int32 range. Unavailable facts, elapsed deadlines and bids cannot
+  establish ownership/assignment, active/sold state, winner, bid count, finality
+  or freshness. Currency/scale, fees/FX and collection/Fragment authority are
+  unverified. No canonical event is written or existing state removed.
+- Bidder, beneficiary, royalty-recipient, owner and profile identities, nested
+  NFT metadata, address books and bodies are excluded before persistence. No
+  account linking, metadata/media fetch, redirect, retry or polling is added.
+  Three opt-in flags gate one fixed-origin read; offline replay constructs no
+  client and reports zero source requests. Live source calls were not made.
+- Go vet/unit and all **128 Python contracts**, including real HTTP/OpenAPI,
+  passed locally. Both protocol pins, formatting and whitespace checks passed.
+  Toncenter package coverage is 91.8%. Govulncheck v1.10.0 found no known
+  vulnerabilities in its database dated `2026-11-24T15:56:00Z`.
+- The 200-iteration Windows synthetic benchmark measured 115,480 ns/op,
+  42,727 B/op and 1,143 allocs/op. The two-worker fuzz smoke run passed with
+  only 600 executions; sustained fuzz coverage and production/provider/network/
+  storage latency remain unmeasured.
+- See [ADR 0016](decisions/0016-indexed-telemint-facts.md),
+  [the runbook](../ops/runbooks/toncenter-telemint.md) and
+  [verification evidence](verification/2026-12-04-toncenter-telemint.md).
+  Dedicated Linux/Docker verification exited 0 at `2026-12-04T13:54:17Z`:
+  208 source-file hashes, all 128 contracts, six offline CLI replays, Go
+  vet/race in a network-disabled SDK container, Docker builds, existing/fresh
+  database checks and all eight loopback services passed. Temporary local key,
+  packages and public SDK copies were removed; no volume was reset. Live
+  fixtures, deployed ABI/lifecycle evidence, P2P and remaining Spike B/Phase 0
+  exit gates stay open.
+
+## Pinned TON ABI reference and numeric getter checkpoint
+
+- Reread plan §6.3, §7.3/§7.7, §16, §18.2 and §20.2/§20.4 before/after the
+  slice. Requirements and applied migrations are unchanged. Public Git resolved
+  official TON catalog revision `7dc57067d85c95dc25c09ccaaf108eaba62f6303`;
+  metadata, two interfaces and MIT license were fetched at that immutable revision.
+  Their exact byte hashes are pinned. Earlier retrieval limitations remain in
+  historical evidence; this successful reference retrieval does not prove deployment.
+- Added an offline integrity/metadata/layout verifier to CI and immutable
+  embedded Go catalog lookup for two families/three hashes. Go requires the
+  compiled pin digest and source-file hashes. Rehashed private-slot/numeric/
+  error-code drift fails selected-layout checks. Unknown hashes fail closed.
+- Added numeric `get_telemint_auction_state` projection and six synthetic replay
+  variants. Bidder slot zero is never decoded/retained. Bids/minimums remain
+  exact unsigned 120-bit strings; zero and raw uint32 sentinels stay distinct
+  from missing fields. Failures keep null numeric facts. No-auction exit 219
+  is not a removal event. No winner, settlement, active status or finality is inferred.
+- Inputs can be synthetic or unattributed, never labelled recorded/live by this
+  boundary. Deployment verification must be false and outcome unavailable.
+  No account/height/code proof, live RPC, event write, public route, owner/profile
+  link, metadata/media request or source credential is introduced.
+- Go vet/unit and all **135 Python contracts**, including real HTTP/OpenAPI,
+  passed locally. TON/Telegram offline verifiers, formatting, whitespace and
+  actionlint v1.7.12 passed. Toncenter package coverage is 91.7%. Govulncheck
+  v1.10.0 found no known vulnerabilities in its `2026-12-04T21:12:45Z` database.
+- The 200-iteration Windows synthetic benchmark measured 39,940 ns/op,
+  16,040 B/op and 433 allocs/op. A two-worker fuzz smoke run passed with 69,672
+  executions. Production/provider/network/storage latency remains unmeasured.
+- See [ADR 0017](decisions/0017-ton-abi-reference-and-getter.md),
+  [the runbook](../ops/runbooks/ton-abi-getters.md) and
+  [verification](verification/2026-12-05-ton-abi-getter.md).
+  Dedicated Linux/Docker verification exited 0 at `2026-12-05T02:58:10Z`:
+  230 source-file hashes, TON/Telegram offline verifiers, all 135 contracts,
+  six offline getter replays, Go vet/race in a network-disabled SDK container,
+  Docker builds, existing/fresh database checks and all eight loopback services
+  passed. Temporary key/package/public SDK copies were removed; no volume was
+  reset. Deployed code/proof, live compatibility, full ABI/event decoding, P2P
+  and Phase 0 exit gates remain open.
+
+## Provider block-bound account-code checkpoint
+
+- Reread plan §6.3, §7.2–7.3/§7.7, §16, §18 and §20.2/§20.4 before/after
+  this slice. Requirements and applied migrations are unchanged. Reviewed the
+  official Toncenter v2 account-info, TON cells/BOC/library documentation and
+  canonical BOC TL-B. See [ADR 0018](decisions/0018-provider-block-code-evidence.md)
+  and [the runbook](../ops/runbooks/ton-account-code.md).
+- Added bounded representation hashing for ordinary level-zero and exact type-2
+  library cells, with 32 independent `@ton/core` 0.63.1 vectors. Byte/cell/depth
+  limits, verified optional index/CRC, forward-only reachable graphs and rejection
+  of unsupported exotic/cache/level forms fail closed. The public code-only
+  fixture's root hash is distinct from its contained library target; libraries
+  are never fetched or resolved. No runtime dependency was added.
+- Capture makes two fixed-origin reads, binds account/seqno request context to
+  exact returned masterchain block coordinates and retains only typed code facts.
+  Raw code, storage/data, balances, transactions and owner/bidder identities are
+  dropped. Missing flags/code stay unavailable; unrecognized hashes stay explicit.
+  No weaker fallback, polling, public route or canonical event is introduced.
+- One public NFT listed in the pinned catalog matched block **109766643** and a
+  catalog code hash at `2026-12-05T03:23:33.6484846Z`. Six synthetic states and
+  this normalized recorded sample replay offline. Provider agreement does not
+  prove account identity, state, consensus, library execution or deployment;
+  `deployment_verified=false` and `outcome=unavailable` remain mandatory. Replay
+  validates normalized integrity, not authenticity or the discarded BOC bytes.
+- Windows Go vet/unit and all **142 Python contracts**, including real HTTP/
+  OpenAPI and recorded-sample schema checks, passed. Toncenter package coverage
+  is 91.8%. The 200-iteration shared-DAG hash benchmark measured 943.5 ns/op,
+  752 B/op and 11 allocs/op. A five-second two-worker fuzz smoke run passed with
+  102,671 executions; provider/storage latency and production throughput remain
+  unmeasured. Dedicated Linux/Docker verification is recorded in
+  [the evidence report](verification/2026-12-05-ton-code.md).
+- Dedicated verification exited 0 at `2026-12-05T03:31:59Z`: 251 source-file
+  hashes, offline TON/Telegram pins, all 142 contracts, seven offline code replays,
+  Go vet/race in a network-disabled SDK container, Docker builds, existing/fresh
+  database checks and all eight loopback services passed. Govulncheck v1.10.0
+  found no known vulnerabilities in its `2026-12-04T21:12:45Z` database.
+  Temporary local key/package/oracle and remote package/SDK copies were removed;
+  no data volume was reset. Cryptographic proof, live auction getters, full
+  ABI/lifecycle/P2P decoding and remaining Spike B/Phase 0 exit gates stay open.
+
+## Block-bound numeric auction getter capture checkpoint
+
+- Reread plan §6.3, §7.3/§7.7, §16, §18 and §20.2/§20.4 before/after
+  this slice. Original requirements and applied migrations are unchanged.
+  Reviewed the official `runGetMethod` request/response contract. See
+  [ADR 0019](decisions/0019-block-bound-auction-getter.md) and
+  [runbook](../ops/runbooks/ton-auction-capture.md).
+- Added opt-in capture that reuses the two-read code boundary, skips the getter
+  for missing/inactive/suspended/unrecognized code, and otherwise makes exactly
+  one read-only fixed-method call at the same account/masterchain sequence.
+  The getter must return the same workchain/shard/sequence/root; present file
+  hashes must not contradict. Mismatch or malformed output fails without a
+  fallback, retry, polling or extra enrichment. No library is fetched.
+- Only numeric stack slots 1–4 enter typed output; bidder slot zero is never
+  decoded/hashed/persisted. Exact uint120 strings and raw uint32 sentinels remain.
+  Failed getters keep null numeric fields. Exit 219 cannot establish a sale,
+  winner, cancellation, active state or listing removal. No event or route is added.
+- Added closed Go/JSON bundle contracts, nested code/dataset/digest checks and
+  nine synthetic two/three-call variants. Offline replay creates no client or
+  credential read. Public addresses/hashes are omitted from CLI summaries;
+  raw code/stack/storage, transactions and all bidder/original personal fields
+  are excluded from saved records. Digests provide integrity, not authenticity.
+- One bounded public catalog NFT sample at block **109769577**, completed
+  `2026-12-05T03:43:17.3420059Z`, returned exact code/getter block agreement and
+  exit **219**. The normalized record replays with zero source requests. Numeric
+  values stay null, `deployment_verified=false` and `outcome=unavailable`.
+  Successful live numeric output, other families and cryptographic proof remain open.
+- Go vet/unit and all **149 Python contracts**, including actual HTTP/OpenAPI,
+  passed locally. Toncenter package coverage is 92.0%. TON/Telegram pins and
+  whitespace checks passed. Govulncheck v1.10.0 found no known vulnerabilities
+  using database `2026-12-04T21:12:45Z`. The 200-iteration synthetic Windows
+  benchmark measured 129,866 ns/op, 43,051 B/op and 1,269 allocs/op. A bounded
+  two-worker fuzz smoke run passed with 20,814 executions. Sustained fuzz coverage,
+  source/storage latency and production throughput remain unmeasured. Dedicated
+  Linux/Docker results are in [verification](verification/2026-12-05-ton-auction-capture.md).
+- Dedicated verification exited 0 at `2026-12-05T03:49:38Z`: all 270 source-file
+  hashes, offline verifiers, 149 contracts, ten CLI replays, Go vet/race in a
+  network-disabled SDK container, Docker builds, existing/fresh database checks
+  and all eight loopback services passed. Temporary local key/package and remote
+  package/SDK copies were removed; no volume was reset. Successful live numeric
+  output and all remaining Spike B/Phase 0 gates stay open.
+
+## Bounded Toncenter/TonAPI comparison checkpoint
+
+- Reread plan §6.3.1, §16, §18 and §20.2/§20.4 before/after this slice;
+  original requirements/applied migrations are unchanged. The user-supplied
+  TonAPI key is in a separate external owner-only file. The existing Telegram/
+  Toncenter configuration was not modified. No key was placed in shell arguments,
+  repository source, reports, archives or containers. See
+  [ADR 0020](decisions/0020-bounded-provider-block-comparison.md) and
+  [runbook](../ops/runbooks/ton-provider-comparison.md).
+- Added a closed Python/JSON comparison boundary: two sequential provider heads
+  and one lookup at the lower head's height, maximum three requests, 4.2-second
+  pacing, verified TLS 1.3, fixed origin/operation/auth routing, byte/timeout limits
+  and no retries/redirects. First error stops capture; partial failure records
+  preserve actual counts. No account/NFT/event data or production failover is added.
+- The first live v3 read returned HTTP 200 but failed strict projection because
+  v3 uses a hex shard and v2 uses signed decimal. The unavailable record is
+  retained. One additional public-header format diagnostic confirmed the exact
+  forms; the corrected decoder has operation-specific regression tests. The new
+  successful capture was separate, not an automatic retry or overwritten record.
+- The corrected three-read sample completed `2026-12-05T04:03:18.420041Z`:
+  Toncenter/TonAPI agreed on root/file hashes at **109772527**. TonAPI requests
+  carrying the supplied Bearer header returned 200; public methods do not prove
+  account tier or key scope. Head observations were 4.74 seconds apart, so their
+  +12 sequence delta cannot establish lag/freshness or rank providers. Five total
+  live reads include the initial failed request and diagnostic.
+- Seven synthetic cases plus two normalized recorded runs replay without source
+  requests or credential reads. Original bodies, creator/owner/bidder identities,
+  balances, code/BOC and keys are excluded. Replay checks closed shape, exact call
+  flow, common/requested height, times, hashes, derived facts and snapshot digest.
+  `chain_verified=false` is mandatory; unsigned integrity is not authentication.
+- Go vet/unit and all **160 Python contracts**, including real HTTP/OpenAPI,
+  passed locally. TON/Telegram pins, formatting and whitespace checks passed.
+  Govulncheck v1.10.0 found no known vulnerabilities using database
+  `2026-12-04T21:12:45Z`. Single request timings are observations only, not
+  percentiles, safe limits or sustained provider measurements. Dedicated
+  Linux/Docker results are in [verification](verification/2026-12-05-ton-provider-comparison.md).
+- Dedicated verification exited 0 at `2026-12-05T04:10:39Z`: 286 source-file
+  hashes, offline TON/Telegram pins, 160 contracts, nine offline CLI replays,
+  Go vet/race in a network-disabled SDK container, Docker builds, existing/fresh
+  database checks and all eight loopback services passed. Temporary SSH key,
+  package and SDK copies were removed; provider keys remain only in protected
+  external files. No data volume was reset. Sustained provider budgets, full
+  source/contract coverage and remaining Spike B/Phase 0 gates remain open.
+
+## Alternating provider head measurement checkpoint
+
+- Reread plan §6.3.1/§6.3.5, §16, §18 and §20.2/§20.4 before/after this
+  slice. Requirements and applied migrations remain unchanged. Reviewed TonAPI's
+  current rate/authentication documentation. See
+  [ADR 0021](decisions/0021-bounded-provider-head-series.md) and
+  [runbook](../ops/runbooks/ton-provider-series.md).
+- Added an opt-in 2–12-round measurement with a hard 24-request maximum.
+  Each round reads both fixed public head endpoints and alternates first provider.
+  Existing TLS 1.3, byte/timeout limits and credential routing are reused. All
+  requests wait 4.2 seconds after the prior response, including between rounds.
+  First source error/429 stops the run; no retry, redirect, concurrency, rate
+  increase, scheduler, production failover, account lookup, event or route is added.
+- Closed Python/JSON contracts retain planned budget, exact calls/window and
+  derived per-method counts/nearest-rank statistics. Failed calls are excluded
+  from successful timing samples; absent samples stay null. Head regressions
+  remain observations without freshness/fork inference. Replay checks schema,
+  alternating order, budget, first-error stop, UTC window/pacing, summaries and
+  digest, with zero source requests and no credential reads. The inherited call
+  contract is checked against its source schema to detect drift.
+- Five synthetic cases and one recorded series replay. The live run completed
+  12 rounds/24 valid HTTP 200 requests, from `2026-12-05T05:30:31.422339Z` to
+  `2026-12-05T05:32:18.036200Z` (106,613.86 ms), with no observed source errors,
+  429s or head regressions. Each provider was first in six rounds. Twelve samples
+  per method measured Toncenter min/p50/max 323.64/354.29/415.88 ms and TonAPI
+  271.96/297.84/335.51 ms. p95/p99 equal each sample maximum; no production tail,
+  primary-provider selection, safe ceiling, indexing lag or sustained availability
+  is established. NFT/transfer/getter endpoints remain outside this baseline.
+- Keys stayed in protected external files, never source/arguments/reports/uploads.
+  Raw bodies, creator/owner/bidder/account data, balances and BOC are excluded.
+  `chain_verified=false` is mandatory; unsigned normalized integrity is not
+  provider authentication or chain proof.
+- Go vet/unit and all **169 Python contracts**, including actual HTTP/OpenAPI,
+  passed locally. TON/Telegram pins, formatting and whitespace checks passed.
+  Govulncheck v1.10.0 found no known vulnerabilities using database
+  `2026-12-04T21:12:45Z`. Dedicated Linux/Docker evidence is recorded in
+  [verification](verification/2026-12-05-ton-provider-series.md).
+- Dedicated verification exited 0 at `2026-12-05T05:37:27Z`: 299 source-file
+  hashes, offline pins, 169 contracts, six offline CLI replays, Go vet/race in a
+  network-disabled SDK container, Docker builds, existing/fresh database checks
+  and eight loopback services passed. Temporary SSH/package/SDK copies were
+  removed; provider keys remain outside source/containers. No volume was reset.
+  Sustained representative budgets, production tails, provider selection and
+  remaining Spike B/Phase 0 exit gates remain open.
+
+## Cross-provider NFT asset-fact checkpoint
+
+- Reread plan §6.3.1–6.3.4, §7.2/§7.7, §16, §18 and §20.2/§20.4
+  before/after the slice. Requirements/applied migrations are unchanged. Reviewed
+  TonAPI's first-party NFT service/OpenAPI, including its signed int64 index,
+  collection flag and optional code/data hashes. See
+  [ADR 0022](decisions/0022-cross-provider-nft-facts.md) and
+  [runbook](../ops/runbooks/ton-nft-comparison.md).
+- Added an opt-in one/two-read comparison for an independently observed canonical
+  public NFT. Both responses must match the request; nested parent contradictions
+  fail closed. Missing first item, explicit uninitialized state or source error
+  stops after one read. Reads are fixed-origin, TLS 1.3, bounded and paced 4.2
+  seconds apart. A shared projection transport retains old head/block behavior;
+  no redirect, retry, pagination, owner/history or media request is added.
+- Preserve Toncenter uint256 and TonAPI int64 source indexes exactly as labelled
+  strings. Compare only within the nonnegative shared int64 domain; wide or
+  negative values stay unavailable for comparison. No truncation, signed
+  reinterpretation, gift-number mapping, canonical ID or coverage inference.
+  Source collection verification and initialization remain separate nullable flags.
+- Nine synthetic cases cover matched/partial/mismatch/unavailable facts and stop
+  conditions. Closed Python/JSON contracts, exact bounds, request/domain/call/
+  pacing/derived-fact/digest checks and credential-free offline replay were added.
+  Owner, original personal/bidder/sale/profile fields, metadata/media URLs and raw
+  bodies are excluded. CLI summaries omit asset addresses, hashes and indexes.
+- Exactly two live reads for the previously observed ChillFlame NFT completed at
+  `2026-12-05T05:47:56.123843Z` (430.70 ms) and
+  `2026-12-05T05:48:00.776582Z` (306.44 ms). NFT/parent/code/data-hash claims agree.
+  Toncenter retained the full uint256 index; TonAPI reported int64
+  `-3824455680331982542`. The saved result is partial with index comparison
+  unavailable, no conversion and `chain_verified=false`. Source `verified=true`
+  does not prove membership. These current-index observations have no common
+  requested block, finality, freshness, deployment or lifecycle authority.
+- Go vet/unit and all **179 Python contracts**, including actual HTTP/OpenAPI,
+  transport regression and the recorded sample, passed locally. TON/Telegram
+  pins, formatting/whitespace passed. Govulncheck v1.10.0 found no known Go
+  vulnerabilities using database `2026-12-04T21:12:45Z`. Single timings do not
+  establish latency distributions or source budgets. Dedicated Linux/Docker
+  evidence is in [verification](verification/2026-12-05-ton-nft-comparison.md).
+- Dedicated verification exited 0 at `2026-12-05T05:55:24Z`: all 316 source-file
+  hashes, offline pins, 179 contracts, ten offline NFT CLI replays, Go vet/race
+  in a network-disabled SDK container, Docker builds, existing/fresh database
+  checks and eight loopback services passed. Temporary SSH/package/SDK copies
+  were removed; provider keys stay outside source/containers. No volume was reset.
+  Exact index equivalence, authoritative membership, representative source
+  budgets and remaining Spike B/Phase 0 gates remain open.
+
+## TonAPI full-width public NFT getter checkpoint
+
+- Reread plan §6.3, §7.2/§7.7, §16, §18 and §20.2/§20.4 before/after
+  this slice. Requirements/applied migrations are unchanged. Reviewed the official
+  TonAPI get-method/TVM-stack schema. See [ADR 0023](decisions/0023-tonapi-public-nft-getter.md)
+  and [runbook](../ops/runbooks/tonapi-nft-getter.md).
+- Added a separate Go TonAPI adapter/CLI for exactly one fixed `get_nft_data`
+  request using independent canonical NFT/uint256/parent context. Existing bounded
+  MsgAddress BOC decoding, owned TLS 1.3 transport and external provider-key loading
+  are now shared utilities, with existing Toncenter regression checks preserved.
+  No redirect, retry, method argument, polling, failover or media/library request.
+- Only initialized/index/parent slots 0–2 enter closed typed output. Owner/content
+  slots 3–4 and enriched decoded data are never interpreted/retained. Decimal/hex
+  integers preserve full uint256 precision; invalid flags/bounds/BOCs fail closed.
+  Failed getters retain null facts. Replay checks bindings, exact derived facts,
+  UTC timing and unsigned snapshot integrity without credentials or network.
+- One additional live call completed `2026-12-05T07:49:37.6234883Z` (474.31 ms),
+  exit 0 with full index/parent matching the independent Toncenter facts. The
+  earlier negative indexed int64 record is unchanged. `chain_verified=false`
+  remains mandatory: current provider execution has no requested/common block,
+  account/code/state proof, finality, freshness or collection authority.
+- Seven synthetic cases and the recorded sample replay. Go vet/unit and all
+  **184 Python contracts**, including real HTTP/OpenAPI and cross-fixture index
+  agreement, passed locally. TON/Telegram pins and formatting/whitespace passed.
+  TonAPI package coverage is 90.9%; the shared sources percentage is 66.4%, with
+  migrated protocol/transport/credential behavior also tested from consumer packages.
+  Govulncheck v1.10.0 found no known Go vulnerabilities in its
+  `2026-12-04T21:12:45Z` database.
+- The 200-iteration Windows synthetic decode benchmark measured 87,766 ns/op,
+  97,135 B/op and 1,305 allocs/op. A bounded two-worker fuzz smoke run passed with
+  79,892 executions. Production concurrency/tails and representative source budgets
+  remain unmeasured. Dedicated Linux/Docker evidence is recorded in
+  [verification](verification/2026-12-05-tonapi-nft-getter.md).
+- Dedicated Linux verification exited 0 at `2026-12-05T08:00:56Z`: all 338
+  packaged source hashes, reference pins, 184 contracts, eight offline getter
+  replays, Go vet/race in a network-disabled SDK container, Docker builds,
+  existing/fresh database checks and eight loopback services passed. Exact
+  commands/resources/log integrity are in the linked verification report.
+  Temporary local SSH/package and remote package/SDK copies were removed;
+  external original credentials remain. No live source credentials were uploaded,
+  volumes reset or migrations changed. Remaining Spike B/Phase 0 gates stay open.
+
+## Plan-to-checkout review — 2026-12-05
+
+- Compared the requirements plan, phase exits and functional requirements with
+  this checkout, the source/spike register, gateway wiring, storage migrations,
+  service inventory, CI configuration and retained verification evidence.
+  Reread §4, §5, §6, §8–§12 and §20 for the final comparison. The original plan
+  and all applied migrations remain unchanged.
+- The checkpoint remains **Phase 0, partial**. Exact money/identity/freshness
+  libraries, gateway/OpenAPI, storage/platform foundations, typed source
+  observations/replay, schema watches and the offline privacy boundary exist.
+  All six complete spikes remain open; C (media), D (filter benchmark) and
+  F (competitive teardown) have not run. A/B measurements are bounded samples;
+  E still needs durable privacy integration and legal/media/brand review.
+- The gateway has six implemented GET/HEAD paths and no connected production
+  projection. Readiness and coverage remain unavailable; collections/items,
+  search/facets/floors, market/history APIs, authentication and quotas are not
+  delivered. Normalization, durable events/global sequence assignment,
+  projectors, production polling and observed coverage are the next data
+  foundations. Phase 1 MVP and Phase 2–4 exit criteria are not achieved.
+- Fresh local checks passed on Windows with Go 1.26.11: `go vet ./...`,
+  `go test -count=1 ./...`, all **184 Python contract tests** (including a
+  temporary real HTTP gateway/OpenAPI validation), both offline Telegram pins,
+  the offline TON ABI reference verifier and `git diff --check`.
+- Independently rehashed all **311 non-documentation files** in the latest
+  [Ubuntu manifest](verification/2026-12-05-tonapi-nft-getter-manifest.json):
+  none missing or changed. Its retained server-log hash matches the
+  [verification report](verification/2026-12-05-tonapi-nft-getter.md), which
+  records successful Linux vet/race, Docker, HTTP and rollback-only database
+  checks. These are retained results, not a new remote run or current service
+  health observation. No upstream requests, production benchmark or SLO was
+  measured in this review.
+- The review includes existing uncommitted work: baseline `0dbf2ba` on
+  `codex/gift-membership-getters`, with 14 modified tracked files and 170
+  untracked status entries at inspection. Presence and local test success do
+  not imply these extensions have been committed, merged or deployed.
+  Only this review record was added; existing implementation work is preserved.

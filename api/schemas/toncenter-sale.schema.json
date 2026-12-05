@@ -1,0 +1,317 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:toncenter-indexed-sale:v1",
+  "title": "Privacy-filtered provider indexed fixed-price contract observation",
+  "description": "Internal Phase 0 source projection, not a finalized sale, listing, approved ABI or public route. Go additionally checks hashes, exact numeric bounds, binding equality, timestamps and recomputed facts.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-toncenter-sale-v1",
+        "recorded-toncenter-sale-v1"
+      ]
+    },
+    "privacy": {
+      "const": "sale-asset-facts-only-v1"
+    },
+    "snapshot": {
+      "$ref": "#/$defs/Snapshot"
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "call": {
+      "$ref": "#/$defs/Call"
+    },
+    "facts": {
+      "$ref": "#/$defs/Facts"
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "call",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "sale": {
+              "type": "null"
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": false
+            },
+            "completion": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "indexed_record_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "sale": {
+              "type": "object",
+              "properties": {
+                "is_complete": {
+                  "const": null
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "completion": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "const": "completion_unavailable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "sale": {
+              "type": "object",
+              "properties": {
+                "is_complete": {
+                  "const": false
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "completion": {
+              "const": "not_complete"
+            },
+            "reason": {
+              "const": "provider_contract_state_only"
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "snapshot": {
+          "properties": {
+            "sale": {
+              "type": "object",
+              "properties": {
+                "is_complete": {
+                  "const": true
+                }
+              }
+            }
+          }
+        },
+        "facts": {
+          "properties": {
+            "indexed_record": {
+              "const": true
+            },
+            "completion": {
+              "const": "complete_outcome_unavailable"
+            },
+            "reason": {
+              "const": "provider_contract_state_only"
+            }
+          }
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "Binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "contract_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "nft_address": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "contract_address",
+        "nft_address"
+      ]
+    },
+    "IndexedSale": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "$ref": "#/$defs/Binding"
+        },
+        "provider_kind": {
+          "const": "getgems_sale"
+        },
+        "code_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "data_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "created_at_unix": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 4294967295
+        },
+        "last_transaction_lt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,19})(?![\\s\\S])"
+        },
+        "is_complete": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "full_price": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(?:0|[1-9][0-9]{0,37})(?![\\s\\S])",
+          "description": "Exact source full_price integer string. Currency, scale, fees and conversion are unverified; this is not a formatted native/USD price."
+        }
+      },
+      "required": [
+        "binding",
+        "provider_kind",
+        "code_hash",
+        "data_hash",
+        "created_at_unix",
+        "last_transaction_lt",
+        "is_complete",
+        "full_price"
+      ]
+    },
+    "Snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "requested": {
+          "$ref": "#/$defs/Binding"
+        },
+        "sale": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/IndexedSale"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "requested",
+        "sale"
+      ]
+    },
+    "Call": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "endpoint": {
+          "const": "/api/v3/nft/sales"
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "Z(?![\\s\\S])"
+        },
+        "elapsed_ms": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30000
+        }
+      },
+      "required": [
+        "endpoint",
+        "observed_at",
+        "elapsed_ms"
+      ]
+    },
+    "Facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "indexed_record": {
+          "type": "boolean"
+        },
+        "completion": {
+          "enum": [
+            "unavailable",
+            "not_complete",
+            "complete_outcome_unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "indexed_record_unavailable",
+            "completion_unavailable",
+            "provider_contract_state_only"
+          ]
+        }
+      },
+      "required": [
+        "indexed_record",
+        "completion",
+        "reason"
+      ]
+    }
+  }
+}

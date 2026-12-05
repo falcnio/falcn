@@ -1,0 +1,13 @@
+{
+  "observed_on": "2026-12-04",
+  "scope": "single_authorized_test_server_connection",
+  "client": "Git OpenSSH_10.2p1 / OpenSSL 3.5.5",
+  "known_host_verification": true,
+  "hybrid_only_kex_option": true,
+  "negotiated_key_exchange": "sntrup761x25519-sha512@openssh.com",
+  "negotiated_host_signature": "ssh-ed25519",
+  "server_to_client_cipher": "chacha20-poly1305@openssh.com",
+  "client_to_server_cipher": "chacha20-poly1305@openssh.com",
+  "hybrid_key_exchange": true,
+  "post_quantum_host_authentication": false
+}

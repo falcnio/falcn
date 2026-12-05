@@ -1,0 +1,264 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:tonapi-nft-getter:v1",
+  "title": "Current-provider NFT getter public fields",
+  "description": "Owner/content slots, raw stack/BOC and enriched decoded data excluded. Go also checks uint256 limits, canonical bindings, exact derived facts and snapshot digest; no block/state/chain proof.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-tonapi-nft-getter-v1",
+        "recorded-tonapi-nft-getter-v1"
+      ]
+    },
+    "privacy": {
+      "const": "nft-getter-public-facts-only-v1"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "binding": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "nft_address": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "expected_index": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]{0,77})(?![\\s\\S])"
+            },
+            "expected_collection": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+            }
+          },
+          "required": [
+            "nft_address",
+            "expected_index",
+            "expected_collection"
+          ]
+        },
+        "state": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "exit_code": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "initialized": {
+              "oneOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "index": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]{0,77})(?![\\s\\S])"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "collection_address": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "exit_code",
+            "initialized",
+            "index",
+            "collection_address"
+          ],
+          "oneOf": [
+            {
+              "properties": {
+                "exit_code": {
+                  "enum": [
+                    0,
+                    1
+                  ]
+                },
+                "initialized": {
+                  "type": "boolean"
+                },
+                "index": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "properties": {
+                "exit_code": {
+                  "not": {
+                    "enum": [
+                      0,
+                      1
+                    ]
+                  }
+                },
+                "initialized": {
+                  "type": "null"
+                },
+                "index": {
+                  "type": "null"
+                },
+                "collection_address": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        "call": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "endpoint": {
+              "const": "/v2/blockchain/accounts/{account_id}/methods/get_nft_data"
+            },
+            "observed_at": {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "Z$"
+            },
+            "elapsed_ms": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 30000
+            }
+          },
+          "required": [
+            "endpoint",
+            "observed_at",
+            "elapsed_ms"
+          ]
+        }
+      },
+      "required": [
+        "binding",
+        "state",
+        "call"
+      ]
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "matched",
+            "mismatch",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "provider_getter_facts_agree",
+            "index_disagrees",
+            "parent_disagrees",
+            "getter_failed",
+            "item_not_initialized",
+            "parent_unavailable"
+          ]
+        },
+        "chain_verified": {
+          "const": false
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "chain_verified"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "oneOf": [
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "matched"
+            },
+            "reason": {
+              "enum": [
+                "provider_getter_facts_agree"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "mismatch"
+            },
+            "reason": {
+              "enum": [
+                "index_disagrees",
+                "parent_disagrees"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "facts": {
+          "properties": {
+            "status": {
+              "const": "unavailable"
+            },
+            "reason": {
+              "enum": [
+                "getter_failed",
+                "item_not_initialized",
+                "parent_unavailable"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

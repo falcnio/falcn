@@ -10,7 +10,7 @@ No supplied SSH keys or Telegram sessions belong in this repository.
 
 ## Run the gateway
 
-Requires Go 1.26.5 (or a compatible Go 1.26 patch release).
+Requires Go 1.26.11 or a newer supported release. CI and Docker pin 1.26.11.
 
 ```powershell
 go run ./services/api-gateway/cmd/gateway
@@ -90,6 +90,75 @@ The [gift membership check](ops/runbooks/gift-membership.md) uses saved discover
 evidence to query the NFT and its parent at one requested masterchain height.
 The saved result can be replayed offline and records the provider's getter outcome.
 
+The [indexed-sale check](ops/runbooks/toncenter-sales.md) binds one fixed-price
+contract to an independently supplied NFT and retains exact source price/state
+facts. Four synthetic variants replay offline; completed contracts have an
+unavailable sold/cancelled outcome. Live compatibility, ABI approval, currency
+units and canonical sale events remain open.
+
+The [indexed-auction check](ops/runbooks/toncenter-auctions.md) adds separate
+Getgems auction facts and six synthetic offline variants. Bidder identities
+are discarded, bid integers remain exact and provider end/cancel flags do not
+establish winners or settlements. ABI approval and live compatibility are open.
+
+The [telemint asset check](ops/runbooks/toncenter-telemint.md) binds an explicit
+username/+888 type and name to one NFT-as-auction address. Six synthetic variants
+replay offline; bidder/beneficiary identities are excluded and lifecycle outcome
+stays unavailable. Live compatibility and deployed ABI approval remain open.
+
+The [pinned TON ABI/getter check](ops/runbooks/ton-abi-getters.md) records an
+immutable official catalog reference for two families/three hashes and adds a
+numeric getter projection that drops the bidder slot. Six synthetic samples
+replay offline. Catalog matches do not verify deployed account code.
+
+The [account-code check](ops/runbooks/ton-account-code.md) computes bounded TON
+representation hashes and binds a two-request provider sample to one requested
+masterchain block. One public NFT matched a pinned code hash; six synthetic states
+and that normalized sample replay offline. Deployment proof and live auction
+getter compatibility remain open; account storage and bidder identities are excluded.
+
+The [block-bound auction getter](ops/runbooks/ton-auction-capture.md) connects the
+code check to one numeric-only getter at the same requested masterchain height.
+Nine synthetic states and one public exit-219 sample replay offline. Code-skip
+conditions make two requests; an attempted getter makes three. No auction outcome
+or cryptographic deployment proof is inferred, and bidder slots are discarded.
+
+The [provider comparison](ops/runbooks/ton-provider-comparison.md) reads two heads
+and aligns one common masterchain block. A bounded Toncenter/TonAPI sample matched
+root/file hashes; seven synthetic states and saved observations replay offline.
+Credentials stay outside the checkout. Different head times do not establish
+provider lag, and this sample does not measure sustained limits or prove consensus.
+
+The [provider head series](ops/runbooks/ton-provider-series.md) adds alternating
+order, a fixed 24-request ceiling, first-error stop and replayed sample statistics.
+One 12-round workstation baseline completed without observed errors/rate limits.
+It does not select a production primary or establish sustained source budgets.
+
+The [NFT provider comparison](ops/runbooks/ton-nft-comparison.md) binds two indexed
+reads to one public NFT, excluding owners and metadata. One gift sample matched
+NFT/parent/code/data hashes, while incompatible uint256/int64 index domains kept
+the result partial. Nine synthetic cases and the recorded sample replay offline.
+
+The [TonAPI NFT getter](ops/runbooks/tonapi-nft-getter.md) separately reads only
+initialized/index/parent fields. One additional gift sample returned the full
+uint256 index and expected parent, without retaining owner/content slots. The
+indexed signed value is preserved unchanged, and chain verification remains false.
+
+The [release-auction check](ops/runbooks/telegram-auctions.md) validates public
+aggregate state while dropping bidder identities before serialization. Synthetic
+active/pending, finished and conditional-response fixtures replay in Python and
+Go; live auction compatibility and polling remain unmeasured.
+
+The [Fragment purchase replay](ops/runbooks/telegram-collectibles.md) adds typed
+username/+888 purchase facts with exact fiat and source crypto units. Its three
+synthetic fixtures replay offline in Python and Go. Live capture, ownership and
+profile linking are not enabled.
+
+The [private owner boundary](ops/runbooks/private-identities.md) adds typed
+broker-side AES-GCM encryption and default history/export redaction. Tests use
+ephemeral synthetic keys only. A durable KMS/custody backend, sidecar and live
+privacy integration remain required before personal data can be ingested.
+
 The optional `--include-value` Telegram capture adds localized value info with
 exact source minor units and a verified currency-exponent table. It retains UZS,
 USD or another returned currency explicitly, and assumes no FX conversion.
@@ -102,7 +171,10 @@ does not establish a production polling budget or persistent session pool.
 ```powershell
 go vet ./...
 go test -count=1 -cover ./...
+go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+python ops/verify_ton_abi.py
 python ops/telegram_schema_watch.py verify
+python ops/telegram_schema_watch.py verify --watchlist api/upstream/telegram-auction-watchlist.json --pin api/upstream/telegram-auction-schema-pin.json
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m pip install -r requirements-probes.txt
@@ -114,6 +186,12 @@ gateway, validates the OpenAPI document, and checks real HTTP responses against
 JSON Schema. Python is a development dependency only. GitHub Actions prepares
 Windows/Linux unit and contract checks and full-platform integration checks,
 configured for pushes and PRs in the [private repository](https://github.com/lochin-app/lochin).
+
+The [2026-12-04 crypto review](docs/security/2026-12-04-crypto-review.md)
+records current PQC guidance and the [crypto inventory](docs/security/cryptography-inventory.md).
+The Go Toncenter client requires verified TLS 1.3 and retains Go's hybrid-key
+exchange defaults. A peer can still negotiate classical TLS 1.3; local hybrid
+tests do not establish provider or end-to-end post-quantum protection.
 
 With the Compose stack running, database checks are:
 

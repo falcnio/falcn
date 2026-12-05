@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-auction-capture-v1",
+  "privacy": "block-bound-auction-numeric-facts-only-v1",
+  "snapshot": {
+    "code": {
+      "schema_version": 1,
+      "dataset": "synthetic-toncenter-code-v1",
+      "privacy": "account-code-facts-only-v1",
+      "snapshot": {
+        "account": "0:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "head": {
+          "workchain": -1,
+          "seqno": 100,
+          "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+        },
+        "account_code": {
+          "block": {
+            "workchain": -1,
+            "shard": "-9223372036854775808",
+            "seqno": 100,
+            "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "file_hash": null
+          },
+          "state": "active",
+          "suspended": false,
+          "code": {
+            "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+            "cell_count": 1,
+            "byte_length": 46,
+            "depth": 0,
+            "library_references": 1,
+            "root_library_hash": "2498bd63f3e9cc2c20c79abe58899a4816ea156855b8d4fcd47cda4bae9e911a"
+          },
+          "reference": {
+            "contract": "TelegramGiftNftItem",
+            "code_hash": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32",
+            "catalog_revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+            "types_sha256": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c",
+            "method": "get_telemint_auction_state"
+          }
+        },
+        "calls": [
+          {
+            "endpoint": "/api/v3/masterchainInfo",
+            "observed_at": "2026-12-05T00:00:00Z",
+            "elapsed_ms": 0
+          },
+          {
+            "endpoint": "/api/v2/getAddressInformation",
+            "observed_at": "2026-12-05T00:00:00Z",
+            "elapsed_ms": 0
+          }
+        ]
+      },
+      "snapshot_sha256": "9a64518ccd9b9a1bf163a16b3049396996f44a19149d5cc5abbbaf603d3b6a4e",
+      "facts": {
+        "status": "catalog_matched",
+        "reason": "provider_code_hash_matches_reference",
+        "deployment_verified": false,
+        "outcome": "unavailable"
+      }
+    },
+    "getter": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 100,
+        "root_hash": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "file_hash": null
+      },
+      "state": {
+        "exit_code": 1,
+        "bid": "0",
+        "bid_ts": 0,
+        "min_bid": "0",
+        "end_time_unix": 0
+      }
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v2/runGetMethod",
+        "observed_at": "2026-12-05T00:00:00Z",
+        "elapsed_ms": 0
+      }
+    ]
+  },
+  "snapshot_sha256": "a2272d5042036f87ee889266abb9ec9610b0fa8ec92ec31fd435395a17245d91",
+  "facts": {
+    "status": "observed",
+    "reason": "numeric_getter_fields_only",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

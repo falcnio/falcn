@@ -9,16 +9,71 @@ budget or protocol measurements. Current Telegram docs were observed at layer
 225; see [ADR 0003](decisions/0003-source-contracts-and-fixtures.md). The schema
 watch pins official metadata. The adapter slice captures a sanitized catalog,
 one resale gift and exact-slug detail for Python/Go replay. Remaining methods,
-larger compatibility samples and sale/auction TON decoding are still required. The pin
+larger compatibility samples and sale/auction TON decoding are still required.
+Release-auction public aggregates now have an independent schema watch and
+synthetic SDK/Python/Go replay; no live auction response has been captured. The pin
 does not invent a layer number absent from the JSON source.
+Fragment purchase facts for usernames/+888 now have constructor-checked
+Python/Go/JSON contracts and three synthetic offline fixtures using the existing
+schema pin. No live capture, ownership, assignment or chain-sale evidence is
+provided by that method slice; crypto scales remain explicitly unavailable.
+Indexed Getgems fixed-price contract facts now have a closed projection,
+one-request opt-in capture and four synthetic offline variants. Completion is
+not a sold outcome; price units, approved ABI/code hashes, lifecycle/finality and
+live source compatibility remain unverified. See
+[ADR 0014](decisions/0014-indexed-sale-facts.md).
+Indexed Getgems auctions now have a separate closed projection and six synthetic
+variants with bidder identities excluded. End/cancel flags remain provider facts;
+no winner, settlement, ABI approval or live compatibility is claimed. See
+[ADR 0015](decisions/0015-indexed-auction-facts.md).
+Indexed telemint public asset facts now have separate NFT/name/type binding and
+six synthetic variants. The first-party README/TL-B and compatible-provider
+reference were read; deployed ABI/code-hash approval, collection authority,
+currency/lifecycle evidence and live compatibility remain open. See
+[ADR 0016](decisions/0016-indexed-telemint-facts.md).
+The official TON catalog is now pinned at an immutable revision for two item
+families/three hashes, with offline layout/integrity checks and numeric getter
+replay excluding the bidder slot. This is not anchored deployed-code verification
+or completion of ABI/event decoding. See [ADR 0017](decisions/0017-ton-abi-reference-and-getter.md).
+One two-request public NFT sample now agrees on a requested masterchain block
+and a catalog code representation hash. Bounded BOC hashing has 32 independent
+oracle vectors; six synthetic account states and the normalized recorded sample
+replay offline. No library resolution or state/consensus proof is claimed. See
+[ADR 0018](decisions/0018-provider-block-code-evidence.md).
+A subsequent three-read sample binds the numeric auction getter to code at block
+109769577 and records exit 219 with null numeric fields. Nine synthetic states
+cover successful numeric output and unavailable/skip branches. Successful live
+numeric output and full auction lifecycle remain unmeasured. See
+[ADR 0019](decisions/0019-block-bound-auction-getter.md).
+TonAPI credentials are now available in a separate external owner-only file.
+One bounded three-read comparison agreed with Toncenter on masterchain block
+109772527. The initial decode failure and separate shard-format diagnostic are
+accounted for; no general latency, indexing-lag, rate-tier or consensus claim is
+made. Representative sustained provider measurements remain open. See
+[ADR 0020](decisions/0020-bounded-provider-block-comparison.md).
+An alternating head baseline now has 12 rounds/24 successful requests over
+106.614 seconds. Each provider has 12 observations and no observed source errors
+or 429s. Small-sample timing statistics do not establish representative source
+budgets, production tails or a primary-provider decision. See
+[ADR 0021](decisions/0021-bounded-provider-head-series.md).
+One bounded NFT sample now agrees on public NFT/parent/code/data hashes across
+providers. The gift's Toncenter uint256 index and TonAPI negative int64 value are
+retained exactly; index comparison stays unavailable and the result partial.
+Full NFT/event equivalence, coverage and collection proof remain open. See
+[ADR 0022](decisions/0022-cross-provider-nft-facts.md).
+One additional TonAPI `get_nft_data` sample returned the full uint256 index and
+matching parent for that gift. Private owner/content slots are discarded. This
+does not rewrite the indexed negative value or establish a general fallback,
+common-block proof or complete NFT/event equivalence. See
+[ADR 0023](decisions/0023-tonapi-public-nft-getter.md).
 
 | Spike | Evidence required for completion | Current state / prerequisite |
 |---|---|---|
 | A — Telegram budget | Per-method throughput, flood waits, stable session rate, safe polling budget and required session count | Bounded workstation experiment: 162 reads / 160 measured successes, 119.750 s, no observed flood waits, logout confirmed. At target 3 rps, achieved starts were 2.951 catalog / 1.390 resale / 2.828 detail / 2.909 value. This single-item/collection experiment does not establish safe ceilings; encrypted persistent sessions and representative sustained trials remain open |
-| B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | One observed Telegram gift binds to its indexed NFT/parent. Contract getters agree at requested masterchain height 109537395, and a separate gift-specific transfer has provider-reported final inclusion. Proof verification, general name mapping, sale/auction/P2P ABIs, budgets, provider comparison and share remain open. TonAPI key still needed |
+| B — TON | Provider latency/limits, collection addresses, transfer and sale fixtures, contract code hashes/ABIs, slug mapping, on-chain share, currency units | One observed Telegram gift binds to its indexed NFT/parent. Contract getters agree at requested masterchain height 109537395, and a separate gift-specific transfer has provider-reported final inclusion. One public catalog NFT's code hash matches at height 109766643; deployment verification remains false. A block-bound auction getter reports exit 219. TonAPI credentials are now external/protected, and one common block comparison at 109772527 matched root/file hashes. Indexed fixed-price/Getgems-auction/telemint facts have synthetic replay only. Proof, general mapping, full sale/auction/P2P ABIs, currency units, sustained budgets/provider comparison and on-chain share remain open |
 | C — Media | What official renders contain, one full render, renderer decision, CPU/storage cost and licensing position | Not run; hotlink default, no mirrored or transformed artwork yet |
 | D — Filters | Typesense/bitmap/ClickHouse results on 12 M realistic and 50 M synthetic items, load mix and facet-floor cost | Not run; dependencies prepared, no custom engine decision or latency claim |
-| E — Compliance | Current terms review, data inventory, media rights, brand checks and privacy decisions | Initial data-boundary ADR written; legal/media and external name checks remain open |
+| E — Compliance | Current terms review, data inventory, media rights, brand checks and privacy decisions | Typed owner encryption/redaction boundary and synthetic custody/rotation/deletion tests added; durable key custody, authenticated broker, live privacy integration, legal/media and external name checks remain open |
 | F — Competitive teardown | Review actual public Swagger docs, record depth, filters, freshness, history and media evidence | Not run; do not infer capabilities from marketing claims |
 
 Every result should record UTC time, source URL or fixture hash, API/schema

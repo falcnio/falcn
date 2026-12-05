@@ -1,0 +1,35 @@
+$ go version
+go version go1.26.11 windows/amd64
+Exit code: 0
+
+$ go vet ./...
+
+Exit code: 0
+
+$ go test -count=1 -cover ./...
+?   	github.com/lochin-app/lochin/api	[no test files]
+ok  	github.com/lochin-app/lochin/libs/coverage	0.858s	coverage: 96.4% of statements
+ok  	github.com/lochin-app/lochin/libs/events	0.817s	coverage: 82.1% of statements
+ok  	github.com/lochin-app/lochin/libs/freshness	0.844s	coverage: 93.8% of statements
+ok  	github.com/lochin-app/lochin/libs/ids	0.799s	coverage: 90.0% of statements
+ok  	github.com/lochin-app/lochin/libs/money	0.977s	coverage: 88.5% of statements
+ok  	github.com/lochin-app/lochin/libs/privacy	1.068s	coverage: 91.6% of statements
+ok  	github.com/lochin-app/lochin/libs/sources	1.078s	coverage: 85.3% of statements
+ok  	github.com/lochin-app/lochin/libs/toncenter	1.506s	coverage: 89.9% of statements
+ok  	github.com/lochin-app/lochin/services/api-gateway	1.915s	coverage: 89.5% of statements
+	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway		coverage: 0.0% of statements
+ok  	github.com/lochin-app/lochin/services/ton-ingest/cmd/ton-sample	1.829s	coverage: 70.2% of statements
+ok  	github.com/lochin-app/lochin/tests/fakes	1.897s	coverage: 82.2% of statements
+	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture		coverage: 0.0% of statements
+Exit code: 0
+
+$ go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 -version
+Go: go1.26.11
+Scanner: govulncheck@v1.10.0
+DB: https://vuln.go.dev
+DB updated: 2026-11-24 15:56:00 +0000 UTC
+Exit code: 0
+
+$ go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+No vulnerabilities found.
+Exit code: 0

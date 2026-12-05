@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "dataset": "synthetic-ton-provider-series-v1",
+  "privacy": "chain-block-facts-only-v1",
+  "snapshot": {
+    "planned_rounds": 2,
+    "pace_seconds": 4.2,
+    "started_at": "2026-12-05T00:00:00Z",
+    "finished_at": "2026-12-05T00:00:20Z",
+    "calls": [
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:05Z",
+        "elapsed_ms": 10.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 100,
+          "root_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:10Z",
+        "elapsed_ms": 11.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 101,
+          "root_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:15Z",
+        "elapsed_ms": 12.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 102,
+          "root_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-05T00:00:20Z",
+        "elapsed_ms": 13.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 99,
+          "root_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "file_hash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "ed4df3049e1cfd79ff166b4eee5be3853f111329811cee8e50d811042d705de3",
+  "facts": {
+    "status": "completed",
+    "reason": "round_budget_complete",
+    "completed_rounds": 2,
+    "request_count": 4,
+    "window_ms": 20000.0,
+    "chain_verified": false,
+    "toncenter_head": {
+      "attempt_count": 2,
+      "success_count": 2,
+      "error_count": 0,
+      "rate_limited_count": 0,
+      "min_ms": 10.0,
+      "p50_ms": 10.0,
+      "p95_ms": 13.0,
+      "p99_ms": 13.0,
+      "max_ms": 13.0,
+      "first_seqno": 100,
+      "last_seqno": 99,
+      "head_regressions": 1
+    },
+    "tonapi_head": {
+      "attempt_count": 2,
+      "success_count": 2,
+      "error_count": 0,
+      "rate_limited_count": 0,
+      "min_ms": 11.0,
+      "p50_ms": 11.0,
+      "p95_ms": 12.0,
+      "p99_ms": 12.0,
+      "max_ms": 12.0,
+      "first_seqno": 101,
+      "last_seqno": 102,
+      "head_regressions": 0
+    }
+  }
+}

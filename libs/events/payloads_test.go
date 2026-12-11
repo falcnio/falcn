@@ -3,6 +3,7 @@ package events
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func uint32p(v uint32) *uint32 { return &v }
@@ -70,6 +71,41 @@ func TestItemMintedPayloadRules(t *testing.T) {
 		if payload.Validate() == nil {
 			t.Errorf("%s accepted", name)
 		}
+	}
+}
+
+func TestListingPayloadRules(t *testing.T) {
+	when := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	created := ListingCreatedPayload{GiftID: "5000000000000000001", Slug: "FixtureBloom-1", Num: 1, Market: "mrkt", Currency: "GRAM", PriceNative: "1250000000000", ListedAt: when, PriceChangedAt: when}
+	if created.Validate() != nil {
+		t.Fatal("valid listing-created rejected")
+	}
+	bad := created
+	bad.PriceNative = "0"
+	if bad.Validate() == nil {
+		t.Fatal("zero price accepted")
+	}
+	bad = created
+	bad.Market = "unknown-venue"
+	if bad.Validate() == nil {
+		t.Fatal("unknown market accepted")
+	}
+	bad = created
+	bad.Currency = "EUR"
+	if bad.Validate() == nil {
+		t.Fatal("unknown currency accepted")
+	}
+	changed := ListingPriceChangedPayload{GiftID: created.GiftID, Slug: created.Slug, Num: 1, Market: "mrkt", Currency: "GRAM", NewPriceNative: "999", ListedAt: when, PriceChangedAt: when.Add(time.Hour)}
+	if changed.Validate() != nil {
+		t.Fatal("valid price-changed with null old price rejected")
+	}
+	removed := ListingRemovedPayload{GiftID: created.GiftID, Slug: created.Slug, Num: 1, Market: "mrkt", Reason: ListingRemovedDelisted}
+	if removed.Validate() != nil {
+		t.Fatal("valid removed with null last price rejected")
+	}
+	removed.Reason = "vanished"
+	if removed.Validate() == nil {
+		t.Fatal("unknown removal reason accepted")
 	}
 }
 

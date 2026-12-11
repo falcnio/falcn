@@ -581,6 +581,8 @@
           {"name": "model", "in": "query", "schema": {"type": "string"}},
           {"name": "pattern", "in": "query", "schema": {"type": "string"}},
           {"name": "backdrop", "in": "query", "schema": {"type": "string"}},
+          {"name": "listed", "in": "query", "schema": {"type": "boolean"}},
+          {"name": "market", "in": "query", "schema": {"type": "string"}},
           {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
@@ -1091,9 +1093,11 @@
           "title": {"type": ["string", "null"]},
           "issued": {"type": ["integer", "null"], "minimum": 0},
           "total": {"type": ["integer", "null"], "minimum": 0},
-          "ton_collection": {"type": ["string", "null"]}
+          "ton_collection": {"type": ["string", "null"]},
+          "listed_count": {"type": "integer", "minimum": 0},
+          "floors": {"type": "array", "items": {"$ref": "#/components/schemas/ListingFloor"}}
         },
-        "required": ["id", "gift_id", "slug_prefix", "title", "issued", "total", "ton_collection"]
+        "required": ["id", "gift_id", "slug_prefix", "title", "issued", "total", "ton_collection", "listed_count", "floors"]
       },
       "AttributeDetail": {
         "type": "object",
@@ -1162,12 +1166,13 @@
           "state": {"type": "string", "enum": ["in_telegram", "hosted", "on_chain", "market_escrow", "burned", "unknown"]},
           "nft_address": {"type": ["string", "null"]},
           "flags": {"$ref": "#/components/schemas/ItemFlags"},
+          "listings": {"type": "array", "items": {"$ref": "#/components/schemas/ListingDetail"}},
           "offer_min_stars": {"type": ["string", "null"]},
           "seq": {"type": "integer", "minimum": 0},
           "checked_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         },
-        "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "offer_min_stars", "seq", "checked_at", "updated_at"]
+        "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "listings", "offer_min_stars", "seq", "checked_at", "updated_at"]
       },
       "ItemSummary": {
         "type": "object",
@@ -1200,6 +1205,35 @@
           "next_cursor": {"type": ["string", "null"]}
         },
         "required": ["collections", "next_cursor"]
+      },
+      "Money": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {"type": "string", "enum": ["STARS", "GRAM", "USD"]},
+          "amount": {"type": "string", "pattern": "^[0-9]+(\\.[0-9]+)?$"}
+        },
+        "required": ["currency", "amount"]
+      },
+      "ListingDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "market": {"type": "string"},
+          "price": {"$ref": "#/components/schemas/Money"},
+          "listed_at": {"type": "string", "format": "date-time"},
+          "price_changed_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["market", "price", "listed_at", "price_changed_at"]
+      },
+      "ListingFloor": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "market": {"type": "string"},
+          "price": {"$ref": "#/components/schemas/Money"}
+        },
+        "required": ["market", "price"]
       },
       "Problem": {
         "type": "object",

@@ -1589,3 +1589,26 @@ See the [decision records](decisions/0001-foundation.md).
 - Deferred: search DSL/facets/floors, batchGet, history/prices/media,
   listing payloads+projection, Typesense adapter, as_of. Next move
   candidate: listing DTO + listing/floor projection, or Spike C media.
+
+## Listing events/projection checkpoint — 2026-12-11
+
+- Items API slice merged via PR #14 (e0ab2b6). Continued on
+  `codex/listing-events`. Reread §6.2/6.3, §7.5 listings, §7.7, §11. See
+  [ADR 0034](decisions/0034-listing-events-projection.md).
+- Added `money.FromMinor`, `sources.Listing` DTO, listing payloads
+  (created/price-changed/removed with deterministic normalizer keys, null
+  previous/last prices preserved) and projector application into the
+  existing listings table (active-unique partial index, last_seq guards,
+  delisted→cancelled status mapping, USD stays null without FX).
+- API: `ItemDetail.listings` (exact money), `CollectionDetail.listed_count`
+  + per-currency `floors`, items list `listed=`/`market=` filters against
+  the projection. No adapter emits Listing yet (resale extraction is
+  follow-up); no migration change needed.
+- Verification: local vet/all Go tests + 208 Python contracts pass. On the
+  server: projector listing-flow and gateway DB integration tests passed on
+  fresh disposable DBs; live gateway returned the seeded listing (140000
+  STARS, telegram), collection floor, and correct listed/unlisted filter
+  results — which caught and fixed the nested-collection floors bug
+  (item detail now attaches collection listings too). Test DBs dropped.
+- Deferred: resale/TON listing adapters, best_listing across currencies
+  (needs FX), search DSL facets, history/prices/media, Spike C.

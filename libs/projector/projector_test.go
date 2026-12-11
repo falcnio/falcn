@@ -19,6 +19,92 @@ import (
 func uptr[T any](v T) *T { return &v }
 
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
+// 001-004 applied).
+func TestProjectorListingFlow(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	collection := sources.Collection{GiftID: "5000000000000000009", Title: uptr("Listing Bloom"), Issued: uptr(uint32(10)), Total: uptr(uint32(100))}
+	appendEvent := func(e events.Event, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, e, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendEvent(normalize.CollectionAdded(collection, observed, now))
+	permille15, backdrop77 := uint16(15), uint32(77)
+	gift := sources.Gift{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "ListingBloom-1", Num: 1,
+		Attributes: sources.Attributes{
+			Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: &permille15}, DocumentID: "6000000000000000001"},
+			Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+			Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop77, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+		},
+	}
+	appendEvent(normalize.ItemMinted(gift, events.OriginUpgrade, now))
+	listing := sources.Listing{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "ListingBloom-1", Num: 1,
+		Market: "telegram", Currency: "STARS", PriceNative: "140000",
+		ListedAt: observed.Add(-time.Hour), PriceChangedAt: observed.Add(-time.Minute),
+	}
+	appendEvent(normalize.ListingCreated(listing, now))
+
+	applied, _, err := proj.Apply(ctx, 100)
+	if err != nil || applied != 3 {
+		t.Fatalf("apply created flow: applied=%d err=%v", applied, err)
+	}
+	var price string
+	var status int
+	if err := db.QueryRowContext(ctx, `SELECT price_native::text, status FROM listings WHERE item_id=(SELECT item_id FROM items WHERE slug='ListingBloom-1')`).Scan(&price, &status); err != nil {
+		t.Fatal(err)
+	}
+	if price != "140000" || status != 1 {
+		t.Fatalf("listing row price=%s status=%d", price, status)
+	}
+
+	changed := listing
+	changed.PriceNative = "120000"
+	changed.PriceChangedAt = observed
+	oldPrice := "140000"
+	appendEvent(normalize.ListingPriceChanged(changed, &oldPrice, now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT price_native::text FROM listings WHERE item_id=(SELECT item_id FROM items WHERE slug='ListingBloom-1')`).Scan(&price); err != nil || price != "120000" {
+		t.Fatalf("after price change price=%s err=%v", price, err)
+	}
+
+	appendEvent(normalize.ListingRemoved(collection.GiftID, "ListingBloom-1", 1, "telegram", events.ListingRemovedDelisted, &changed.PriceNative, "telegram", observed, now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT status FROM listings WHERE item_id=(SELECT item_id FROM items WHERE slug='ListingBloom-1')`).Scan(&status); err != nil || status != 3 {
+		t.Fatalf("after removal status=%d err=%v, want cancelled=3", status, err)
+	}
+}
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
 // 001-004 applied). Skipped elsewhere.
 func TestProjectorCatalogFlow(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")

@@ -9,6 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/lochin-app/lochin/libs/events"
+	"github.com/lochin-app/lochin/libs/money"
 )
 
 // Phase 1 v0 items API (plan section 11, Appendix A subset). Only fields the
@@ -19,13 +22,30 @@ import (
 var ErrNotFound = errors.New("not found")
 
 type CollectionDetail struct {
-	ID            string  `json:"id"`
-	GiftID        string  `json:"gift_id"`
-	SlugPrefix    *string `json:"slug_prefix"`
-	Title         *string `json:"title"`
-	Issued        *uint32 `json:"issued"`
-	Total         *uint32 `json:"total"`
-	TONCollection *string `json:"ton_collection"`
+	ID            string         `json:"id"`
+	GiftID        string         `json:"gift_id"`
+	SlugPrefix    *string        `json:"slug_prefix"`
+	Title         *string        `json:"title"`
+	Issued        *uint32        `json:"issued"`
+	Total         *uint32        `json:"total"`
+	TONCollection *string        `json:"ton_collection"`
+	ListedCount   int            `json:"listed_count"`
+	Floors        []ListingFloor `json:"floors"`
+}
+
+// ListingDetail is one active listing. Price is exact money (minor units in
+// storage, decimal string on the wire); USD is never estimated here.
+type ListingDetail struct {
+	Market         string       `json:"market"`
+	Price          money.Amount `json:"price"`
+	ListedAt       time.Time    `json:"listed_at"`
+	PriceChangedAt time.Time    `json:"price_changed_at"`
+}
+
+// ListingFloor is the cheapest active listing for one currency basis.
+type ListingFloor struct {
+	Market string       `json:"market"`
+	Price  money.Amount `json:"price"`
 }
 
 type AttributeDetail struct {
@@ -72,6 +92,7 @@ type ItemDetail struct {
 	State         string           `json:"state"`
 	NFTAddress    *string          `json:"nft_address"`
 	Flags         ItemFlags        `json:"flags"`
+	Listings      []ListingDetail  `json:"listings"`
 	OfferMinStars *string          `json:"offer_min_stars"`
 	Seq           uint64           `json:"seq"`
 	CheckedAt     time.Time        `json:"checked_at"`
@@ -106,6 +127,8 @@ type ItemQuery struct {
 	Models           []string
 	Patterns         []string
 	Backdrops        []string
+	Listed           *bool
+	MarketIDs        []int
 	CursorGiftID     *int64
 	CursorNum        *uint32
 	Limit            int
@@ -196,7 +219,11 @@ func (s *Server) itemDetail(w http.ResponseWriter, r *http.Request) {
 
 var allowedItemParams = map[string]bool{
 	"collection": true, "model": true, "pattern": true, "backdrop": true,
-	"limit": true, "cursor": true,
+	"listed": true, "market": true, "limit": true, "cursor": true,
+}
+
+var marketIDsByName = map[string]int{
+	"telegram": 1, "fragment": 2, "getgems": 3, "mrkt": 4, "portals": 5, "tonnel": 6,
 }
 
 func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
@@ -246,6 +273,33 @@ func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
 	if query.Backdrops, validValues = parseInList(w, values.Get("backdrop")); !validValues {
 		s.problem(w, 400, "VALIDATION_FAILED", "Invalid backdrop filter.")
 		return
+	}
+	if raw := values.Get("listed"); raw != "" {
+		switch raw {
+		case "true":
+			v := true
+			query.Listed = &v
+		case "false":
+			v := false
+			query.Listed = &v
+		default:
+			s.problem(w, 400, "VALIDATION_FAILED", "listed must be true or false.")
+			return
+		}
+	}
+	if raw := values.Get("market"); raw != "" {
+		names, validValues := parseInList(w, raw)
+		if !validValues {
+			s.problem(w, 400, "VALIDATION_FAILED", "Invalid market filter.")
+			return
+		}
+		for _, name := range names {
+			if !events.KnownListingMarkets[name] {
+				s.problem(w, 400, "VALIDATION_FAILED", "Unknown market in filter.")
+				return
+			}
+			query.MarketIDs = append(query.MarketIDs, marketIDsByName[name])
+		}
 	}
 	if raw := values.Get("cursor"); raw != "" {
 		giftID, num, err := decodeCursor(raw)

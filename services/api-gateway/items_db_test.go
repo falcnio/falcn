@@ -102,4 +102,50 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if err != nil || len(collections.Collections) != 1 {
 		t.Fatalf("collections=%+v err=%v", collections, err)
 	}
+	if collections.Collections[0].ListedCount != 0 || len(collections.Collections[0].Floors) != 0 {
+		t.Fatalf("pre-listing collection=%+v", collections.Collections[0])
+	}
+
+	// Listing projection: created event → item listings, floors, filters.
+	listing := sources.Listing{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "ItemsBloom-1", Num: 1,
+		Market: "telegram", Currency: "STARS", PriceNative: "140000",
+		ListedAt: observed.Add(-time.Hour), PriceChangedAt: observed.Add(-time.Minute),
+	}
+	appendEvent(normalize.ListingCreated(listing, now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	item, err = source.Item(ctx, "ItemsBloom-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(item.Listings) != 1 || item.Listings[0].Market != "telegram" || item.Listings[0].Price.Decimal() != "140000" || string(item.Listings[0].Price.Currency()) != "STARS" {
+		t.Fatalf("item listings=%+v", item.Listings)
+	}
+	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
+		t.Fatalf("nested collection listings=%+v", item.Collection)
+	}
+	collectionDetail, err := source.Collection(ctx, "ItemsBloom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if collectionDetail.ListedCount != 1 || len(collectionDetail.Floors) != 1 || collectionDetail.Floors[0].Price.Decimal() != "140000" {
+		t.Fatalf("collection floors=%+v", collectionDetail)
+	}
+	listedTrue := true
+	page, err = source.Items(ctx, ItemQuery{Listed: &listedTrue, Limit: 10})
+	if err != nil || len(page.Items) != 1 {
+		t.Fatalf("listed=true page=%+v err=%v", page, err)
+	}
+	listedFalse := false
+	page, err = source.Items(ctx, ItemQuery{Listed: &listedFalse, Limit: 10})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("listed=false page=%+v err=%v", page, err)
+	}
+	page, err = source.Items(ctx, ItemQuery{Listed: &listedTrue, MarketIDs: []int{4}, Limit: 10})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("market-filtered page=%+v err=%v", page, err)
+	}
 }

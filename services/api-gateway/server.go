@@ -198,7 +198,8 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
 		return true
 	}
 	switch r.URL.Path {
-	case "/health/live", "/health/ready", "/v1/schema":
+	case "/", "/health/live", "/health/ready", "/v1/schema":
+		// The web shell itself carries no data; its API calls still need a key.
 		return true
 	}
 	digest := sha256.Sum256([]byte(r.Header.Get("X-API-Key")))

@@ -1,6 +1,6 @@
 # Implementation progress
 
-Updated: 2026-12-05 (Asia/Tashkent). Requirements source:
+Updated: 2026-12-11 (Asia/Tashkent). Requirements source:
 [`lochin-project-plan.md`](../lochin-project-plan.md), v0.2 with the approved single-account amendment.
 
 ## Current checkpoint
@@ -1298,3 +1298,217 @@ See the [decision records](decisions/0001-foundation.md).
   OpenAPI and recorded campaign replay, passed. Relative document links and
   whitespace checks passed; the original report hash and all runtime, schema,
   test and migration files are unchanged by this documentation-only amendment.
+
+## Spike A planning closure checkpoint — 2026-12-11
+
+- Scope chosen by the owner: **planning closure only**. No new live login,
+  source request, session persistence or custody code was introduced. The
+  historical reports keep `safe_rate_rps`/`required_session_count` null and
+  `spike_a_complete=false`; this closure records the planning acceptance
+  around them without rewriting experiment-time conclusions (ADR 0025).
+- Offline replay on the local workstation: campaign `--plan` (600 s at 1 rps,
+  606-read cap, zero source requests) and `--check` for both preserved reports
+  passed (`validated/completed`; 538 and 162 source calls). Report SHA-256
+  values match the recorded digests (`c3a28221…3721` campaign,
+  `7c7b1de6…ed28` short baseline). Go vet/unit checks and all 199 Python
+  contracts, including real HTTP/OpenAPI and the saved campaign replay, passed.
+- Added a demand model at the configured 1-rps cap (86,400 starts/day;
+  ≈76,600/day if the ten-minute 0.886528 starts/s were sustained, which is
+  unproven) in the [closure record](verification/2026-12-11-spike-a-planning-closure.md).
+  The Phase 1 MVP polling loops fit the cap with stretched cadences (example
+  allocation ≈15,360 calls/day); per-item backfill alone would take ≈139 days
+  for 12M items, so TON bulk and 100-item list endpoints must carry backfill;
+  full-universe freshness SLOs are explicitly not claimed at 1 rps.
+- Spike A is now **closed for Phase 0 planning** in the spike register.
+  Encrypted persistent session custody (§6.2.2/§16) and repeated/higher-rate
+  capacity trials remain separate gates before session persistence or any
+  production SLO claim. Spikes B–F, the Phase 0 exit criteria, and all later
+  phases remain open; no production data or public MVP is claimed.
+- Plan, applied migrations, runtime code and preserved reports are unchanged.
+  Next work returns to plan order: remaining Telegram/TON method families and
+  Spike B evidence, then normalization, sequence allocation and projectors,
+  coverage connection, and the Phase 1 Typesense query/API slice.
+
+## Canonical event payloads, sequencer and normalizer checkpoint — 2026-12-11
+
+- Continued in plan order with Next-work item 3. Reread §5.3, §6.2–6.3, §7.7,
+  §8.6, §16, §18 and §20.2/§20.4. The plan is preserved; see
+  [ADR 0026](decisions/0026-canonical-event-payloads-sequencer.md). No live
+  source, credential, session or personal data is involved.
+- Added typed payloads in `libs/events` for `catalog.collection_added`,
+  `catalog.supply_changed`, `item.minted` (auction/upgrade/craft origins,
+  attribute/rarity/backdrop-color rules, null NFT address distinct from an
+  observed address) and `item.owner_changed` (slug null until a general
+  NFT-to-slug mapping exists; public TON wallet fields only). Null supply
+  stays distinct from observed zero, and an unchanged supply pair is rejected
+  as a change payload. Payloads are bounded JSON objects, never raw frames.
+- Added `libs/events.Sequencer`: atomic assignment under one lock, exact
+  re-delivery deduplicated without consuming a sequence number, same id with
+  different facts rejected as a conflict, final events superseding only a
+  sequenced not-yet-superseded pending event, and rejected events consuming
+  no sequence. Stored events are returned as copies. This is an in-memory
+  reference for the §7.7 envelope semantics, not durable storage.
+- Added `libs/normalize` (§5.3 normalizer core): validated `sources`
+  observations become canonical events with deterministic keys — collection
+  re-observation by gift id, supply change by old→new issued/total including
+  null transitions (`ErrNoEvent` when unchanged), mint by slug (burned gifts
+  rejected as `ErrUnsupported`), and chain transfers reusing the
+  provider-independent observation id so failover deduplicates while
+  pending/final stay distinct and supersede-linked.
+- Verification (local Windows): `gofmt`, `go vet ./...`, `go test -count=1 ./...`
+  and all 199 Python contracts passed. The race detector could not run on this
+  workstation (no C compiler for cgo); it passed later the same day on the
+  dedicated Ubuntu server, including in the full-platform Docker build — see
+  [the server verification](verification/2026-12-11-app-server-verification.md).
+  Tests cover concurrency (100 parallel assignments produce
+  contiguous unique sequences), payload bound/validity edges, conflict and
+  supersedes rejection without consuming sequence, and provider-failover
+  deduplication through the full pending→final chain.
+- Explicitly deferred: PostgreSQL event table with transactional sequence
+  allocation (next migration), projectors into current state, listing/offer/
+  sale payload families (no listing DTO exists yet — gift observations carry
+  no price, so none was invented), auction/name/media payloads, durable
+  custody/broker integration, production polling and live ingestion. No
+  migration, public route or gateway behavior changes. Spikes B–F and the
+  Phase 0 exit criteria remain open.
+- Next in plan order: durable event storage and transactional allocation with
+  the first projector (catalog/item state), connect observed state to
+  coverage, then the Phase 1 Typesense query/API slice. Spike B live TON
+  evidence (sustained budgets, P2P ABI, on-chain share) remains open in
+  parallel and needs no code from this slice.
+
+## Spike B Getgems catalog pin checkpoint — 2026-12-11
+
+- Continued with Spike B in plan order (§6.3–6.4, §20.2). Reread the TON
+  runbooks and ADRs 0014–0023. The official catalog clone at the already
+  pinned revision `7dc5706…6303` carries `data/getgems/` (fixprice sale
+  V1/legacy/V2/V3/V3R2/V3R3/V4R1, auction V1/V2/V3R2/V3R3/V4R1) and
+  `data/fragment/`, but no Telegram P2P sale/offer directory. The plan is
+  preserved; see [ADR 0027](decisions/0027-ton-getgems-catalog-pin.md).
+- Pinned exact blob bytes of `data/getgems/info.toml` + repository
+  `LICENSE` under `api/upstream/ton-getgems/` with a `pin.json` of the
+  twelve contracts (seven `fixprice_sale`, five `auction`). Added
+  `ops/verify_getgems_catalog.py` (every pinned hash/types path checked
+  against the pinned TOML offline; deployment_verified stays false) and a
+  Go catalog in `libs/toncenter/getgems_catalog.go` with compiled pin
+  digest, closed JSON boundary and hash→family lookup. Telemint hashes are
+  disjoint and fail closed in the Getgems catalog.
+- Live evidence, honestly bounded: a Toncenter connection probe returned
+  HTTP 200, but block-bound `-capture-code` attempts on the catalog known
+  addresses for FixpriceSaleV3R3 (one retry after a likely head/account
+  block mismatch) and AuctionV3R3 all returned the generic unavailable
+  summary with no bundle retained. Live Getgems code compatibility remains
+  unproven and the capture/decode root cause is undiagnosed; no retry loop
+  was started. Total live reads: 1 probe + up to 2×3 capture attempts.
+- Verification: Go vet/tests for the new catalog, the offline verifier
+  (12 contracts/12 hashes verified), and new Python contracts (3 tests;
+  suite total recorded with the commit evidence). No migration, public
+  route, bundle schema or live-ingestion behavior changes. Spike B stays
+  open: layout decoding, P2P contracts, currency/lifecycle units, slug
+  mapping, on-chain share, sustained budgets and deployment proof remain.
+- Next in plan order: diagnose the account-code capture path (it previously
+  produced one recorded match), decode pinned Getgems storage layouts for
+  the current sale/auction versions, or return to durable event storage —
+  whichever the owner picks next; all remain Spike B/Phase 1 gates.
+
+## Spike B capture fix, live Getgems matches, Fragment pin — 2026-12-11
+
+- Owner direction: finish Spike B's finishable evidence rather than leaving
+  it as a list. Reread §3.1, §6.3–6.4, §7.2, §18, §20.2. See
+  [ADR 0028](decisions/0028-account-code-wire-fix-fragment-pin.md), which
+  supersedes the undiagnosed-capture note in ADR 0027.
+- Diagnosis (bounded probes, aggregate secrets never printed): Toncenter
+  returns 403 to default-User-Agent clients (Go clients already send a
+  custom UA), and v2 `getAddressInformation` rejects canonical raw
+  `workchain:hex` in the request body (422) while accepting the friendly
+  bounceable form (200, block-bound). The earlier ADR 0027 attempts also
+  used mistranscribed raw addresses rejected locally before any request.
+- Fix: `CaptureCode` converts canonical raw to friendly form (tag 0x11 +
+  workchain + hash + CRC16-XMODEM) for the wire body only; bundles keep
+  canonical raw. Independent conversion vectors include the catalog
+  FixpriceSaleV3R3 raw↔EQ pair. `CaptureAuctionGetter` inherits the fix via
+  `CaptureCode`.
+- Live results: captures on catalog known FixpriceSaleV3R3 and AuctionV3R3
+  addresses matched the pinned Getgems hashes at blocks 111158811 and
+  111158824 (accounts active, two reads each); bundles in
+  `tests/recorded/ton-getgems-code/` schema-validate, replay offline with
+  zero source requests, and are contract-tested against `pin.json`. Bundle
+  facts stay `unrecognized` (telemint-only reference lookup) and
+  `deployment_verified=false`.
+- Pinned Fragment collections/items from the same catalog revision
+  (`api/upstream/ton-fragment/`, verifier + Go lookup): username collection
+  `EQCA14o1…`, numbers collection `EQAOQdwd…` (now confirmed, previously
+  presumed in §3.1), username item hash equal to the telemint item hash,
+  distinct numbers-item hash.
+- Slug mapping: one live `get_telemint_token_name` read on the observed
+  ChillFlame NFT exited 0 and returned cell string `chillflame-337` versus
+  Telegram slug `ChillFlame-337` — number exact, prefix case-insensitive,
+  exact case only from Telegram observation; the uint256 item index is not
+  the gift number.
+- Verification: Go vet/all tests and the Python contract suite pass locally
+  (new Fragment/Getgems tests included); server re-verification recorded
+  with this checkpoint. Spike B remaining gaps are now specific: storage/
+  message layout decoding, Telegram P2P contracts (no official catalog
+  source at this revision), currency/lifecycle proof from decoded state,
+  deployment proof, on-chain share (issued denominator unavailable), and
+  sustained production budgets. No migration, route or schema changes.
+
+## Durable event log checkpoint — 2026-12-11
+
+- Owner asked for the next move; chosen slice: durable event storage
+  (Next-work item 3 completion), the prerequisite for projectors, coverage
+  and the Phase 1 API. Reread §5.3, §7.5, §7.7, §8.2/8.6, §12.2, §18. See
+  [ADR 0029](decisions/0029-durable-event-log.md). Plan preserved.
+- Migration `003_events`: `events` table + `event_sequence` counter +
+  plpgsql `append_event` implementing the ADR 0026 sequencer semantics in
+  one transaction (locked counter row; exact redelivery deduplicates;
+  conflicting facts 23505; invalid supersedes 23503; gapless allocation;
+  rejected appends consume no sequence).
+- `libs/eventstore`: thin typed Go caller over database/sql via `lib/pq`
+  (first external dependency; pgx could not be verified in this
+  environment — inconsistent sumdb tile — recorded in ADR 0029). Append
+  reads back the persisted row; integration test is gated on
+  `LOCHIN_TEST_DATABASE_URL`.
+- Verification: local `go vet`, all Go tests, 206 Python contracts passed.
+  On the dedicated Ubuntu server: migration 003 applied to the existing
+  database, disposable-database integration test passed (append/dedupe/
+  conflict/supersedes/lookup), and `check-foundation.sh` passed on existing
+  and fresh databases including new rollback-only event fixtures (after
+  fixing fixture argument casts and the pq error-code mapping the
+  integration test caught). Disposable test database dropped afterwards.
+- Deferred: projectors (001 collections.issued/total are NOT NULL, so
+  null-supply catalog facts need a schema decision first), ClickHouse/
+  Redpanda projections, snapshot cutover, batched appends, live wiring.
+- Next move: Spike D filter benchmark harness (Typesense on the dedicated
+  server, synthetic scaled datasets) for the Phase 0 go/no-go, or the
+  projector/schema-nullability slice — owner picks next.
+
+## Spike D bounded filter benchmark checkpoint — 2026-12-11
+
+- Owner picked the Spike D move. Reread §9 (esp. §9.6 gate, §9.10 mix) and
+  §5.5/§20.2. Bounded scale: seeded synthetic 1M items (125 collections,
+  ~8% listed) on the 2-CPU dedicated server — explicitly not the plan's
+  12M/50M datasets or 500–5,000 rps load levels. See
+  [evidence](verification/2026-12-11-spike-d-benchmark.md) and
+  [ADR 0030](decisions/0030-filter-engine-gate.md).
+- Built: deterministic generator `ops/benchdata/generate.py` (+ contract
+  tests), Go bitmap prototype `libs/filterbench` with correctness tests
+  (posting-list owners, price-order floors/top-K, slug-prefix ranges),
+  bitmap CLI `services/filter-bench/cmd/bitmap-bench`, Typesense driver
+  `ops/bench_typesense.py`, ClickHouse reference `ops/bench_clickhouse.sh`.
+- Results at 1M: bitmap p50 1.36 ms facet browse / 0.14 floors / 0.28
+  cross-attribute (build 9.9 s, 387 MB heap); Typesense sequential facet
+  p50 39 ms, floors p99 148 ms, cross-attribute p99 276 ms, and Q2 collapsed
+  to ~2.6 rps at 20 workers (co-located caveat recorded); ClickHouse
+  reference means 256–935 ms. First Typesense import used multipart framing
+  (6 boundary parse failures, documents still 1M); script fixed to raw
+  NDJSON. Typesense slug text returns token hits (4), not prefix hits
+  (bitmap: 25,979) — semantics differ.
+- Gate decision (ADR 0030): Typesense is an MVP stopgap behind the Index
+  Service interface only; the Lochin Hot Index is required target work.
+  12M/50M and load-level certification remain open Spike D evidence.
+- Verification: Go vet/tests (filterbench), Python contracts incl. new
+  generator tests, full suites and server benchmark runs recorded in the
+  evidence doc. Next move: projector + collections nullability decision
+  (migration 004) to connect the durable log to current state/coverage, or
+  Spike C media — owner picks next.

@@ -1,7 +1,11 @@
 # Dedicated Ubuntu test server
 
 The user authorized `ubuntu@63.185.87.94` for Docker and project testing on
-2026-12-03. Source directory: `/home/ubuntu/lochin-testing`.
+2026-12-03. On 2026-12-11 that host was unreachable (ping/TCP 22 timeouts)
+and the owner supplied `ubuntu@18.192.122.16` as the current test server,
+verified the same day (see
+[the verification record](../docs/verification/2026-12-11-app-server-verification.md)).
+Source directory: `/home/ubuntu/lochin-testing`.
 Compose project: `lochin-testing`. No cloud resources or inbound rules are needed.
 
 Use the user-supplied PEM from outside the repository. Do not copy the key into

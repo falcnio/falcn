@@ -117,6 +117,20 @@ masterchain block. One public NFT matched a pinned code hash; six synthetic stat
 and that normalized sample replay offline. Deployment proof and live auction
 getter compatibility remain open; account storage and bidder identities are excluded.
 
+The [pinned Getgems catalog](ops/runbooks/ton-getgems-catalog.md) records the
+official fixprice-sale and auction code hashes (12 contracts) at the same
+catalog revision as the telemint pin, with an offline verifier and Go hash
+lookup. It is catalog-reference-only: no deployed-code proof, layout decoding
+or live compatibility is claimed, and the official catalog has no Telegram
+P2P contracts at that revision.
+
+The [pinned Fragment catalog](ops/runbooks/ton-getgems-catalog.md) records the
+official username/number collection and item code hashes at the same catalog
+revision, confirming both mainnet collection addresses (including the +888
+collection the plan previously marked presumed). Live block-bound code
+captures for Getgems FixpriceSaleV3R3 and AuctionV3R3 matched their pinned
+hashes after a v2 wire-format fix; deployment proof remains false.
+
 The [block-bound auction getter](ops/runbooks/ton-auction-capture.md) connects the
 code check to one numeric-only getter at the same requested masterchain height.
 Nine synthetic states and one public exit-219 sample replay offline. Code-skip

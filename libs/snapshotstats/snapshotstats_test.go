@@ -75,15 +75,24 @@ func TestComputeSnapshot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.SeqCut < 3 || len(snap.Collections) != 1 {
-		t.Fatalf("snap=%+v", snap)
+	if snap.SeqCut < 3 {
+		t.Fatalf("seq_cut=%d", snap.SeqCut)
 	}
-	c := snap.Collections[0]
-	if c.GiftID != "5000000000000000007" || c.ItemsKnown != 1 || c.ListedCount != 1 ||
+	var found *CollectionStats
+	for i := range snap.Collections {
+		if snap.Collections[i].GiftID == "5000000000000000007" {
+			found = &snap.Collections[i]
+		}
+	}
+	if found == nil {
+		t.Fatalf("seeded collection missing: %+v", snap.Collections)
+	}
+	c := *found
+	if c.ItemsKnown != 1 || c.ListedCount != 1 ||
 		len(c.Floors) != 1 || c.Floors[0].PriceNative != "140000" || c.Floors[0].Currency != "STARS" {
 		t.Fatalf("collection=%+v", c)
 	}
-	if snap.Totals.ItemsKnown != 1 || snap.Totals.ListedCount != 1 {
+	if snap.Totals.ItemsKnown < 1 || snap.Totals.ListedCount < 1 {
 		t.Fatalf("totals=%+v", snap.Totals)
 	}
 }

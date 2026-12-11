@@ -369,6 +369,70 @@ func (p ListingRemovedPayload) Validate() error {
 	return nil
 }
 
+// Name asset kinds.
+const (
+	NameUsername = "username"
+	NameNumber   = "number"
+)
+
+// Name states (plan section 6.6 state machine; sold settles as owned).
+var KnownNameStates = map[string]bool{
+	"available": true, "auction": true, "for_sale": true, "owned": true, "assigned": true,
+}
+
+// NameStateChangedPayload is the name.state_changed payload (§7.7).
+type NameStateChangedPayload struct {
+	Kind          string     `json:"kind"`
+	Value         string     `json:"value"`
+	FromState     *string    `json:"from_state"`
+	ToState       string     `json:"to_state"`
+	PriceNative   *string    `json:"price_native"`
+	Currency      *string    `json:"currency"`
+	OwnerWallet   *string    `json:"owner_wallet"`
+	NFTAddress    *string    `json:"nft_address"`
+	AuctionEndsAt *time.Time `json:"auction_ends_at"`
+}
+
+func (p NameStateChangedPayload) Validate() error {
+	switch p.Kind {
+	case NameUsername:
+		normalized, err := ids.Username(p.Value)
+		if err != nil || normalized != p.Value || len(p.Value) == 0 || p.Value[0] < 'a' || p.Value[0] > 'z' {
+			// Usernames must start with a letter for the names table shape.
+			return ErrInvalidPayload
+		}
+	case NameNumber:
+		normalized, err := ids.Number(p.Value)
+		if err != nil || normalized != p.Value {
+			return ErrInvalidPayload
+		}
+	default:
+		return ErrInvalidPayload
+	}
+	if !KnownNameStates[p.ToState] {
+		return ErrInvalidPayload
+	}
+	if p.FromState != nil && !KnownNameStates[*p.FromState] {
+		return ErrInvalidPayload
+	}
+	if (p.PriceNative == nil) != (p.Currency == nil) {
+		return ErrInvalidPayload
+	}
+	if p.PriceNative != nil && !validPriceNative(*p.PriceNative) {
+		return ErrInvalidPayload
+	}
+	if p.Currency != nil && *p.Currency != "STARS" && *p.Currency != "GRAM" {
+		return ErrInvalidPayload
+	}
+	if p.OwnerWallet != nil && !rawAddress(*p.OwnerWallet) {
+		return ErrInvalidPayload
+	}
+	if p.NFTAddress != nil && !rawAddress(*p.NFTAddress) {
+		return ErrInvalidPayload
+	}
+	return nil
+}
+
 func validText(value string) bool {
 	if strings.TrimSpace(value) == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 256 {
 		return false

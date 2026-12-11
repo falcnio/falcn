@@ -18,6 +18,70 @@ import (
 
 func uptr[T any](v T) *T { return &v }
 
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations 001-004 applied).
+func TestProjectorNameFlow(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	wallet := "0:" + strings.Repeat("9", 64)
+	price := "500000000000"
+	gram := "GRAM"
+	appendName := func(p events.NameStateChangedPayload) {
+		event, err := normalize.NameStateChanged(p, "ton", observed, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, event, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendName(events.NameStateChangedPayload{Kind: "username", Value: "alice_1", ToState: "auction", PriceNative: &price, Currency: &gram})
+	appendName(events.NameStateChangedPayload{Kind: "number", Value: "88812345678", ToState: "owned", OwnerWallet: &wallet})
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var state int
+	var owner sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT state, owner_wallet FROM names WHERE kind=2 AND value='88812345678'`).Scan(&state, &owner); err != nil {
+		t.Fatal(err)
+	}
+	if state != 4 || !owner.Valid || owner.String != wallet {
+		t.Fatalf("number row state=%d owner=%v", state, owner)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT state FROM names WHERE kind=1 AND value='alice_1'`).Scan(&state); err != nil || state != 2 {
+		t.Fatalf("username row state=%d err=%v, want auction=2", state, err)
+	}
+	// Transition auction -> owned with wallet applies once.
+	appendName(events.NameStateChangedPayload{Kind: "username", Value: "alice_1", FromState: func() *string { s := "auction"; return &s }(), ToState: "owned", OwnerWallet: &wallet})
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var priceAfter sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT state, price_native::text FROM names WHERE kind=1 AND value='alice_1'`).Scan(&state, &priceAfter); err != nil {
+		t.Fatal(err)
+	}
+	if state != 4 || priceAfter.Valid {
+		t.Fatalf("username after transition state=%d price=%v, want owned=4 null price", state, priceAfter)
+	}
+}
+
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
 // 001-004 applied).
 func TestProjectorListingFlow(t *testing.T) {

@@ -158,6 +158,8 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent) (b
 		return p.applyListingPriceChanged(ctx, tx, r)
 	case "listing.removed":
 		return p.applyListingRemoved(ctx, tx, r)
+	case "name.state_changed":
+		return p.applyNameState(ctx, tx, r)
 	default:
 		return false, nil
 	}
@@ -379,6 +381,61 @@ func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendi
 	}
 	affected, err := res.RowsAffected()
 	return affected > 0, err
+}
+
+func nameStateID(state string) int {
+	switch state {
+	case "available":
+		return 1
+	case "auction":
+		return 2
+	case "for_sale":
+		return 3
+	case "assigned":
+		return 5
+	default: // owned
+		return 4
+	}
+}
+
+func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+	var payload events.NameStateChangedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+		return false, ErrInvalid
+	}
+	kind := 1
+	if payload.Kind == events.NameNumber {
+		kind = 2
+	}
+	var currencyValue any
+	if payload.Currency != nil {
+		id, ok := currencyID(*payload.Currency)
+		if !ok {
+			return false, ErrInvalid
+		}
+		currencyValue = id
+	}
+	var price any
+	if payload.PriceNative != nil {
+		price = *payload.PriceNative
+	}
+	var endsAt any
+	if payload.AuctionEndsAt != nil {
+		endsAt = *payload.AuctionEndsAt
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO names (kind, value, nft_address, state, owner_wallet, price_native, currency, auction_ends_at, last_seq, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		ON CONFLICT (kind, value) DO UPDATE SET
+			nft_address=COALESCE(EXCLUDED.nft_address, names.nft_address),
+			state=EXCLUDED.state, owner_wallet=EXCLUDED.owner_wallet,
+			price_native=EXCLUDED.price_native, currency=EXCLUDED.currency,
+			auction_ends_at=EXCLUDED.auction_ends_at, last_seq=EXCLUDED.last_seq,
+			updated_at=EXCLUDED.updated_at
+		WHERE EXCLUDED.last_seq > names.last_seq`,
+		kind, payload.Value, nullableString(payload.NFTAddress), nameStateID(payload.ToState),
+		nullableString(payload.OwnerWallet), price, currencyValue, endsAt, r.seq, r.eventTime)
+	return err == nil, err
 }
 
 func tierNumber(tier string) int {

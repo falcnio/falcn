@@ -652,6 +652,64 @@
         }
       }
     },
+    "/v1/usernames": {
+      "get": {
+        "operationId": "listUsernames",
+        "summary": "Projected usernames (read-only v0).",
+        "parameters": [
+          {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["available", "auction", "for_sale", "owned", "assigned"]}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Name page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NamePage"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/usernames/{username}": {
+      "get": {
+        "operationId": "getUsername",
+        "summary": "One projected username.",
+        "parameters": [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "One name.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NameDetail"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/numbers": {
+      "get": {
+        "operationId": "listNumbers",
+        "summary": "Projected +888 numbers (read-only v0).",
+        "parameters": [
+          {"name": "state", "in": "query", "schema": {"type": "string", "enum": ["available", "auction", "for_sale", "owned", "assigned"]}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Name page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NamePage"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/numbers/{number}": {
+      "get": {
+        "operationId": "getNumber",
+        "summary": "One projected +888 number.",
+        "parameters": [{"name": "number", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "One name.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NameDetail"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}": {
       "get": {
         "operationId": "getItem",
@@ -1401,6 +1459,31 @@
           "next_cursor": {"type": ["string", "null"]}
         },
         "required": ["slug", "events", "next_cursor"]
+      },
+      "NameDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string", "enum": ["username", "number"]},
+          "value": {"type": "string"},
+          "state": {"type": "string", "enum": ["available", "auction", "for_sale", "owned", "assigned"]},
+          "nft_address": {"type": ["string", "null"]},
+          "owner_wallet": {"type": ["string", "null"]},
+          "price": {"anyOf": [{"$ref": "#/components/schemas/Money"}, {"type": "null"}]},
+          "auction_ends_at": {"type": ["string", "null"], "format": "date-time"},
+          "seq": {"type": "integer", "minimum": 0},
+          "updated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["kind", "value", "state", "nft_address", "owner_wallet", "price", "auction_ends_at", "seq", "updated_at"]
+      },
+      "NamePage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "names": {"type": "array", "items": {"$ref": "#/components/schemas/NameDetail"}},
+          "next_cursor": {"type": ["string", "null"]}
+        },
+        "required": ["names", "next_cursor"]
       },
       "Problem": {
         "type": "object",

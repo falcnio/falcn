@@ -52,7 +52,7 @@ type getgemsPin struct {
 }
 
 // Pin updates require an explicit source review and this compiled digest.
-const getgemsCatalogPinSHA256 = "8d99dccc47a922a4f979bff57a09c56cb97e0b9ba71a490f015015b7c11944ab"
+const getgemsCatalogPinSHA256 = "5add98bc25c18a66c3c068357bf12bab7bcc0b5264a930212fb5f151feac114a"
 
 // Expected pinned families: name -> {family, upstream types path}. Hashes are
 // pinned in pin.json and cross-checked against info.toml by

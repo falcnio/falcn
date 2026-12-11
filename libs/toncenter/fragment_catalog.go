@@ -54,7 +54,7 @@ type fragmentPin struct {
 }
 
 // Pin updates require an explicit source review and this compiled digest.
-const fragmentCatalogPinSHA256 = "6e3eae30e57eccf4f9df4254755f0b2d6f57bf535ae33f9de2694da247cdb750"
+const fragmentCatalogPinSHA256 = "2c269ff15cea705a1d2c58a3b5943b8c09590348860c002b9b0c02b7097cd636"
 
 // Expected pinned contracts: name -> {family, upstream types path}.
 var expectedFragmentContracts = map[string][2]string{

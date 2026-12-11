@@ -32,7 +32,7 @@ def weighted_choice(rng, weights):
     return len(weights) - 1
 
 
-def generate(count, seed=20261211, collections=125):
+def iter_items(count, seed=20261211, collections=125):
     rng = random.Random(seed)
     # Zipf-like collection sizes summing to count.
     weights = [1.0 / (rank + 1) ** 0.8 for rank in range(collections)]
@@ -43,7 +43,6 @@ def generate(count, seed=20261211, collections=125):
     pattern_w = [1.0 / (i + 1) ** 0.7 for i in range(len(PATTERNS))]
     backdrop_w = [1.0 / (i + 1) ** 0.5 for i in range(len(BACKDROPS))]
     owners = 200_000
-    items = []
     next_id = 0
     for rank, size in enumerate(sizes):
         for num in range(1, size + 1):
@@ -55,7 +54,7 @@ def generate(count, seed=20261211, collections=125):
                 price = int(min(10_000_000_000, max(1_000, math.exp(rng.gauss(math.log(50_000_000), 1.1)))))
                 market = MARKETS[weighted_choice(rng, MARKET_W)]
             owner_idx = int(owners * (rng.random() ** 3))
-            items.append({
+            yield {
                 "id": str(next_id),
                 "slug": f"Bench{rank:03d}-{num}",
                 "collection": rank,
@@ -67,9 +66,12 @@ def generate(count, seed=20261211, collections=125):
                 "listed": listed,
                 "market": market,
                 "owner": f"0:{owner_idx:064x}",
-            })
+            }
             next_id += 1
-    return items
+
+
+def generate(count, seed=20261211, collections=125):
+    return list(iter_items(count, seed, collections))
 
 
 def main():
@@ -80,13 +82,14 @@ def main():
     args = parser.parse_args()
     if not 1_000 <= args.count <= 12_000_000:
         return 2
-    items = generate(args.count, args.seed)
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)
+    count = 0
     with out.open("w") as stream:
-        for item in items:
+        for item in iter_items(args.count, args.seed):
             stream.write(json.dumps(item, separators=(",", ":")) + "\n")
-    print(json.dumps({"count": len(items), "seed": args.seed, "output": str(out)}))
+            count += 1
+    print(json.dumps({"count": count, "seed": args.seed, "output": str(out)}))
     return 0
 
 

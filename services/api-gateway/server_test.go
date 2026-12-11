@@ -36,7 +36,7 @@ func request(s http.Handler, method, path string) *httptest.ResponseRecorder {
 
 func TestFoundationDoesNotClaimDataReadiness(t *testing.T) {
 	s := New(Options{})
-	for path, status := range map[string]int{"/health/live": 200, "/health/ready": 503, "/v1/status": 200, "/v1/coverage": 503, "/v1/items": 404} {
+	for path, status := range map[string]int{"/health/live": 200, "/health/ready": 503, "/v1/status": 200, "/v1/coverage": 503, "/v1/items": 503, "/v1/collections": 503} {
 		w := request(s, "GET", path)
 		if w.Code != status {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())

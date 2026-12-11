@@ -34,6 +34,7 @@ type CoverageSource interface {
 type Options struct {
 	Coverage       CoverageSource
 	EnableCoverage bool
+	Items          ItemSource
 	Logger         *slog.Logger
 	Now            func() time.Time
 }
@@ -60,6 +61,10 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /health/ready", s.ready)
 	s.mux.HandleFunc("GET /v1/status", s.status)
 	s.mux.HandleFunc("GET /v1/coverage", s.coverage)
+	s.mux.HandleFunc("GET /v1/collections", s.collectionsList)
+	s.mux.HandleFunc("GET /v1/collections/{id}", s.collectionDetail)
+	s.mux.HandleFunc("GET /v1/items", s.itemsList)
+	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/schema", s.schema)
 	s.mux.HandleFunc("GET /metrics", s.prometheus)
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -75,7 +80,13 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics":
+	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items":
+		return true
+	}
+	if strings.HasPrefix(path, "/v1/collections/") && !strings.Contains(strings.TrimPrefix(path, "/v1/collections/"), "/") {
+		return true
+	}
+	if strings.HasPrefix(path, "/v1/items/") && !strings.Contains(strings.TrimPrefix(path, "/v1/items/"), "/") {
 		return true
 	}
 	return false
@@ -160,10 +171,16 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	if ready {
 		state = "ok"
 	}
+	itemsReady := false
+	if s.options.Items != nil {
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		itemsReady = s.options.Items.Ready(ctx) == nil
+		cancel()
+	}
 	s.json(w, 200, map[string]any{
 		"status": state, "mode": "foundation", "version": "0.1.0",
 		"as_of":    s.options.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		"features": map[string]bool{"coverage": ready, "live_ingestion": false, "search": false, "media_mirroring": false},
+		"features": map[string]bool{"coverage": ready, "live_ingestion": false, "search": itemsReady, "media_mirroring": false},
 	})
 }
 

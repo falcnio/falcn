@@ -1,0 +1,343 @@
+package gateway
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/lib/pq"
+)
+
+// DBItemSource reads projected collections/items from PostgreSQL. It is the
+// v0 backing store behind ItemSource; the Typesense adapter (ADR 0030
+// stopgap) implements the same interface later without handler changes.
+type DBItemSource struct {
+	db *sql.DB
+}
+
+func NewDBItemSource(db *sql.DB) (*DBItemSource, error) {
+	if db == nil {
+		return nil, errors.New("item source requires a database")
+	}
+	return &DBItemSource{db: db}, nil
+}
+
+func (s *DBItemSource) Ready(ctx context.Context) error {
+	if s == nil || s.db == nil {
+		return errors.New("item projection unavailable")
+	}
+	return s.db.PingContext(ctx)
+}
+
+func (s *DBItemSource) IndexSeq(ctx context.Context) (uint64, error) {
+	var seq uint64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT last_seq FROM projection_checkpoints
+		WHERE projection='catalog-items' AND version=1 AND partition_key='all'`).Scan(&seq)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	}
+	return seq, err
+}
+
+func (s *DBItemSource) Collection(ctx context.Context, id string) (CollectionDetail, error) {
+	var giftID int64
+	var rowID, slugPrefix, title, tonCollection sql.NullString
+	var issued, total sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
+		FROM collections
+		WHERE id=$1 OR slug_prefix=$1 OR CAST(gift_id AS TEXT)=$1
+		ORDER BY gift_id LIMIT 1`, id).Scan(&giftID, &rowID, &slugPrefix, &title, &issued, &total, &tonCollection)
+	if errors.Is(err, sql.ErrNoRows) {
+		return CollectionDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return CollectionDetail{}, err
+	}
+	return collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection), nil
+}
+
+func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, issued, total sql.NullInt64, tonCollection sql.NullString) CollectionDetail {
+	d := CollectionDetail{GiftID: fmt.Sprint(giftID)}
+	if rowID.Valid && rowID.String != "" {
+		d.ID = rowID.String
+	} else {
+		d.ID = fmt.Sprintf("gift-%d", giftID)
+	}
+	if slugPrefix.Valid {
+		v := slugPrefix.String
+		d.SlugPrefix = &v
+	}
+	if title.Valid {
+		v := title.String
+		d.Title = &v
+	}
+	if issued.Valid {
+		v := uint32(issued.Int64)
+		d.Issued = &v
+	}
+	if total.Valid {
+		v := uint32(total.Int64)
+		d.Total = &v
+	}
+	if tonCollection.Valid {
+		v := tonCollection.String
+		d.TONCollection = &v
+	}
+	return d
+}
+
+func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, limit int) (CollectionPage, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
+		FROM collections WHERE ($1::bigint IS NULL OR gift_id > $1)
+		ORDER BY gift_id LIMIT $2`, nullableInt64(cursorGiftID), limit+1)
+	if err != nil {
+		return CollectionPage{}, err
+	}
+	defer rows.Close()
+	page := CollectionPage{Collections: []CollectionDetail{}}
+	var lastGiftID int64
+	count := 0
+	for rows.Next() {
+		var giftID int64
+		var rowID, slugPrefix, title, tonCollection sql.NullString
+		var issued, total sql.NullInt64
+		if err := rows.Scan(&giftID, &rowID, &slugPrefix, &title, &issued, &total, &tonCollection); err != nil {
+			return CollectionPage{}, err
+		}
+		count++
+		if count > limit {
+			cursor := encodeCursor(lastGiftID, 1)
+			page.NextCursor = &cursor
+			break
+		}
+		lastGiftID = giftID
+		page.Collections = append(page.Collections, collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection))
+	}
+	return page, rows.Err()
+}
+
+func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error) {
+	var detail ItemDetail
+	var giftID int64
+	var rowID, slugPrefix, title, tonCollection sql.NullString
+	var issued, total sql.NullInt64
+	var ownerWallet, nftAddress sql.NullString
+	var offerMinStars sql.NullString
+	var itemID int32
+	var num int32
+	var state, ownerKind int16
+	var crafted, hasTheme bool
+	var lastSeq int64
+	var checkedAt, updatedAt time.Time
+	var modelName, patternName, backdropName string
+	var modelPermille, patternPermille, backdropPermille sql.NullInt64
+	var modelTier, patternTier, backdropTier sql.NullInt64
+	var modelDoc, patternDoc sql.NullInt64
+	var backdropID sql.NullInt64
+	var backdropColors []byte
+	var modelEmpirical, patternEmpirical, backdropEmpirical sql.NullFloat64
+	err := s.db.QueryRowContext(ctx, `
+		SELECT i.item_id, i.gift_id, i.num, i.slug, i.state, i.owner_kind, i.owner_wallet,
+			i.nft_address, i.crafted, i.has_theme, i.offer_min_stars::text, i.last_seq,
+			i.checked_at, i.updated_at,
+			c.id, c.slug_prefix, c.title, c.issued, c.total, c.ton_collection,
+			ma.name, ma.rarity_permille, ma.rarity_tier, ma.doc_id, ma.empirical_permille,
+			pa.name, pa.rarity_permille, pa.rarity_tier, pa.doc_id, pa.empirical_permille,
+			ba.name, ba.rarity_permille, ba.rarity_tier, ba.backdrop_id, ba.colors, ba.empirical_permille
+		FROM items i
+		JOIN collections c ON c.gift_id = i.gift_id
+		JOIN attributes ma ON ma.attr_id = i.model_id
+		JOIN attributes pa ON pa.attr_id = i.pattern_id
+		JOIN attributes ba ON ba.attr_id = i.backdrop_id
+		WHERE i.slug = $1`, slug).Scan(
+		&itemID, &giftID, &num, &detail.Slug, &state, &ownerKind, &ownerWallet,
+		&nftAddress, &crafted, &hasTheme, &offerMinStars, &lastSeq,
+		&checkedAt, &updatedAt,
+		&rowID, &slugPrefix, &title, &issued, &total, &tonCollection,
+		&modelName, &modelPermille, &modelTier, &modelDoc, &modelEmpirical,
+		&patternName, &patternPermille, &patternTier, &patternDoc, &patternEmpirical,
+		&backdropName, &backdropPermille, &backdropTier, &backdropID, &backdropColors, &backdropEmpirical)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ItemDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return ItemDetail{}, err
+	}
+	detail.AssetType = "gift"
+	detail.ID = uint32(itemID)
+	detail.Num = uint32(num)
+	detail.Collection = collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection)
+	detail.Attributes = ItemAttributes{
+		Model:    attributeDetail(modelName, modelPermille, modelTier, modelDoc, nil, nil, modelEmpirical),
+		Pattern:  attributeDetail(patternName, patternPermille, patternTier, patternDoc, nil, nil, patternEmpirical),
+		Backdrop: attributeDetail(backdropName, backdropPermille, backdropTier, sql.NullInt64{}, &backdropID, backdropColors, backdropEmpirical),
+	}
+	detail.Owner = ItemOwner{Kind: ownerKindName(ownerKind)}
+	if ownerKind == 2 && ownerWallet.Valid {
+		v := ownerWallet.String
+		detail.Owner.Wallet = &v
+	}
+	detail.State = stateName(state)
+	if nftAddress.Valid {
+		v := nftAddress.String
+		detail.NFTAddress = &v
+	}
+	detail.Flags = ItemFlags{OnChain: state == 3, Hosted: state == 2, Crafted: crafted, Burned: state == 5, HasTheme: hasTheme}
+	if offerMinStars.Valid {
+		v := offerMinStars.String
+		detail.OfferMinStars = &v
+	}
+	detail.Seq = uint64(lastSeq)
+	detail.CheckedAt = checkedAt
+	detail.UpdatedAt = updatedAt
+	return detail, nil
+}
+
+func attributeDetail(name string, permille, tier, docID sql.NullInt64, backdropID *sql.NullInt64, colors []byte, empirical sql.NullFloat64) AttributeDetail {
+	d := AttributeDetail{Name: name}
+	if permille.Valid {
+		v := uint16(permille.Int64)
+		d.Rarity.Permille = &v
+	}
+	if tier.Valid {
+		v := tierName(int(tier.Int64))
+		d.Rarity.Tier = &v
+	}
+	if docID.Valid {
+		v := fmt.Sprint(docID.Int64)
+		d.DocumentID = &v
+	}
+	if backdropID != nil && backdropID.Valid {
+		v := uint32(backdropID.Int64)
+		d.BackdropID = &v
+	}
+	if len(colors) > 0 {
+		var decoded map[string]string
+		if err := json.Unmarshal(colors, &decoded); err == nil {
+			d.Colors = decoded
+		}
+	}
+	if empirical.Valid {
+		v := empirical.Float64
+		d.EmpiricalPermille = &v
+	}
+	return d
+}
+
+func ownerKindName(kind int16) string {
+	switch kind {
+	case 1:
+		return "telegram_peer"
+	case 2:
+		return "ton_wallet"
+	default:
+		return "hidden"
+	}
+}
+
+func stateName(state int16) string {
+	switch state {
+	case 1:
+		return "in_telegram"
+	case 2:
+		return "hosted"
+	case 3:
+		return "on_chain"
+	case 4:
+		return "market_escrow"
+	case 5:
+		return "burned"
+	default:
+		return "unknown"
+	}
+}
+
+func tierName(n int) string {
+	switch n {
+	case 1:
+		return "uncommon"
+	case 2:
+		return "rare"
+	case 3:
+		return "epic"
+	case 4:
+		return "legendary"
+	default:
+		return ""
+	}
+}
+
+func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error) {
+	query := `
+		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name
+		FROM items i
+		JOIN attributes ma ON ma.attr_id = i.model_id
+		JOIN attributes pa ON pa.attr_id = i.pattern_id
+		JOIN attributes ba ON ba.attr_id = i.backdrop_id
+		WHERE ($1::bigint IS NULL OR i.gift_id = $1)
+		  AND ($2::text[] IS NULL OR ma.name = ANY($2))
+		  AND ($3::text[] IS NULL OR pa.name = ANY($3))
+		  AND ($4::text[] IS NULL OR ba.name = ANY($4))
+		  AND ($5::bigint IS NULL OR (i.gift_id, i.num) > ($5, $6))
+		ORDER BY i.gift_id, i.num LIMIT $7`
+	rows, err := s.db.QueryContext(ctx, query,
+		nullableInt64(q.CollectionGiftID),
+		nullableStrings(q.Models), nullableStrings(q.Patterns), nullableStrings(q.Backdrops),
+		nullableInt64(q.CursorGiftID), nullableUint32(q.CursorNum), q.Limit+1)
+	if err != nil {
+		return ItemPage{}, err
+	}
+	defer rows.Close()
+	page := ItemPage{Items: []ItemSummary{}}
+	var lastGiftID int64
+	var lastNum uint32
+	count := 0
+	for rows.Next() {
+		var itemID int32
+		var giftID int64
+		var num int32
+		var summary ItemSummary
+		if err := rows.Scan(&itemID, &giftID, &num, &summary.Slug, &summary.Model, &summary.Pattern, &summary.Backdrop); err != nil {
+			return ItemPage{}, err
+		}
+		count++
+		if count > q.Limit {
+			cursor := encodeCursor(lastGiftID, lastNum)
+			page.NextCursor = &cursor
+			break
+		}
+		lastGiftID, lastNum = giftID, uint32(num)
+		summary.ID = uint32(itemID)
+		summary.Num = uint32(num)
+		summary.GiftID = fmt.Sprint(giftID)
+		page.Items = append(page.Items, summary)
+	}
+	return page, rows.Err()
+}
+
+func nullableInt64(v *int64) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func nullableUint32(v *uint32) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func nullableStrings(v []string) any {
+	if len(v) == 0 {
+		return nil
+	}
+	return pq.Array(v)
+}

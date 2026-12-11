@@ -93,7 +93,7 @@ class APIContract(unittest.TestCase):
                 self.validate_response(path, status, headers, body)
 
     def test_unimplemented_and_disallowed_requests_are_problems(self):
-        for path, method, expected in [("/v1/items", "GET", 404), ("/v1/status", "POST", 405)]:
+        for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:
             status, headers, body = self.fetch(path, method)
             self.assertEqual(status, expected)
             root = {"components": self.spec["components"], "$ref": "#/components/schemas/Problem"}

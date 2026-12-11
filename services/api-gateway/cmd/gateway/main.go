@@ -54,6 +54,9 @@ func main() {
 					options.Coverage = source
 					options.EnableCoverage = true
 				}
+				if itemSource, sourceErr := gateway.NewDBItemSource(db); sourceErr == nil {
+					options.Items = itemSource
+				}
 			} else {
 				logger.Warn("coverage database unreachable; coverage disabled", "error", pingErr)
 			}

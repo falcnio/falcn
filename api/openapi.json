@@ -545,6 +545,65 @@
         }
       }
     },
+    "/v1/collections": {
+      "get": {
+        "operationId": "listCollections",
+        "summary": "Projected collections with observed supply (null when unavailable).",
+        "parameters": [
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Collection page.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionPage"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/collections/{id}": {
+      "get": {
+        "operationId": "getCollection",
+        "summary": "One projected collection by id, slug prefix, or gift_id.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "One collection.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionDetail"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items": {
+      "get": {
+        "operationId": "listItems",
+        "summary": "Projected items filtered by collection/model/pattern/backdrop with keyset cursor pagination (v0).",
+        "parameters": [
+          {"name": "collection", "in": "query", "schema": {"type": "string"}},
+          {"name": "model", "in": "query", "schema": {"type": "string"}},
+          {"name": "pattern", "in": "query", "schema": {"type": "string"}},
+          {"name": "backdrop", "in": "query", "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Item page.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemPage"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items/{slug}": {
+      "get": {
+        "operationId": "getItem",
+        "summary": "One projected item by exact case-sensitive slug (v0 fields only).",
+        "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "One item.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemDetail"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/schema": {
       "get": {
         "operationId": "getSchema",
@@ -1021,6 +1080,126 @@
           "gap_count",
           "last_full_reconcile_at"
         ]
+      },
+      "CollectionDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {"type": "string", "minLength": 1},
+          "gift_id": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+          "slug_prefix": {"type": ["string", "null"]},
+          "title": {"type": ["string", "null"]},
+          "issued": {"type": ["integer", "null"], "minimum": 0},
+          "total": {"type": ["integer", "null"], "minimum": 0},
+          "ton_collection": {"type": ["string", "null"]}
+        },
+        "required": ["id", "gift_id", "slug_prefix", "title", "issued", "total", "ton_collection"]
+      },
+      "AttributeDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {"type": "string"},
+          "rarity": {"$ref": "#/components/schemas/RarityDetail"},
+          "colors": {"type": "object", "additionalProperties": {"type": "string"}},
+          "backdrop_id": {"type": "integer", "minimum": 0},
+          "document_id": {"type": "string"},
+          "empirical_permille": {"type": "number"}
+        },
+        "required": ["name", "rarity"]
+      },
+      "RarityDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "permille": {"type": ["integer", "null"], "minimum": 0, "maximum": 1000},
+          "tier": {"type": ["string", "null"], "enum": ["uncommon", "rare", "epic", "legendary", null]}
+        },
+        "required": ["permille", "tier"]
+      },
+      "ItemAttributes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "model": {"$ref": "#/components/schemas/AttributeDetail"},
+          "pattern": {"$ref": "#/components/schemas/AttributeDetail"},
+          "backdrop": {"$ref": "#/components/schemas/AttributeDetail"}
+        },
+        "required": ["model", "pattern", "backdrop"]
+      },
+      "ItemOwner": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string", "enum": ["telegram_peer", "ton_wallet", "hidden"]},
+          "wallet": {"type": ["string", "null"]}
+        },
+        "required": ["kind", "wallet"]
+      },
+      "ItemFlags": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "on_chain": {"type": "boolean"},
+          "hosted": {"type": "boolean"},
+          "crafted": {"type": "boolean"},
+          "burned": {"type": "boolean"},
+          "has_theme": {"type": "boolean"}
+        },
+        "required": ["on_chain", "hosted", "crafted", "burned", "has_theme"]
+      },
+      "ItemDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "asset_type": {"type": "string", "enum": ["gift"]},
+          "slug": {"type": "string"},
+          "id": {"type": "integer", "minimum": 1},
+          "num": {"type": "integer", "minimum": 1},
+          "collection": {"$ref": "#/components/schemas/CollectionDetail"},
+          "attributes": {"$ref": "#/components/schemas/ItemAttributes"},
+          "owner": {"$ref": "#/components/schemas/ItemOwner"},
+          "state": {"type": "string", "enum": ["in_telegram", "hosted", "on_chain", "market_escrow", "burned", "unknown"]},
+          "nft_address": {"type": ["string", "null"]},
+          "flags": {"$ref": "#/components/schemas/ItemFlags"},
+          "offer_min_stars": {"type": ["string", "null"]},
+          "seq": {"type": "integer", "minimum": 0},
+          "checked_at": {"type": "string", "format": "date-time"},
+          "updated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "offer_min_stars", "seq", "checked_at", "updated_at"]
+      },
+      "ItemSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "id": {"type": "integer", "minimum": 1},
+          "num": {"type": "integer", "minimum": 1},
+          "gift_id": {"type": "string"},
+          "model": {"type": "string"},
+          "pattern": {"type": "string"},
+          "backdrop": {"type": "string"}
+        },
+        "required": ["slug", "id", "num", "gift_id", "model", "pattern", "backdrop"]
+      },
+      "ItemPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ItemSummary"}},
+          "next_cursor": {"type": ["string", "null"]}
+        },
+        "required": ["items", "next_cursor"]
+      },
+      "CollectionPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collections": {"type": "array", "items": {"$ref": "#/components/schemas/CollectionDetail"}},
+          "next_cursor": {"type": ["string", "null"]}
+        },
+        "required": ["collections", "next_cursor"]
       },
       "Problem": {
         "type": "object",

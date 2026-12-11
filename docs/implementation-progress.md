@@ -1559,3 +1559,33 @@ See the [decision records](decisions/0001-foundation.md).
 - Deferred: completeness-engine gap enumeration/incidents (§6.9), listing
   payloads + projections, index/search API slice (Typesense stopgap per
   ADR 0030), Spike C media, and live ingestion wiring.
+
+## Phase 1 items API v0 checkpoint — 2026-12-11
+
+- Coverage slice merged via PR #13 (dfea163). Continued on
+  `codex/phase1-items-api`: Postgres-first items/collections API behind a
+  new `ItemSource` interface (Typesense adapter later, ADR 0030). Reread
+  §9.3/§9.5 subset, §11 table, Appendix A. See
+  [ADR 0033](decisions/0033-phase1-items-api-v0.md).
+- Routes: `GET /v1/collections` (keyset by gift_id), `GET
+  /v1/collections/{id}` (id/slug-prefix/gift_id resolution),
+  `GET /v1/items/{slug}` (exact case-sensitive), `GET /v1/items`
+  (collection/model/pattern/backdrop exact-or-in filters, keyset cursor
+  over (gift_id,num), limit 1–200). Unknown params including listing
+  filters return 400 (no listing projection yet); no DB configured returns
+  honest 503; unknown collection/item returns 404. Responses expose only
+  stored fields (no listings/media/value/derived fabrication); owner wallet
+  only for wallet kind, encrypted subject refs never exposed.
+  `features.search` now reflects item-source readiness.
+- OpenAPI gained the three paths and v0 schemas (CollectionDetail,
+  ItemDetail incl. rarity/owner/flags, ItemSummary/Page, CollectionPage);
+  Python expectation for unauthenticated `/v1/items` updated 404→503.
+- Verification: local vet/all Go tests + 208 Python contracts pass (handler
+  fake-source tests, env-gated DB integration tests). On the server:
+  integration tests passed on fresh disposable DBs, and the real gateway
+  returned correct 200 JSON for collections/item/list with 400 for
+  `listed=true`; test DBs dropped after. Compiler-caught issues fixed
+  en route (generic func literal, multi-value call, NullInt64 arg).
+- Deferred: search DSL/facets/floors, batchGet, history/prices/media,
+  listing payloads+projection, Typesense adapter, as_of. Next move
+  candidate: listing DTO + listing/floor projection, or Spike C media.

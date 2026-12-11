@@ -31,7 +31,7 @@ or `-addr`. The embedded OpenAPI 3.1 contract is at `/v1/schema`.
 | `/health/live` | `200`: the process is alive |
 | `/health/ready` | `503`: no data projection is connected |
 | `/v1/status` | `200`: explicit degraded state and implemented capabilities |
-| `/v1/coverage` | `503`: never invents coverage for an unknown universe |
+| `/v1/coverage` | `503` without `LOCHIN_DATABASE_URL`; with a projected database, `200` from one repeatable-read snapshot at the projector checkpoint (null denominators stay null, never invented) |
 | `/v1/schema` | OpenAPI JSON, ETag and conditional GET |
 | `/metrics` | Prometheus counters, latency histogram, uptime and readiness |
 

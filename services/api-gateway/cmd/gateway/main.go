@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"flag"
 	"log/slog"
@@ -10,6 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	_ "github.com/lib/pq"
 
 	gateway "github.com/lochin-app/lochin/services/api-gateway"
 )
@@ -35,8 +38,34 @@ func main() {
 		}
 		return
 	}
+	options := gateway.Options{Logger: logger}
+	// Coverage is served only from a connected projection. Without
+	// LOCHIN_DATABASE_URL the gateway stays in foundation mode and coverage
+	// honestly returns 503; a configured but unreachable database likewise
+	// leaves coverage disabled rather than fabricating readiness.
+	if dsn := os.Getenv("LOCHIN_DATABASE_URL"); dsn != "" {
+		db, err := sql.Open("postgres", dsn)
+		if err == nil {
+			pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			pingErr := db.PingContext(pingCtx)
+			cancel()
+			if pingErr == nil {
+				if source, sourceErr := gateway.NewDBcoverageSource(db); sourceErr == nil {
+					options.Coverage = source
+					options.EnableCoverage = true
+				}
+			} else {
+				logger.Warn("coverage database unreachable; coverage disabled", "error", pingErr)
+			}
+		}
+		if options.EnableCoverage {
+			defer db.Close()
+		} else if db != nil {
+			db.Close()
+		}
+	}
 	server := &http.Server{
-		Addr: addr, Handler: gateway.New(gateway.Options{Logger: logger}),
+		Addr: addr, Handler: gateway.New(options),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10,
 	}

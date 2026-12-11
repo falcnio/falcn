@@ -23,7 +23,8 @@ func (s fixtureSource) Ready(context.Context) error {
 	return nil
 }
 func (s fixtureSource) Coverage(context.Context) (CoverageSnapshot, error) {
-	report, err := coverage.Calculate(time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), []coverage.Collection{{ID: "fixture", Issued: 3, KnownNums: []uint32{1, 3, 3, 4}}})
+	issued := uint32(3)
+	report, err := coverage.Calculate(time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), []coverage.Collection{{ID: "fixture", Issued: &issued, KnownNums: []uint32{1, 3, 3, 4}}})
 	return CoverageSnapshot{Report: report, IndexSeq: 42, LagMS: 120}, err
 }
 
@@ -71,7 +72,7 @@ func TestCoverageFeatureGateAndSourceFailure(t *testing.T) {
 	s := New(Options{EnableCoverage: true, Coverage: fixtureSource{}})
 	w := request(s, "GET", "/v1/coverage")
 	var report coverage.Report
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known != 2 || report.Totals.GapCount != 1 || w.Header().Get("Lochin-Index-Seq") != "42" {
+	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known == nil || *report.Totals.Known != 2 || report.Totals.GapCount == nil || *report.Totals.GapCount != 1 || w.Header().Get("Lochin-Index-Seq") != "42" {
 		t.Fatalf("%s (%v)", w.Body.String(), err)
 	}
 	if request(s, "GET", "/health/ready").Code != 200 {

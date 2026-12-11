@@ -1536,3 +1536,26 @@ See the [decision records](decisions/0001-foundation.md).
 - Deferred: remaining projections, shadow versions, streaming batches,
   live wiring, coverage projection from items state (next slice candidate
   together with the first coverage query over projected state).
+
+## Coverage endpoint checkpoint — 2026-12-11
+
+- Continued on `codex/coverage-endpoint` from merged main (545f556).
+  Reread §6.9, §11 coverage schema, §13.5. See
+  [ADR 0032](decisions/0032-coverage-from-projected-state.md).
+- Coverage math now nullable end to end: `Issued *uint32`; null denominator
+  → null issued/known/ratio/gap per collection and null totals unless every
+  collection is complete; observed zero stays complete with null ratio.
+  OpenAPI Coverage/CollectionCoverage schemas updated accordingly.
+- `DBcoverageSource` in the gateway reads one repeatable-read snapshot at
+  the catalog-items checkpoint (IndexSeq + lag from checkpoint time);
+  `cmd/gateway` wires it only when `LOCHIN_DATABASE_URL` is set and the
+  database pings, otherwise coverage/readiness stay honest 503/degraded.
+- Verification: local vet/all Go tests + 208 Python contracts pass
+  (including Go mixed-argument and fakes fixture fixes the compiler caught).
+  On the dedicated server: disposable-DB integration test passed (seed via
+  eventstore+projector, totals 11/1/10, then null-denominator totals), and
+  the real gateway binary against that DB returned HTTP 200 at
+  `Lochin-Index-Seq: 4` with honest null totals. Test DB dropped after.
+- Deferred: completeness-engine gap enumeration/incidents (§6.9), listing
+  payloads + projections, index/search API slice (Typesense stopgap per
+  ADR 0030), Spike C media, and live ingestion wiring.

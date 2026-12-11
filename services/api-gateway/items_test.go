@@ -14,6 +14,35 @@ type fakeItemSource struct {
 	lastSearch SearchQuery
 }
 
+func (f *fakeItemSource) CollectionAttributes(_ context.Context, id string, _ string) (CollectionAttributes, error) {
+	if id != "gift-5000000000000000001" {
+		return CollectionAttributes{}, ErrNotFound
+	}
+	return CollectionAttributes{CollectionID: id, Attributes: []AttributeStat{{Kind: "model", Name: "Alpha", ItemCount: 1, ListedCount: 0, Floors: []ListingFloor{}}}}, nil
+}
+
+func (f *fakeItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetResult, error) {
+	result := BatchGetResult{Requested: len(slugs), Entries: []BatchGetEntry{}}
+	for _, slug := range slugs {
+		item, err := f.Item(ctx, slug)
+		if err != nil {
+			result.Entries = append(result.Entries, BatchGetEntry{Slug: slug})
+			continue
+		}
+		result.Found++
+		copied := item
+		result.Entries = append(result.Entries, BatchGetEntry{Slug: slug, Item: &copied})
+	}
+	return result, nil
+}
+
+func (f *fakeItemSource) History(_ context.Context, slug string, _ uint64, _ int) (HistoryPage, error) {
+	if slug != "FixtureBloom-1" {
+		return HistoryPage{}, ErrNotFound
+	}
+	return HistoryPage{Slug: slug, Events: []HistoryEvent{{Seq: 9, EventType: "item.minted"}}}, nil
+}
+
 func (f *fakeItemSource) Search(_ context.Context, q SearchQuery) (SearchResult, error) {
 	f.lastSearch = q
 	return SearchResult{
@@ -122,6 +151,26 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 	s.ServeHTTP(badW, badReq)
 	if badW.Code != 400 {
 		t.Fatalf("bad search field: %d %s", badW.Code, badW.Body.String())
+	}
+
+	// Extra endpoints over the fake source.
+	if w := getItems(s, "/v1/collections/gift-5000000000000000001/attributes?kind=model"); w.Code != 200 || !strings.Contains(w.Body.String(), "Alpha") {
+		t.Fatalf("attributes: %d %s", w.Code, w.Body.String())
+	}
+	if w := getItems(s, "/v1/collections/gift-5000000000000000001/attributes?kind=bogus"); w.Code != 400 {
+		t.Fatalf("bad kind: %d", w.Code)
+	}
+	batchReq := httptest.NewRequest(http.MethodPost, "/v1/items:batchGet", strings.NewReader(`{"slugs":["FixtureBloom-1","Nope-9"]}`))
+	batchW := httptest.NewRecorder()
+	s.ServeHTTP(batchW, batchReq)
+	if batchW.Code != 200 || !strings.Contains(batchW.Body.String(), `"found":1`) {
+		t.Fatalf("batchGet: %d %s", batchW.Code, batchW.Body.String())
+	}
+	if w := getItems(s, "/v1/items/FixtureBloom-1/history"); w.Code != 200 || !strings.Contains(w.Body.String(), "item.minted") {
+		t.Fatalf("history: %d %s", w.Code, w.Body.String())
+	}
+	if w := getItems(s, "/v1/items/Nope-9/history"); w.Code != 404 {
+		t.Fatalf("missing history item: %d", w.Code)
 	}
 
 	// No source connected: honest 503.

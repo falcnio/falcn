@@ -607,6 +607,51 @@
         }
       }
     },
+    "/v1/collections/{id}/attributes": {
+      "get": {
+        "operationId": "getCollectionAttributes",
+        "summary": "Collection attributes with counts and per-currency floors.",
+        "parameters": [
+          {"name": "id", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "kind", "in": "query", "schema": {"type": "string", "enum": ["model", "pattern", "backdrop"]}}
+        ],
+        "responses": {
+          "200": {"description": "Attributes.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionAttributes"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items:batchGet": {
+      "post": {
+        "operationId": "batchGetItems",
+        "summary": "Batch item lookup by slug (up to 500), aligned entries with null for missing.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["slugs"], "additionalProperties": false, "properties": {"slugs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 500}}}}}},
+        "responses": {
+          "200": {"description": "Batch result.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/BatchGetResult"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items/{slug}/history": {
+      "get": {
+        "operationId": "getItemHistory",
+        "summary": "Durable event history for one slug, seq-ordered (payload slug match).",
+        "parameters": [
+          {"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}},
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
+          {"name": "cursor", "in": "query", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "History page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HistoryPage"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}": {
       "get": {
         "operationId": "getItem",
@@ -1287,6 +1332,75 @@
           "next_cursor": {"type": ["string", "null"]}
         },
         "required": ["items", "total", "facets", "next_cursor"]
+      },
+      "AttributeStat": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string"},
+          "name": {"type": "string"},
+          "rarity": {"$ref": "#/components/schemas/RarityDetail"},
+          "colors": {"type": "object", "additionalProperties": {"type": "string"}},
+          "backdrop_id": {"type": "integer", "minimum": 0},
+          "document_id": {"type": "string"},
+          "item_count": {"type": "integer", "minimum": 0},
+          "listed_count": {"type": "integer", "minimum": 0},
+          "floors": {"type": "array", "items": {"$ref": "#/components/schemas/ListingFloor"}}
+        },
+        "required": ["kind", "name", "rarity", "item_count", "listed_count", "floors"]
+      },
+      "CollectionAttributes": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "collection_id": {"type": "string"},
+          "attributes": {"type": "array", "items": {"$ref": "#/components/schemas/AttributeStat"}}
+        },
+        "required": ["collection_id", "attributes"]
+      },
+      "BatchGetEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "item": {"anyOf": [{"$ref": "#/components/schemas/ItemDetail"}, {"type": "null"}]}
+        },
+        "required": ["slug", "item"]
+      },
+      "BatchGetResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requested": {"type": "integer", "minimum": 0},
+          "found": {"type": "integer", "minimum": 0},
+          "entries": {"type": "array", "items": {"$ref": "#/components/schemas/BatchGetEntry"}}
+        },
+        "required": ["requested", "found", "entries"]
+      },
+      "HistoryEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "seq": {"type": "integer", "minimum": 0},
+          "event_id": {"type": "string"},
+          "event_type": {"type": "string"},
+          "event_time": {"type": "string", "format": "date-time"},
+          "ingested_at": {"type": "string", "format": "date-time"},
+          "source": {"type": "string"},
+          "finality": {"type": "string"},
+          "payload": {"type": "object"}
+        },
+        "required": ["seq", "event_id", "event_type", "event_time", "ingested_at", "source", "finality", "payload"]
+      },
+      "HistoryPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "events": {"type": "array", "items": {"$ref": "#/components/schemas/HistoryEvent"}},
+          "next_cursor": {"type": ["string", "null"]}
+        },
+        "required": ["slug", "events", "next_cursor"]
       },
       "Problem": {
         "type": "object",

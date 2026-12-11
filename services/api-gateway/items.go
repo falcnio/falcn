@@ -136,6 +136,7 @@ type ItemQuery struct {
 
 // ItemSource reads projected catalog/item state.
 type ItemSource interface {
+	ExtraSource
 	Ready(context.Context) error
 	Collection(context.Context, string) (CollectionDetail, error)
 	Collections(context.Context, *int64, int) (CollectionPage, error)

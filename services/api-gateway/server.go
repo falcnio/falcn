@@ -63,9 +63,12 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/coverage", s.coverage)
 	s.mux.HandleFunc("GET /v1/collections", s.collectionsList)
 	s.mux.HandleFunc("GET /v1/collections/{id}", s.collectionDetail)
+	s.mux.HandleFunc("GET /v1/collections/{id}/attributes", s.collectionAttributes)
 	s.mux.HandleFunc("GET /v1/items", s.itemsList)
 	s.mux.HandleFunc("POST /v1/items:search", s.itemsSearch)
+	s.mux.HandleFunc("POST /v1/items:batchGet", s.itemsBatchGet)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
+	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
 	s.mux.HandleFunc("GET /v1/schema", s.schema)
 	s.mux.HandleFunc("GET /metrics", s.prometheus)
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -84,11 +87,16 @@ func isKnownPath(path string) bool {
 	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search":
 		return true
 	}
-	if strings.HasPrefix(path, "/v1/collections/") && !strings.Contains(strings.TrimPrefix(path, "/v1/collections/"), "/") {
+	if strings.HasPrefix(path, "/v1/collections/") {
+		rest := strings.TrimPrefix(path, "/v1/collections/")
+		return !strings.Contains(rest, "/") || (strings.HasSuffix(rest, "/attributes") && strings.Count(rest, "/") == 1)
+	}
+	if path == "/v1/items:batchGet" {
 		return true
 	}
-	if strings.HasPrefix(path, "/v1/items/") && !strings.Contains(strings.TrimPrefix(path, "/v1/items/"), "/") {
-		return true
+	if strings.HasPrefix(path, "/v1/items/") {
+		rest := strings.TrimPrefix(path, "/v1/items/")
+		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history")
 	}
 	return false
 }

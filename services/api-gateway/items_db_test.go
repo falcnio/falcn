@@ -189,4 +189,31 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if err == nil {
 		t.Fatal("unknown collection search accepted")
 	}
+
+	// Collection attributes with counts/floors, batchGet, and history.
+	attrs, err := source.CollectionAttributes(ctx, "ItemsBloom", "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(attrs.Attributes) != 1 || attrs.Attributes[0].Name != "Alpha" || attrs.Attributes[0].ItemCount != 1 ||
+		attrs.Attributes[0].ListedCount != 1 || len(attrs.Attributes[0].Floors) != 1 ||
+		attrs.Attributes[0].Floors[0].Price.Decimal() != "140000" {
+		t.Fatalf("attributes=%+v", attrs)
+	}
+	batch, err := source.BatchGet(ctx, []string{"ItemsBloom-1", "Nope-9"})
+	if err != nil || batch.Found != 1 || len(batch.Entries) != 2 || batch.Entries[0].Item == nil || batch.Entries[1].Item != nil {
+		t.Fatalf("batch=%+v err=%v", batch, err)
+	}
+	history, err := source.History(ctx, "ItemsBloom-1", 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundMinted, foundListing := false, false
+	for _, e := range history.Events {
+		foundMinted = foundMinted || e.EventType == "item.minted"
+		foundListing = foundListing || e.EventType == "listing.created"
+	}
+	if !foundMinted || !foundListing {
+		t.Fatalf("history missing events: %+v", history.Events)
+	}
 }

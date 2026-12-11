@@ -1,7 +1,7 @@
-FROM golang:1.26.11-alpine AS build
+FROM golang:1.26.12-alpine AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOFLAGS=-trimpath
-COPY go.mod ./
+COPY go.mod go.sum ./
 COPY api ./api
 COPY libs ./libs
 COPY services ./services

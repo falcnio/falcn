@@ -10,7 +10,7 @@ No supplied SSH keys or Telegram sessions belong in this repository.
 
 ## Run the gateway
 
-Requires Go 1.26.11 or a newer supported release. CI and Docker pin 1.26.11.
+Requires Go 1.26.12 or a newer supported release. CI and Docker pin 1.26.12.
 
 ```powershell
 go run ./services/api-gateway/cmd/gateway

@@ -1,4 +1,4 @@
-# Contract and configuration validation only; the gateway has no third-party Go dependencies.
+# Contract and configuration validation only. The sole production Go dependency is github.com/lib/pq (MIT, PostgreSQL driver).
 jsonschema==4.26.0
 openapi-spec-validator==0.9.0
 PyYAML==6.0.3

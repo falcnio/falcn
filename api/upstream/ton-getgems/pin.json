@@ -13,6 +13,11 @@
       "path": "LICENSE.txt",
       "upstream_path": "LICENSE",
       "sha256": "f668e6538d3e3bddf985af87f9b74fd6da1784115395157ea2f70d6c7aab439d"
+    },
+    {
+      "path": "getgems_nft_fixprice_sale_v4r1.types.tolk",
+      "upstream_path": "data/getgems/getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk",
+      "sha256": "f0158915f9dc5a1d3925dd1d5f913f5b7f7ce514a534d48b9d19c1ec05bea3f3"
     }
   ],
   "contracts": [

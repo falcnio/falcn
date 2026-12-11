@@ -1687,3 +1687,37 @@ See the [decision records](decisions/0001-foundation.md).
 - Deferred: poller diffing to created/price-changed/removed events, live
   resale sample confirmation, Fragment/on-chain listing adapters,
   Spike E durable custody/legal.
+
+## Phase 0 completion checkpoint — 2026-12-11
+
+- Owner corrected scope: Phase 0 (not Phase 1) is the completion target.
+  Phase 1 slices S1–S9 remain committed only on local branch
+  `codex/phase1-completion` (unpushed, parked per owner choice). This
+  branch `codex/phase0-completion` continues from merged main (e73c1d3).
+- Spike B: V4R1 sale types pinned into the Getgems pin (layout verified by
+  the offline verifier), `DecodeFixPriceGetter` + block-bound capture
+  implemented and **live-verified** (known V4R1 sale contract: outcome
+  `sold`, sold_at 1727449759, GRAM price 0 = Jetton sale; bundle replays
+  offline and schema-validates). On-chain share probe recorded honestly:
+  denominator exists in wire data, neither provider exposes a count, full
+  enumeration is backfill work — not measured.
+- Spike E: durable `FileKeyStore` (wrapped DEKs, permit reservation,
+  tombstones) + loopback broker sidecar with handler tests; legal
+  checklist written with brand collisions found (lochin.uz active store,
+  Lochin drone brand, lochin.com resolves) — clearance NOT obtained.
+- Spike D at scale: generator fixed to stream (was OOM at 12M); bitmap
+  prototype completed 12M (facet p99 49 ms, floors p50 3 ms, cross p50
+  6.4 ms, heap 4.4 GB prototype-inflated). Typesense 12M import **stalled**
+  on this box (1.5 GiB container limit, raft lag 5336 entries, health
+  not-ready) and was aborted; recorded in the benchmark addendum, gate
+  decision unchanged.
+- Phase 0 exit assessment written ([evidence](verification/2026-12-11-phase0-assessment.md)):
+  measurable-by-code gates have evidence; counsel sign-off, partner
+  agreements, sustained/production-scale measurements, P2P source, and
+  deployment proof remain explicitly open owner/operator work. Phase 0 is
+  assessed partially met, not declared exited.
+- Verification: local vet/all Go tests + 210 Python contracts pass; server
+  integration tests for projector/eventstore/gateway/snapshot passed on
+  fresh disposable DBs (shared-DB test-isolation failures diagnosed as
+  parallel-package DB sharing and fixed in tests). Workstation disk hit
+  0 bytes free mid-session; cache trim/temp cleanup restored ~3 GB.

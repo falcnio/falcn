@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1] / "api/upstream/ton-getgems"
 FILES = {
     "info.toml": "data/getgems/info.toml",
     "LICENSE.txt": "LICENSE",
+    "getgems_nft_fixprice_sale_v4r1.types.tolk": "data/getgems/getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk",
 }
 # name -> family. Types paths and hashes must match info.toml exactly.
 CONTRACTS = {
@@ -101,6 +102,19 @@ def verify(root=ROOT):
             require(isinstance(code_hash, str) and re.fullmatch(r"[0-9a-f]{64}", code_hash) and code_hash not in hashes)
             hashes.add(code_hash)
     require(seen == set(CONTRACTS))
+    # V4R1 sale getter layout (the only layout-pinned family so far).
+    types_text = bodies["getgems_nft_fixprice_sale_v4r1.types.tolk"].decode()
+    match = re.search(r"^struct GetgemsNftFixpriceSaleV4R1FixPriceDataReply \{\r?\n(.*?)^\}", types_text, re.M | re.S)
+    require(match is not None)
+    fields = [line.strip() for line in match.group(1).splitlines() if line.strip() and not line.strip().startswith("//")]
+    require(fields == [
+        "isComplete: bool", "createdAt: uint32", "marketplaceAddress: address",
+        "nftAddress: address", "nftOwnerAddress: any_address", "fullPrice: coins",
+        "feeAddress: any_address", "feePercent: uint32", "royaltyAddress: any_address",
+        "royaltyPercent: uint32", "soldAt: uint32", "soldQueryId: uint64",
+        "jettonPriceDict: map<uint256, GetgemsNftFixpriceSaleV4R1JettonPrice>",
+    ])
+    require(re.search(r"^get fun get_fix_price_data_v4\(\): GetgemsNftFixpriceSaleV4R1FixPriceDataReply \{", types_text, re.M))
     return {"status": "verified", "revision": pin["revision"], "file_count": len(bodies),
             "contract_count": len(seen), "code_hash_count": len(hashes), "deployment_verified": False}
 

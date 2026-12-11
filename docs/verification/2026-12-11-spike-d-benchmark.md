@@ -37,3 +37,22 @@ documents still 1,000,000).
 - ClickHouse timings include per-query `docker exec` client overhead.
 
 See [ADR 0030](../decisions/0030-filter-engine-gate.md) for the gate call.
+
+## Addendum: 12M attempt (2026-12-11, same server)
+
+Dataset regenerated streaming (generator fixed after an OOM from buffering
+12M dicts): 12,000,000 items, 3.0 GB NDJSON in 2m28s.
+
+- **Bitmap prototype at 12M** (needed `GOMEMLIMIT=3500MiB`; prototype stores
+  full Items so 4.4 GB heap overstates the production Hot Index target):
+  build 165 s; facet browse p50 26.5 ms / p99 48.8 ms; facet floors p50
+  3.1 ms; cross-attribute top-50 p50 6.4 ms / p99 7.2 ms; slug prefix p50
+  7.9 ms. All sequential latencies remain well within NFR-01 at plan scale.
+- **Typesense at 12M did not complete**: the single-node import (container
+  memory limit 1.5 GiB from compose) stalled — after ~20 min the client was
+  still blocked on the import response, health reported not-ready/lagging,
+  CPU ~0.3%. The attempt was aborted and the container restarted (raft
+  replaying lagging entries at last check). This is evidence about this
+  test box/compose limits, not a production Typesense measurement; the
+  1M gate signal in ADR 0030 stands and 12M certification remains open on
+  appropriately sized hardware.

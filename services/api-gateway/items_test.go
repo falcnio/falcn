@@ -44,7 +44,8 @@ func getItems(s http.Handler, path string) *httptest.ResponseRecorder {
 }
 
 func TestItemsHandlersWithFakeSource(t *testing.T) {
-	s := New(Options{Items: &fakeItemSource{}})
+	fake := &fakeItemSource{}
+	s := New(Options{Items: fake})
 
 	w := getItems(s, "/v1/collections/gift-5000000000000000001")
 	if w.Code != 200 || w.Header().Get("Lochin-Index-Seq") != "42" {
@@ -64,9 +65,23 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 	if w := getItems(s, "/v1/items?model=Alpha,Bravo&backdrop=Charcoal&limit=10"); w.Code != 200 {
 		t.Fatalf("items list: %d %s", w.Code, w.Body.String())
 	}
+	// Listing filters are supported now that the projection exists;
+	// unknown markets are still rejected.
+	if w := getItems(s, "/v1/items?listed=true&market=mrkt,telegram"); w.Code != 200 {
+		t.Fatalf("listed/market filter: %d %s", w.Code, w.Body.String())
+	}
+	if fake.lastQuery.Listed == nil || !*fake.lastQuery.Listed || len(fake.lastQuery.MarketIDs) != 2 {
+		t.Fatalf("query not captured: %+v", fake.lastQuery)
+	}
+	if w := getItems(s, "/v1/items?market=unknown-venue"); w.Code != 400 {
+		t.Fatalf("unknown market accepted: %d %s", w.Code, w.Body.String())
+	}
+	if w := getItems(s, "/v1/items?listed=yes"); w.Code != 400 {
+		t.Fatalf("non-boolean listed accepted: %d", w.Code)
+	}
 	// Unsupported params are rejected, never silently ignored.
-	if w := getItems(s, "/v1/items?listed=true"); w.Code != 400 {
-		t.Fatalf("listed filter accepted without listing projection: %d %s", w.Code, w.Body.String())
+	if w := getItems(s, "/v1/items?sort=price"); w.Code != 400 {
+		t.Fatalf("unsupported param accepted: %d %s", w.Code, w.Body.String())
 	}
 	if w := getItems(s, "/v1/items?limit=999"); w.Code != 400 {
 		t.Fatalf("oversized limit: %d", w.Code)

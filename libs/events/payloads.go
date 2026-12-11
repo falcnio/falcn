@@ -264,6 +264,111 @@ func lowerHex(value string, size int) bool {
 	return true
 }
 
+// Listing markets and currencies (adapter-facing names).
+var KnownListingMarkets = map[string]bool{
+	"telegram": true, "fragment": true, "getgems": true,
+	"mrkt": true, "portals": true, "tonnel": true,
+}
+
+func validPriceNative(v string) bool {
+	if len(v) == 0 || len(v) > 38 {
+		return false
+	}
+	for _, c := range v {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	if len(v) > 1 && v[0] == '0' {
+		return false
+	}
+	return v != "0"
+}
+
+func validListingBase(slug, giftID string, num uint32, market, currency string, listedAt, priceChangedAt time.Time) bool {
+	parsed, err := ids.ParseGiftSlug(slug)
+	return err == nil && parsed.Num == num && positiveDecimal(giftID) &&
+		KnownListingMarkets[market] && (currency == "STARS" || currency == "GRAM") &&
+		!listedAt.IsZero() && !priceChangedAt.IsZero() && !priceChangedAt.Before(listedAt)
+}
+
+// ListingCreatedPayload is the listing.created payload (§7.7).
+type ListingCreatedPayload struct {
+	GiftID         string    `json:"gift_id"`
+	Slug           string    `json:"slug"`
+	Num            uint32    `json:"num"`
+	Market         string    `json:"market"`
+	Currency       string    `json:"currency"`
+	PriceNative    string    `json:"price_native"`
+	ListedAt       time.Time `json:"listed_at"`
+	PriceChangedAt time.Time `json:"price_changed_at"`
+}
+
+func (p ListingCreatedPayload) Validate() error {
+	if !validListingBase(p.Slug, p.GiftID, p.Num, p.Market, p.Currency, p.ListedAt, p.PriceChangedAt) || !validPriceNative(p.PriceNative) {
+		return ErrInvalidPayload
+	}
+	return nil
+}
+
+// ListingPriceChangedPayload is the listing.price_changed payload (§7.7).
+type ListingPriceChangedPayload struct {
+	GiftID         string    `json:"gift_id"`
+	Slug           string    `json:"slug"`
+	Num            uint32    `json:"num"`
+	Market         string    `json:"market"`
+	Currency       string    `json:"currency"`
+	OldPriceNative *string   `json:"old_price_native"`
+	NewPriceNative string    `json:"new_price_native"`
+	ListedAt       time.Time `json:"listed_at"`
+	PriceChangedAt time.Time `json:"price_changed_at"`
+}
+
+func (p ListingPriceChangedPayload) Validate() error {
+	if !validListingBase(p.Slug, p.GiftID, p.Num, p.Market, p.Currency, p.ListedAt, p.PriceChangedAt) || !validPriceNative(p.NewPriceNative) {
+		return ErrInvalidPayload
+	}
+	if p.OldPriceNative != nil && !validPriceNative(*p.OldPriceNative) {
+		return ErrInvalidPayload
+	}
+	return nil
+}
+
+// Listing removal reasons.
+const (
+	ListingRemovedSold      = "sold"
+	ListingRemovedCancelled = "cancelled"
+	ListingRemovedExpired   = "expired"
+	ListingRemovedDelisted  = "delisted"
+)
+
+// ListingRemovedPayload is the listing.removed payload (§7.7). The last
+// observed price is carried when known and stays null when unavailable.
+type ListingRemovedPayload struct {
+	GiftID      string  `json:"gift_id"`
+	Slug        string  `json:"slug"`
+	Num         uint32  `json:"num"`
+	Market      string  `json:"market"`
+	Reason      string  `json:"reason"`
+	PriceNative *string `json:"price_native"`
+}
+
+func (p ListingRemovedPayload) Validate() error {
+	parsed, err := ids.ParseGiftSlug(p.Slug)
+	if err != nil || parsed.Num != p.Num || !positiveDecimal(p.GiftID) || !KnownListingMarkets[p.Market] {
+		return ErrInvalidPayload
+	}
+	switch p.Reason {
+	case ListingRemovedSold, ListingRemovedCancelled, ListingRemovedExpired, ListingRemovedDelisted:
+	default:
+		return ErrInvalidPayload
+	}
+	if p.PriceNative != nil && !validPriceNative(*p.PriceNative) {
+		return ErrInvalidPayload
+	}
+	return nil
+}
+
 func validText(value string) bool {
 	if strings.TrimSpace(value) == "" || !utf8.ValidString(value) || utf8.RuneCountInString(value) > 256 {
 		return false

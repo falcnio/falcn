@@ -79,6 +79,19 @@ func Parse(currency, decimal string) (Amount, error) {
 	return Amount{currency: c, minor: minor}, nil
 }
 
+// FromMinor builds an Amount from canonical integer minor units (for
+// example a PostgreSQL NUMERIC(38,0) price column read back as text).
+func FromMinor(currency, minor string) (Amount, error) {
+	c, err := ParseCurrency(currency)
+	if err != nil {
+		return Amount{}, err
+	}
+	if len(minor) == 0 || len(minor) > 38 || !digits(minor) || (len(minor) > 1 && minor[0] == '0') {
+		return Amount{}, errors.New("minor units must be canonical digits within 38 digits")
+	}
+	return Amount{currency: c, minor: minor}, nil
+}
+
 func digits(s string) bool {
 	if s == "" {
 		return false

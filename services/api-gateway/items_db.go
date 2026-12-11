@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/lib/pq"
+
+	"github.com/lochin-app/lochin/libs/money"
 )
 
 // DBItemSource reads projected collections/items from PostgreSQL. It is the
@@ -58,7 +60,78 @@ func (s *DBItemSource) Collection(ctx context.Context, id string) (CollectionDet
 	if err != nil {
 		return CollectionDetail{}, err
 	}
-	return collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection), nil
+	detail := collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection)
+	if err := s.attachCollectionListings(ctx, giftID, &detail); err != nil {
+		return CollectionDetail{}, err
+	}
+	return detail, nil
+}
+
+func marketName(id int) string {
+	switch id {
+	case 1:
+		return "telegram"
+	case 2:
+		return "fragment"
+	case 3:
+		return "getgems"
+	case 4:
+		return "mrkt"
+	case 5:
+		return "portals"
+	case 6:
+		return "tonnel"
+	default:
+		return "unknown"
+	}
+}
+
+func currencyName(id int) string {
+	switch id {
+	case 1:
+		return "STARS"
+	case 2:
+		return "GRAM"
+	default:
+		return ""
+	}
+}
+
+// attachCollectionListings fills listed_count and per-currency floors
+// (cheapest active listing per currency; absent currencies have no floor).
+func (s *DBItemSource) attachCollectionListings(ctx context.Context, giftID int64, detail *CollectionDetail) error {
+	var count int
+	if err := s.db.QueryRowContext(ctx, `
+		SELECT count(*) FROM listings l JOIN items i ON i.item_id=l.item_id
+		WHERE i.gift_id=$1 AND l.status=1`, giftID).Scan(&count); err != nil {
+		return err
+	}
+	detail.ListedCount = count
+	detail.Floors = []ListingFloor{}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT market, currency, price_text FROM (
+			SELECT l.market AS market, l.currency AS currency, l.price_native::text AS price_text,
+				ROW_NUMBER() OVER (PARTITION BY l.currency ORDER BY l.price_native ASC, l.market ASC) AS rn
+			FROM listings l JOIN items i ON i.item_id=l.item_id
+			WHERE i.gift_id=$1 AND l.status=1
+		) ranked WHERE rn=1 ORDER BY currency`, giftID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var market, currencyID int
+		var priceText string
+		if err := rows.Scan(&market, &currencyID, &priceText); err != nil {
+			return err
+		}
+		amount, err := money.FromMinor(currencyName(currencyID), priceText)
+		if err != nil {
+			return err
+		}
+		detail.Floors = append(detail.Floors, ListingFloor{Market: marketName(market), Price: amount})
+	}
+	return rows.Err()
 }
 
 func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, issued, total sql.NullInt64, tonCollection sql.NullString) CollectionDetail {
@@ -117,7 +190,11 @@ func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, lim
 			break
 		}
 		lastGiftID = giftID
-		page.Collections = append(page.Collections, collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection))
+		detail := collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection)
+		if err := s.attachCollectionListings(ctx, giftID, &detail); err != nil {
+			return CollectionPage{}, err
+		}
+		page.Collections = append(page.Collections, detail)
 	}
 	return page, rows.Err()
 }
@@ -193,9 +270,36 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 		v := offerMinStars.String
 		detail.OfferMinStars = &v
 	}
+	if err := s.attachCollectionListings(ctx, giftID, &detail.Collection); err != nil {
+		return ItemDetail{}, err
+	}
 	detail.Seq = uint64(lastSeq)
 	detail.CheckedAt = checkedAt
 	detail.UpdatedAt = updatedAt
+	detail.Listings = []ListingDetail{}
+	listingRows, err := s.db.QueryContext(ctx, `
+		SELECT market, currency, price_native::text, listed_at, price_changed_at
+		FROM listings WHERE item_id=$1 AND status=1 ORDER BY market ASC, price_native ASC`, itemID)
+	if err != nil {
+		return ItemDetail{}, err
+	}
+	defer listingRows.Close()
+	for listingRows.Next() {
+		var market, currencyID int
+		var priceText string
+		var listedAt, changedAt time.Time
+		if err := listingRows.Scan(&market, &currencyID, &priceText, &listedAt, &changedAt); err != nil {
+			return ItemDetail{}, err
+		}
+		amount, err := money.FromMinor(currencyName(currencyID), priceText)
+		if err != nil {
+			return ItemDetail{}, err
+		}
+		detail.Listings = append(detail.Listings, ListingDetail{Market: marketName(market), Price: amount, ListedAt: listedAt, PriceChangedAt: changedAt})
+	}
+	if err := listingRows.Err(); err != nil {
+		return ItemDetail{}, err
+	}
 	return detail, nil
 }
 
@@ -285,11 +389,15 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		  AND ($3::text[] IS NULL OR pa.name = ANY($3))
 		  AND ($4::text[] IS NULL OR ba.name = ANY($4))
 		  AND ($5::bigint IS NULL OR (i.gift_id, i.num) > ($5, $6))
+		  AND ($8::boolean IS NULL OR (($8) = EXISTS (
+				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1
+				  AND ($9::int[] IS NULL OR l.market = ANY($9)))))
 		ORDER BY i.gift_id, i.num LIMIT $7`
 	rows, err := s.db.QueryContext(ctx, query,
 		nullableInt64(q.CollectionGiftID),
 		nullableStrings(q.Models), nullableStrings(q.Patterns), nullableStrings(q.Backdrops),
-		nullableInt64(q.CursorGiftID), nullableUint32(q.CursorNum), q.Limit+1)
+		nullableInt64(q.CursorGiftID), nullableUint32(q.CursorNum), q.Limit+1,
+		nullableBool(q.Listed), nullableInts(q.MarketIDs))
 	if err != nil {
 		return ItemPage{}, err
 	}
@@ -336,6 +444,20 @@ func nullableUint32(v *uint32) any {
 }
 
 func nullableStrings(v []string) any {
+	if len(v) == 0 {
+		return nil
+	}
+	return pq.Array(v)
+}
+
+func nullableBool(v *bool) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+func nullableInts(v []int) any {
 	if len(v) == 0 {
 		return nil
 	}

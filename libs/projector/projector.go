@@ -38,10 +38,12 @@ func New(db *sql.DB) (*Projector, error) {
 }
 
 type pendingEvent struct {
-	seq       uint64
-	typ       string
-	eventTime interface{} // time.Time from pq
-	payload   []byte
+	seq        uint64
+	eventID    string
+	typ        string
+	eventTime  interface{} // time.Time from pq
+	ingestedAt interface{}
+	payload    []byte
 }
 
 // Apply processes up to limit events after the checkpoint in one transaction
@@ -71,7 +73,7 @@ func (p *Projector) Apply(ctx context.Context, limit int) (applied, skipped int,
 	}
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT seq, event_type, event_time, payload
+		SELECT seq, event_id, event_type, event_time, ingested_at, payload
 		FROM events WHERE seq > $1 ORDER BY seq LIMIT $2`, lastSeq, limit)
 	if err != nil {
 		return 0, 0, err
@@ -79,7 +81,7 @@ func (p *Projector) Apply(ctx context.Context, limit int) (applied, skipped int,
 	var batch []pendingEvent
 	for rows.Next() {
 		var r pendingEvent
-		if err := rows.Scan(&r.seq, &r.typ, &r.eventTime, &r.payload); err != nil {
+		if err := rows.Scan(&r.seq, &r.eventID, &r.typ, &r.eventTime, &r.ingestedAt, &r.payload); err != nil {
 			rows.Close()
 			return 0, 0, err
 		}
@@ -150,6 +152,12 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent) (b
 		return p.applyMinted(ctx, tx, r)
 	case "item.owner_changed":
 		return p.applyOwnerChanged(ctx, tx, r)
+	case "listing.created":
+		return p.applyListingCreated(ctx, tx, r)
+	case "listing.price_changed":
+		return p.applyListingPriceChanged(ctx, tx, r)
+	case "listing.removed":
+		return p.applyListingRemoved(ctx, tx, r)
 	default:
 		return false, nil
 	}
@@ -245,6 +253,132 @@ func (p *Projector) upsertAttribute(ctx context.Context, tx *sql.Tx, giftID int6
 		SELECT attr_id FROM attributes WHERE gift_id=$1 AND kind=$2 AND name=$3`,
 		giftID, kind, a.Name).Scan(&id)
 	return id, err
+}
+
+var marketIDs = map[string]int{
+	"telegram": 1, "fragment": 2, "getgems": 3, "mrkt": 4, "portals": 5, "tonnel": 6,
+}
+
+func currencyID(currency string) (int, bool) {
+	switch currency {
+	case "STARS":
+		return 1, true
+	case "GRAM":
+		return 2, true
+	}
+	return 0, false
+}
+
+func (p *Projector) listingItemID(ctx context.Context, tx *sql.Tx, giftID string, num uint32) (int64, bool, error) {
+	parsedGiftID, err := strconv.ParseInt(giftID, 10, 64)
+	if err != nil {
+		return 0, false, ErrInvalid
+	}
+	var itemID int64
+	err = tx.QueryRowContext(ctx, `SELECT item_id FROM items WHERE gift_id=$1 AND num=$2`, parsedGiftID, num).Scan(&itemID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, nil
+	}
+	return itemID, err == nil, err
+}
+
+func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+	var payload events.ListingCreatedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+		return false, ErrInvalid
+	}
+	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, nil
+	}
+	market, ok := marketIDs[payload.Market]
+	if !ok {
+		return false, ErrInvalid
+	}
+	currency, ok := currencyID(payload.Currency)
+	if !ok {
+		return false, ErrInvalid
+	}
+	res, err := tx.ExecContext(ctx, `
+		INSERT INTO listings (item_id, market, currency, price_native, status,
+			listed_at, price_changed_at, confirmed_at, source_event_id, last_seq)
+		VALUES ($1,$2,$3,$4,1,$5,$6,$7,$8,$9)
+		ON CONFLICT (item_id, market) WHERE status=1 DO NOTHING`,
+		itemID, market, currency, payload.PriceNative, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
+}
+
+func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+	var payload events.ListingPriceChangedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+		return false, ErrInvalid
+	}
+	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, nil
+	}
+	market, ok := marketIDs[payload.Market]
+	if !ok {
+		return false, ErrInvalid
+	}
+	currency, ok := currencyID(payload.Currency)
+	if !ok {
+		return false, ErrInvalid
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE listings SET price_native=$3, currency=$4, price_changed_at=$5,
+			confirmed_at=$6, last_seq=$7
+		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $7`,
+		itemID, market, payload.NewPriceNative, currency, payload.PriceChangedAt, r.ingestedAt, r.seq)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
+}
+
+func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+	var payload events.ListingRemovedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+		return false, ErrInvalid
+	}
+	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+	if err != nil {
+		return false, err
+	}
+	if !found {
+		return false, nil
+	}
+	market, ok := marketIDs[payload.Market]
+	if !ok {
+		return false, ErrInvalid
+	}
+	status := 3 // cancelled (also delisted)
+	switch payload.Reason {
+	case events.ListingRemovedSold:
+		status = 2
+	case events.ListingRemovedExpired:
+		status = 4
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE listings SET status=$3, last_seq=$4
+		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $4`,
+		itemID, market, status, r.seq)
+	if err != nil {
+		return false, err
+	}
+	affected, err := res.RowsAffected()
+	return affected > 0, err
 }
 
 func tierNumber(tier string) int {

@@ -1,0 +1,136 @@
+package projector
+
+import (
+	"context"
+	"database/sql"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	_ "github.com/lib/pq"
+
+	"github.com/lochin-app/lochin/libs/events"
+	"github.com/lochin-app/lochin/libs/eventstore"
+	"github.com/lochin-app/lochin/libs/normalize"
+	"github.com/lochin-app/lochin/libs/sources"
+)
+
+func uptr[T any](v T) *T { return &v }
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
+// 001-004 applied). Skipped elsewhere.
+func TestProjectorCatalogFlow(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+
+	collection := sources.Collection{GiftID: "5000000000000000001", Title: uptr("Fixture Bloom"), Issued: uptr(uint32(10)), Total: uptr(uint32(100))}
+	added, err := normalize.CollectionAdded(collection, observed, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, added, now); err != nil {
+		t.Fatal(err)
+	}
+	supplyNext := collection
+	supplyNext.Issued = uptr(uint32(11))
+	supply, err := normalize.SupplyChanged(collection, supplyNext, observed, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, supply, now); err != nil {
+		t.Fatal(err)
+	}
+	gift := sources.Gift{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "FixtureBloom-1", Num: 1,
+		Attributes: sources.Attributes{
+			Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: uptr(uint16(15))}, DocumentID: "6000000000000000001"},
+			Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+			Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: uptr(uint32(77)), Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+		},
+	}
+	minted, err := normalize.ItemMinted(gift, events.OriginUpgrade, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mintedSeq, _, err := store.Append(ctx, minted, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	applied, skipped, err := proj.Apply(ctx, 100)
+	if err != nil || applied != 3 || skipped != 0 {
+		t.Fatalf("apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+	var slugPrefix, generatedID sql.NullString
+	var issued, total sql.NullInt64
+	var itemLastSeq uint64
+	var ownerKind int
+	if err := db.QueryRowContext(ctx, `SELECT slug_prefix, id, issued, total FROM collections WHERE gift_id=$1`, 5000000000000000001).
+		Scan(&slugPrefix, &generatedID, &issued, &total); err != nil {
+		t.Fatal(err)
+	}
+	if !slugPrefix.Valid || slugPrefix.String != "FixtureBloom" || !issued.Valid || issued.Int64 != 11 || !total.Valid || total.Int64 != 100 {
+		t.Fatalf("collection row: prefix=%v id=%v issued=%v total=%v", slugPrefix, generatedID, issued, total)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT last_seq, owner_kind FROM items WHERE gift_id=$1 AND num=1`, 5000000000000000001).
+		Scan(&itemLastSeq, &ownerKind); err != nil {
+		t.Fatal(err)
+	}
+	if itemLastSeq != mintedSeq.Seq || ownerKind != 3 {
+		t.Fatalf("item last_seq=%d owner_kind=%d, want seq=%d hidden=3", itemLastSeq, ownerKind, mintedSeq.Seq)
+	}
+	var attrCount int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM attributes WHERE gift_id=$1`, 5000000000000000001).Scan(&attrCount); err != nil || attrCount != 3 {
+		t.Fatalf("attributes=%d err=%v", attrCount, err)
+	}
+
+	// Second run is a no-op: checkpoint already at the end.
+	applied, skipped, err = proj.Apply(ctx, 100)
+	if err != nil || applied != 0 || skipped != 0 {
+		t.Fatalf("replay apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+
+	// Owner change with slug + wallet updates the item once.
+	wallet := "0:" + strings.Repeat("3", 64)
+	ownerEvent, err := normalize.OwnerChanged(sources.Transfer{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "ton", Provider: "tonapi", ObservedAt: now},
+		TxHash: strings.Repeat("a", 64), LT: "99", Finality: events.Pending,
+		EventTime:         now.Add(-time.Second),
+		NFTAddress:        "0:" + strings.Repeat("1", 64),
+		CollectionAddress: "0:" + strings.Repeat("c", 64),
+		ToWallet:          &wallet,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Transfer-only events carry no slug; attach the known slug explicitly
+	// (as a future NFT-to-slug mapping step would) via payload rewrite is
+	// out of scope here, so this event must be skipped, not guessed.
+	if _, _, err := store.Append(ctx, ownerEvent, now); err != nil {
+		t.Fatal(err)
+	}
+	applied, skipped, err = proj.Apply(ctx, 100)
+	if err != nil || applied != 0 || skipped != 1 {
+		t.Fatalf("owner-skip apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+}

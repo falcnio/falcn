@@ -66,8 +66,9 @@ func TestTelegramFixtureCatalogAndObservedSlugs(t *testing.T) {
 			t.Fatal("fixture tombstone was lost")
 		}
 	}
-	report, err := coverage.Calculate(time.Now(), []coverage.Collection{{ID: "fixture-bloom", Issued: 3, KnownNums: known}})
-	if err != nil || report.Totals.Known != 3 || report.Totals.GapCount != 0 {
+	issued := uint32(3)
+	report, err := coverage.Calculate(time.Now(), []coverage.Collection{{ID: "fixture-bloom", Issued: &issued, KnownNums: known}})
+	if err != nil || report.Totals.Known == nil || *report.Totals.Known != 3 || report.Totals.GapCount == nil || *report.Totals.GapCount != 0 {
 		t.Fatal("burned item stopped counting as known")
 	}
 	_, err = client.Gift(t.Context(), "fixtureBloom-1")

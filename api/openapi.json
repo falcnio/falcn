@@ -918,11 +918,17 @@
                 "minimum": 0
               },
               "issued": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 0
               },
               "known": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 0
               },
               "coverage_ratio": {
@@ -934,7 +940,10 @@
                 "maximum": 1
               },
               "gap_count": {
-                "type": "integer",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 0
               }
             },
@@ -968,11 +977,17 @@
             "minLength": 1
           },
           "issued": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           },
           "known": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           },
           "coverage_ratio": {
@@ -984,7 +999,10 @@
             "maximum": 1
           },
           "gap_count": {
-            "type": "integer",
+            "type": [
+              "integer",
+              "null"
+            ],
             "minimum": 0
           },
           "last_full_reconcile_at": {

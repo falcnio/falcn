@@ -67,5 +67,37 @@ BEGIN
     RAISE EXCEPTION 'zero-price listing accepted';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
+
+  -- Durable event log: 003_events append_event sequence/dedupe/supersedes.
+  PERFORM append_event(repeat('c',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"7"}'::jsonb);
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> 1 THEN
+    RAISE EXCEPTION 'first event did not allocate seq 1';
+  END IF;
+  PERFORM append_event(repeat('c',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"7"}'::jsonb);
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> 1 THEN
+    RAISE EXCEPTION 'exact redelivery consumed a sequence number';
+  END IF;
+  BEGIN
+    PERFORM append_event(repeat('c',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"8"}'::jsonb);
+    RAISE EXCEPTION 'conflicting redelivery accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM append_event(repeat('d',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'final'::text,1::smallint,repeat('e',64)::text,'{"lt":"7"}'::jsonb);
+    RAISE EXCEPTION 'superseding an unsequenced event accepted';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
+  PERFORM append_event(repeat('d',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'final'::text,1::smallint,repeat('c',64)::text,'{"lt":"7"}'::jsonb);
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> 2 THEN
+    RAISE EXCEPTION 'final event did not allocate seq 2';
+  END IF;
+  BEGIN
+    PERFORM append_event(repeat('f',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'final'::text,1::smallint,repeat('c',64)::text,'{"lt":"7"}'::jsonb);
+    RAISE EXCEPTION 'second supersede of one pending event accepted';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> 2 THEN
+    RAISE EXCEPTION 'rejected append consumed a sequence number';
+  END IF;
 END $$;
 ROLLBACK;

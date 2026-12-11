@@ -81,6 +81,23 @@ func TestAccountCodeRequiresExactRequestedMasterchainBlock(t *testing.T) {
 	}
 }
 
+func TestFriendlyAddressVectors(t *testing.T) {
+	// First vector is the catalog known FixpriceSaleV3R3 address in both forms.
+	for raw, want := range map[string]string{
+		"0:949fe5fd5217b5124351847193f89c74cb9457e678fb301f568078bb734e3060": "EQCUn-X9Uhe1EkNRhHGT-Jx0y5RX5nj7MB9WgHi7c04wYNZw",
+		"0:" + strings.Repeat("a", 64):                                       "EQCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqseb",
+		"-1:" + strings.Repeat("a", 64):                                      "Ef-qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqjjT",
+	} {
+		got, err := friendlyAddress(raw)
+		if err != nil || got != want {
+			t.Errorf("friendlyAddress(%q) = %q err=%v, want %q", raw, got, err, want)
+		}
+	}
+	if _, err := friendlyAddress("EQCUn-X9Uhe1EkNRhHGT-Jx0y5RX5nj7MB9WgHi7c04wYNZw"); err == nil {
+		t.Fatal("friendly input accepted as canonical raw")
+	}
+}
+
 func TestCaptureCodeHasExactlyTwoBoundedReadsAndNoFallback(t *testing.T) {
 	client, _ := NewClient("synthetic_key_for_tests_only")
 	client.now = func() time.Time { return time.Date(2026, 12, 5, 0, 0, 0, 0, time.UTC) }
@@ -107,7 +124,7 @@ func TestCaptureCodeHasExactlyTwoBoundedReadsAndNoFallback(t *testing.T) {
 				var request map[string]any
 				body, _ := io.ReadAll(r.Body)
 				_ = json.Unmarshal(body, &request)
-				if len(request) != 2 || request["address"] != nftAddress() || request["seqno"] != float64(100) {
+				if len(request) != 2 || request["address"] != "EQCqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqseb" || request["seqno"] != float64(100) {
 					t.Fatal("missing exact account/height request context")
 				}
 				wire = codeWire(t)

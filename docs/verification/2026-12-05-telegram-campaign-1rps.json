@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "provider": "telegram",
+  "started_at": "2026-12-05T16:11:23Z",
+  "finished_at": "2026-12-05T16:21:53Z",
+  "client_layer": 233,
+  "schema_selection_sha256": "ab91ee9d4d538897cf06ab769b33b48a6d789273a522e0f3d3f4ec4ea9dc6d7e",
+  "fiat_registry_sha256": "cd19362b9e4b3517f27abfec96b4f6b944d38703702d994d0cadc41f86375e9a",
+  "machine": {
+    "os": "Windows",
+    "architecture": "AMD64",
+    "logical_cpus": 12
+  },
+  "session_count": 1,
+  "session_storage": "memory_only",
+  "logout": "confirmed",
+  "outcome": "completed",
+  "error_code": null,
+  "stop_method": null,
+  "wait_seconds": null,
+  "percentile_definition": "nearest_rank_successful_rpc_duration",
+  "safe_rate_rps": null,
+  "required_session_count": null,
+  "spike_a_complete": false,
+  "scope": "bounded_multi_collection_campaign",
+  "config": {
+    "rates_rps": [
+      1
+    ],
+    "stage_seconds": 600,
+    "collection_count": 5,
+    "items_per_collection": 2,
+    "resale_limit": 100,
+    "request_timeout_seconds": 15,
+    "max_source_calls": 606,
+    "max_callback_seconds": 696
+  },
+  "callback_seconds": 605.924925,
+  "discovery": {
+    "catalog_attempts": 1,
+    "resale_attempts": 5,
+    "resale_successes": 5
+  },
+  "stages": [
+    {
+      "target_rps": 1,
+      "elapsed_seconds": 600.002691,
+      "termination": "completed",
+      "attempts": 532,
+      "achieved_start_rps": 0.886528,
+      "minimum_start_gap_seconds": 1.000006,
+      "measurements": [
+        {
+          "method": "payments.getStarGifts",
+          "attempts": 133,
+          "successes": 133,
+          "errors": 0,
+          "first_start_seconds": 0.144945,
+          "last_start_seconds": 596.077218,
+          "success_latency_ms": {
+            "p50": 490.976,
+            "p95": 1291.932,
+            "p99": 2998.515,
+            "max": 3307.285
+          }
+        },
+        {
+          "method": "payments.getResaleStarGifts",
+          "attempts": 133,
+          "successes": 133,
+          "errors": 0,
+          "first_start_seconds": 1.149378,
+          "last_start_seconds": 597.090631,
+          "success_latency_ms": {
+            "p50": 994.46,
+            "p95": 2612.63,
+            "p99": 6208.841,
+            "max": 6549.821
+          }
+        },
+        {
+          "method": "payments.getUniqueStarGift",
+          "attempts": 133,
+          "successes": 133,
+          "errors": 0,
+          "first_start_seconds": 2.357433,
+          "last_start_seconds": 598.101379,
+          "success_latency_ms": {
+            "p50": 174.637,
+            "p95": 1158.767,
+            "p99": 4452.395,
+            "max": 4935.383
+          }
+        },
+        {
+          "method": "payments.getUniqueStarGiftValueInfo",
+          "attempts": 133,
+          "successes": 133,
+          "errors": 0,
+          "first_start_seconds": 3.366905,
+          "last_start_seconds": 599.110653,
+          "success_latency_ms": {
+            "p50": 164.436,
+            "p95": 890.267,
+            "p99": 1492.351,
+            "max": 1973.684
+          }
+        }
+      ]
+    }
+  ],
+  "workload": {
+    "selection": "catalog_order_resale_eligible",
+    "resale_offset": "first_page",
+    "resale_attributes_hash": 0,
+    "collection_count": 5,
+    "item_count": 10,
+    "resale_returned_min": 100,
+    "resale_returned_max": 100,
+    "full_attempts": 67,
+    "conditional_attempts": 66,
+    "measured_detail_items": 10,
+    "measured_value_items": 10,
+    "measured_resale_collections": 5
+  },
+  "source_calls": 538
+}

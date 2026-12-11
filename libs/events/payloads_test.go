@@ -1,0 +1,105 @@
+package events
+
+import (
+	"strings"
+	"testing"
+)
+
+func uint32p(v uint32) *uint32 { return &v }
+func uint16p(v uint16) *uint16 { return &v }
+func stringp(v string) *string { return &v }
+func rawAddr(c string) string  { return "0:" + strings.Repeat(c, 64) }
+
+func validMinted() ItemMintedPayload {
+	return ItemMintedPayload{
+		GiftID: "5000000000000000001", Slug: "FixtureBloom-1", Num: 1, Origin: OriginUpgrade,
+		Attributes: MintedAttributes{
+			Model:    MintedAttribute{Name: "Alpha", RarityPermille: uint16p(15), DocumentID: "6000000000000000001"},
+			Pattern:  MintedAttribute{Name: "Orbit", RarityTier: "rare", DocumentID: "6000000000000000002"},
+			Backdrop: MintedAttribute{Name: "Charcoal", RarityTier: "uncommon", BackdropID: uint32p(77), Colors: &MintedColors{"#2c2c2c", "#0b0b0b", "#4a4a4a", "#ffffff"}},
+		},
+	}
+}
+
+func TestSupplyChangedNullVersusZeroAndNoChange(t *testing.T) {
+	nullToZero := SupplyChangedPayload{GiftID: "1", NewIssued: uint32p(0), NewTotal: uint32p(0)}
+	if nullToZero.Validate() != nil {
+		t.Fatal("null-to-observed-zero transition rejected")
+	}
+	allNull := SupplyChangedPayload{GiftID: "1"}
+	if allNull.Validate() == nil {
+		t.Fatal("all-null supply accepted as a change")
+	}
+	zero := SupplyChangedPayload{GiftID: "1", OldIssued: uint32p(0), OldTotal: uint32p(0), NewIssued: uint32p(0), NewTotal: uint32p(5)}
+	if zero.Validate() != nil {
+		t.Fatal("observed zero supply rejected")
+	}
+	noChange := SupplyChangedPayload{GiftID: "1", OldIssued: uint32p(3), OldTotal: uint32p(9), NewIssued: uint32p(3), NewTotal: uint32p(9)}
+	if noChange.Validate() == nil {
+		t.Fatal("unchanged supply accepted as a change event")
+	}
+	badPair := SupplyChangedPayload{GiftID: "1", NewIssued: uint32p(10), NewTotal: uint32p(9)}
+	if badPair.Validate() == nil {
+		t.Fatal("issued above total accepted")
+	}
+	if (CollectionAddedPayload{GiftID: "01"}).Validate() == nil {
+		t.Fatal("noncanonical gift id accepted")
+	}
+	if (CollectionAddedPayload{GiftID: "1", Title: stringp(" ")}).Validate() == nil {
+		t.Fatal("blank title accepted")
+	}
+}
+
+func TestItemMintedPayloadRules(t *testing.T) {
+	if validMinted().Validate() != nil {
+		t.Fatal("valid minted payload rejected")
+	}
+	cases := map[string]func(*ItemMintedPayload){
+		"slug num mismatch": func(p *ItemMintedPayload) { p.Num = 2 },
+		"bad origin":        func(p *ItemMintedPayload) { p.Origin = "theft" },
+		"both rarities":     func(p *ItemMintedPayload) { p.Attributes.Model.RarityTier = "rare" },
+		"no rarity":         func(p *ItemMintedPayload) { p.Attributes.Pattern.RarityTier = "" },
+		"backdrop doc":      func(p *ItemMintedPayload) { p.Attributes.Backdrop.DocumentID = "7" },
+		"model backdrop id": func(p *ItemMintedPayload) { p.Attributes.Model.BackdropID = uint32p(1) },
+		"uppercase color":   func(p *ItemMintedPayload) { p.Attributes.Backdrop.Colors.Center = "#2C2C2C" },
+		"bad nft":           func(p *ItemMintedPayload) { p.NFTAddress = stringp("EQfriendly") },
+	}
+	for name, mutate := range cases {
+		payload := validMinted()
+		mutate(&payload)
+		if payload.Validate() == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}
+
+func TestOwnerChangedPayloadRules(t *testing.T) {
+	valid := OwnerChangedPayload{
+		NFTAddress: rawAddr("1"), CollectionAddress: rawAddr("c"),
+		FromWallet: stringp(rawAddr("2")), ToWallet: stringp(rawAddr("3")),
+		TxHash: strings.Repeat("a", 64), LT: "18446744073709551615", MsgIndex: 0,
+	}
+	if valid.Validate() != nil {
+		t.Fatal("valid owner-changed payload rejected")
+	}
+	noWallet := valid
+	noWallet.FromWallet, noWallet.ToWallet = nil, nil
+	if noWallet.Validate() == nil {
+		t.Fatal("wallet-less transfer accepted")
+	}
+	zeroLT := valid
+	zeroLT.LT = "0"
+	if zeroLT.Validate() == nil {
+		t.Fatal("zero logical time accepted")
+	}
+	upperTx := valid
+	upperTx.TxHash = strings.Repeat("A", 64)
+	if upperTx.Validate() == nil {
+		t.Fatal("uppercase tx hash accepted")
+	}
+	badSlug := valid
+	badSlug.Slug = stringp("not a slug")
+	if badSlug.Validate() == nil {
+		t.Fatal("malformed slug accepted")
+	}
+}

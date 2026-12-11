@@ -1,5 +1,6 @@
 *
 !go.mod
+!go.sum
 !api/
 !api/**
 !libs/
@@ -54,6 +55,8 @@
 !tests/recorded/ton-auction-capture/*.json
 !tests/recorded/ton-code/
 !tests/recorded/ton-code/*.json
+!tests/recorded/ton-getgems-code/
+!tests/recorded/ton-getgems-code/*.json
 !tests/fixtures/gift-discovery/
 !tests/fixtures/gift-discovery/*.json
 !tests/recorded/

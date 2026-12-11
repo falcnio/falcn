@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "repository": "https://github.com/ton-blockchain/abis",
+  "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+  "retrieved_at": "2026-12-11T15:28:07Z",
+  "files": [
+    {
+      "path": "info.toml",
+      "upstream_path": "data/fragment/info.toml",
+      "sha256": "1a20b51bd41c7fdb58880b60163365cac7a650d42566f4aa75759130518fefb7"
+    },
+    {
+      "path": "LICENSE.txt",
+      "upstream_path": "LICENSE",
+      "sha256": "f668e6538d3e3bddf985af87f9b74fd6da1784115395157ea2f70d6c7aab439d"
+    }
+  ],
+  "contracts": [
+    {
+      "name": "FragmentUsernameCollection",
+      "family": "username_collection",
+      "code_hashes": [
+        "4d4eb9bfa2b210d890833a712be244081fddadb07f031f361ea5cf7f1a130651"
+      ],
+      "types_path": "types/fragment_username_collection.types.tolk"
+    },
+    {
+      "name": "FragmentNumbersCollection",
+      "family": "number_collection",
+      "code_hashes": [
+        "88410c220f822181668269ce83eb9cc0d3b39c21999c8b55de03360a20e7c282"
+      ],
+      "types_path": "types/fragment_numbers_collection.types.tolk"
+    },
+    {
+      "name": "FragmentUsernameItem",
+      "family": "username_item",
+      "code_hashes": [
+        "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca"
+      ],
+      "types_path": "types/fragment_username_item.types.tolk"
+    },
+    {
+      "name": "FragmentNumbersItem",
+      "family": "number_item",
+      "code_hashes": [
+        "5b092991650fbc48b3288b08acc7677b22e4c25d48458c56d2a17f23e806b6b4"
+      ],
+      "types_path": "types/fragment_numbers_item.types.tolk"
+    }
+  ],
+  "scope": "catalog-reference-only",
+  "deployment_verified": false
+}

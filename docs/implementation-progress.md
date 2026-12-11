@@ -1512,3 +1512,27 @@ See the [decision records](decisions/0001-foundation.md).
   evidence doc. Next move: projector + collections nullability decision
   (migration 004) to connect the durable log to current state/coverage, or
   Spike C media — owner picks next.
+
+## Catalog projector checkpoint — 2026-12-11
+
+- Prior batch (Spike A closure, event core, Spike B catalogs/live matches,
+  durable log, Spike D gate) was committed in separate slices, merged via
+  PR #11 after green Windows/Ubuntu/platform CI (including a fix commit for
+  the Dockerfile go.sum copy, LF pin digests, and Go 1.26.12 for current
+  govulncheck findings). Work continues on `codex/event-projector`.
+- Migration `004_collections_nullable_facts` makes observed collection
+  facts (id/slug_prefix/title/issued/total) nullable; shape/range checks
+  remain for present values. See [ADR 0031](decisions/0031-catalog-projector.md).
+- `libs/projector` applies events in one transaction with its checkpoint:
+  collection added/supply changed upserts (nulls preserved, deterministic
+  `gift-<id>`), minted items with attribute upserts and observed slug
+  prefix, owner-changed only with slug+wallet (transfer-only skipped, never
+  guessed); other families skipped but checkpoint-advanced.
+- Verification: local vet/tests pass (integration env-gated); on the server
+  the disposable-DB integration test passed (append via eventstore →
+  project → assert rows → idempotent replay → slug-less owner event
+  skipped) after fixing a Postgres parameter-type deduction issue, and
+  `check-foundation.sh` passed on existing (001–004) and fresh databases.
+- Deferred: remaining projections, shadow versions, streaming batches,
+  live wiring, coverage projection from items state (next slice candidate
+  together with the first coverage query over projected state).

@@ -1637,3 +1637,29 @@ See the [decision records](decisions/0001-foundation.md).
   share, sustained budgets), Spike E legal/durable custody, Spike F
   teardown. Next move candidate: Spike F competitive teardown (desk
   research, unblocks positioning) or resale listing adapter extraction.
+
+## Spike F competitive teardown checkpoint — 2026-12-11
+
+- Media slice merged via PR #16 (178e10f). Continued on
+  `codex/spike-f-teardown`. Inspected Gift Asset's actual OpenAPI spec
+  (`giftasset.gifts/openapi.json`, 100,163 B, SHA-256 recorded in evidence)
+  and repo DOCS.md — 41 gift-only operations, X-API-Key auth, zero
+  component schemas. See [evidence](verification/2026-12-11-spike-f-teardown.md)
+  and [ADR 0036](decisions/0036-competitive-positioning.md). Spec/docs temp
+  copies deleted after analysis; hashes retained in evidence.
+- Findings: strengths are batch floor resolution, per-provider price/sales
+  reconciliation, deals, analytics indexes, component media files, and
+  username-based user inventories. Absent from spec: generic faceted
+  search, usernames/+888, coverage endpoint, Memory/as_of/snapshots,
+  changefeed/webhooks/streaming, cursor pagination, per-field freshness
+  (only per-gift `last_updated_at`), exact-money strings (float examples).
+- Positioning (ADR 0036): Lochin's core remains completeness, Memory,
+  any-combination search, multi-asset scope, exact money,
+  freshness/provenance, partner plane. Phase 1 keeps floors/prices first;
+  analytics indexes are later product work; username owner lookup needs
+  privacy review before any parity.
+- No code changes. Remaining Phase 0: Spike B remainders (layout decoding,
+  P2P source, on-chain share, sustained budgets), Spike E (legal
+  sign-off, durable custody/broker, brand checks), Phase 0 exit gate.
+  Next move candidate: resale listing adapter extraction (produces real
+  Listing DTOs) or Spike E durable custody design.

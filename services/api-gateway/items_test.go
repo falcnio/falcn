@@ -9,7 +9,19 @@ import (
 	"testing"
 )
 
-type fakeItemSource struct{ lastQuery ItemQuery }
+type fakeItemSource struct {
+	lastQuery  ItemQuery
+	lastSearch SearchQuery
+}
+
+func (f *fakeItemSource) Search(_ context.Context, q SearchQuery) (SearchResult, error) {
+	f.lastSearch = q
+	return SearchResult{
+		Items:  []ItemSummary{{Slug: "FixtureBloom-1", ID: 7, Num: 1, GiftID: "5000000000000000001", Model: "Alpha", Pattern: "Orbit", Backdrop: "Charcoal"}},
+		Total:  1,
+		Facets: []FacetResult{{Field: "model", Values: []FacetValue{{Value: "Alpha", Count: 1}}}},
+	}, nil
+}
 
 func (f *fakeItemSource) Ready(context.Context) error { return nil }
 func (f *fakeItemSource) IndexSeq(context.Context) (uint64, error) {
@@ -93,6 +105,25 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 		// Empty value is treated as absent by URL parsing here; documented.
 		t.Logf("empty model param status=%d", w.Code)
 	}
+	// Search DSL over the fake source.
+	searchBody := `{"where":{"and":[{"model":{"in":["Alpha","Bravo"]}},{"listed":{"eq":true}}]},"facets":[{"field":"model","limit":10}],"sort":[{"field":"listing.price_usd","dir":"asc"}],"page":{"limit":10}}`
+	searchReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(searchBody))
+	searchReq.Header.Set("Content-Type", "application/json")
+	searchW := httptest.NewRecorder()
+	s.ServeHTTP(searchW, searchReq)
+	if searchW.Code != 200 || !strings.Contains(searchW.Body.String(), "FixtureBloom-1") {
+		t.Fatalf("search: %d %s", searchW.Code, searchW.Body.String())
+	}
+	if fake.lastSearch.SortField != "price" || len(fake.lastSearch.Facets) != 1 {
+		t.Fatalf("search query not captured: %+v", fake.lastSearch)
+	}
+	badReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(`{"where":{"bogus":{"eq":"x"}}}`))
+	badW := httptest.NewRecorder()
+	s.ServeHTTP(badW, badReq)
+	if badW.Code != 400 {
+		t.Fatalf("bad search field: %d %s", badW.Code, badW.Body.String())
+	}
+
 	// No source connected: honest 503.
 	plain := New(Options{})
 	for _, path := range []string{"/v1/collections", "/v1/collections/x", "/v1/items", "/v1/items/X-1"} {

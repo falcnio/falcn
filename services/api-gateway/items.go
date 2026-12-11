@@ -141,6 +141,7 @@ type ItemSource interface {
 	Collections(context.Context, *int64, int) (CollectionPage, error)
 	Item(context.Context, string) (ItemDetail, error)
 	Items(context.Context, ItemQuery) (ItemPage, error)
+	Search(context.Context, SearchQuery) (SearchResult, error)
 	IndexSeq(context.Context) (uint64, error)
 }
 

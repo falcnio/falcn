@@ -594,6 +594,19 @@
         }
       }
     },
+    "/v1/items:search": {
+      "post": {
+        "operationId": "searchItems",
+        "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.price_native/num).",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchRequest"}}}},
+        "responses": {
+          "200": {"description": "Search result page with facets.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResult"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}": {
       "get": {
         "operationId": "getItem",
@@ -1234,6 +1247,46 @@
           "price": {"$ref": "#/components/schemas/Money"}
         },
         "required": ["market", "price"]
+      },
+      "SearchRequest": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "where": {"type": "object"},
+          "facets": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "sort": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "page": {"type": "object", "additionalProperties": true}
+        }
+      },
+      "FacetValue": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "value": {"type": "string"},
+          "count": {"type": "integer", "minimum": 0},
+          "floors": {"type": "array", "items": {"$ref": "#/components/schemas/ListingFloor"}}
+        },
+        "required": ["value", "count", "floors"]
+      },
+      "FacetResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {"type": "string"},
+          "values": {"type": "array", "items": {"$ref": "#/components/schemas/FacetValue"}}
+        },
+        "required": ["field", "values"]
+      },
+      "SearchResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ItemSummary"}},
+          "total": {"type": "integer", "minimum": 0},
+          "facets": {"type": "array", "items": {"$ref": "#/components/schemas/FacetResult"}},
+          "next_cursor": {"type": ["string", "null"]}
+        },
+        "required": ["items", "total", "facets", "next_cursor"]
       },
       "Problem": {
         "type": "object",

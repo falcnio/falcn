@@ -64,6 +64,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/collections", s.collectionsList)
 	s.mux.HandleFunc("GET /v1/collections/{id}", s.collectionDetail)
 	s.mux.HandleFunc("GET /v1/items", s.itemsList)
+	s.mux.HandleFunc("POST /v1/items:search", s.itemsSearch)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/schema", s.schema)
 	s.mux.HandleFunc("GET /metrics", s.prometheus)
@@ -80,7 +81,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items":
+	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search":
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/collections/") && !strings.Contains(strings.TrimPrefix(path, "/v1/collections/"), "/") {

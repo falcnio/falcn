@@ -18,6 +18,70 @@ import (
 
 func uptr[T any](v T) *T { return &v }
 
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations 001-004 applied).
+func TestProjectorNameFlow(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	wallet := "0:" + strings.Repeat("9", 64)
+	price := "500000000000"
+	gram := "GRAM"
+	appendName := func(p events.NameStateChangedPayload) {
+		event, err := normalize.NameStateChanged(p, "ton", observed, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, event, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendName(events.NameStateChangedPayload{Kind: "username", Value: "alice_1", ToState: "auction", PriceNative: &price, Currency: &gram})
+	appendName(events.NameStateChangedPayload{Kind: "number", Value: "88812345678", ToState: "owned", OwnerWallet: &wallet})
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var state int
+	var owner sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT state, owner_wallet FROM names WHERE kind=2 AND value='88812345678'`).Scan(&state, &owner); err != nil {
+		t.Fatal(err)
+	}
+	if state != 4 || !owner.Valid || owner.String != wallet {
+		t.Fatalf("number row state=%d owner=%v", state, owner)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT state FROM names WHERE kind=1 AND value='alice_1'`).Scan(&state); err != nil || state != 2 {
+		t.Fatalf("username row state=%d err=%v, want auction=2", state, err)
+	}
+	// Transition auction -> owned with wallet applies once.
+	appendName(events.NameStateChangedPayload{Kind: "username", Value: "alice_1", FromState: func() *string { s := "auction"; return &s }(), ToState: "owned", OwnerWallet: &wallet})
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	var priceAfter sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT state, price_native::text FROM names WHERE kind=1 AND value='alice_1'`).Scan(&state, &priceAfter); err != nil {
+		t.Fatal(err)
+	}
+	if state != 4 || priceAfter.Valid {
+		t.Fatalf("username after transition state=%d price=%v, want owned=4 null price", state, priceAfter)
+	}
+}
+
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
 // 001-004 applied).
 func TestProjectorListingFlow(t *testing.T) {
@@ -218,5 +282,46 @@ func TestProjectorCatalogFlow(t *testing.T) {
 	applied, skipped, err = proj.Apply(ctx, 100)
 	if err != nil || applied != 0 || skipped != 1 {
 		t.Fatalf("owner-skip apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+
+	// Slug-less transfers resolve through the item's NFT address once the
+	// item is minted with that address: a fresh transfer applies by lookup.
+	gift2 := gift
+	gift2.Slug = "FixtureBloom-2"
+	gift2.Num = 2
+	nftAddress := "0:" + strings.Repeat("1", 64)
+	gift2.NFTAddress = &nftAddress
+	minted2, err := normalize.ItemMinted(gift2, events.OriginUpgrade, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, minted2, now); err != nil {
+		t.Fatal(err)
+	}
+	transfer2, err := normalize.OwnerChanged(sources.Transfer{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "ton", Provider: "toncenter", ObservedAt: now},
+		TxHash: strings.Repeat("b", 64), LT: "100", Finality: events.Pending,
+		EventTime:         now.Add(-time.Second),
+		NFTAddress:        nftAddress,
+		CollectionAddress: "0:" + strings.Repeat("c", 64),
+		ToWallet:          &wallet,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, transfer2, now); err != nil {
+		t.Fatal(err)
+	}
+	applied, skipped, err = proj.Apply(ctx, 100)
+	if err != nil || applied != 2 || skipped != 0 {
+		t.Fatalf("nft-resolved apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+	var ownerKind2 int
+	var ownerWallet sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT owner_kind, owner_wallet FROM items WHERE gift_id=$1 AND num=2`, 5000000000000000001).Scan(&ownerKind2, &ownerWallet); err != nil {
+		t.Fatal(err)
+	}
+	if ownerKind2 != 2 || !ownerWallet.Valid || ownerWallet.String != wallet {
+		t.Fatalf("item2 owner kind=%d wallet=%v, want ton_wallet %s", ownerKind2, ownerWallet, wallet)
 	}
 }

@@ -9,7 +9,48 @@ import (
 	"testing"
 )
 
-type fakeItemSource struct{ lastQuery ItemQuery }
+type fakeItemSource struct {
+	lastQuery  ItemQuery
+	lastSearch SearchQuery
+}
+
+func (f *fakeItemSource) CollectionAttributes(_ context.Context, id string, _ string) (CollectionAttributes, error) {
+	if id != "gift-5000000000000000001" {
+		return CollectionAttributes{}, ErrNotFound
+	}
+	return CollectionAttributes{CollectionID: id, Attributes: []AttributeStat{{Kind: "model", Name: "Alpha", ItemCount: 1, ListedCount: 0, Floors: []ListingFloor{}}}}, nil
+}
+
+func (f *fakeItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetResult, error) {
+	result := BatchGetResult{Requested: len(slugs), Entries: []BatchGetEntry{}}
+	for _, slug := range slugs {
+		item, err := f.Item(ctx, slug)
+		if err != nil {
+			result.Entries = append(result.Entries, BatchGetEntry{Slug: slug})
+			continue
+		}
+		result.Found++
+		copied := item
+		result.Entries = append(result.Entries, BatchGetEntry{Slug: slug, Item: &copied})
+	}
+	return result, nil
+}
+
+func (f *fakeItemSource) History(_ context.Context, slug string, _ uint64, _ int) (HistoryPage, error) {
+	if slug != "FixtureBloom-1" {
+		return HistoryPage{}, ErrNotFound
+	}
+	return HistoryPage{Slug: slug, Events: []HistoryEvent{{Seq: 9, EventType: "item.minted"}}}, nil
+}
+
+func (f *fakeItemSource) Search(_ context.Context, q SearchQuery) (SearchResult, error) {
+	f.lastSearch = q
+	return SearchResult{
+		Items:  []ItemSummary{{Slug: "FixtureBloom-1", ID: 7, Num: 1, GiftID: "5000000000000000001", Model: "Alpha", Pattern: "Orbit", Backdrop: "Charcoal"}},
+		Total:  1,
+		Facets: []FacetResult{{Field: "model", Values: []FacetValue{{Value: "Alpha", Count: 1}}}},
+	}, nil
+}
 
 func (f *fakeItemSource) Ready(context.Context) error { return nil }
 func (f *fakeItemSource) IndexSeq(context.Context) (uint64, error) {
@@ -93,6 +134,45 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 		// Empty value is treated as absent by URL parsing here; documented.
 		t.Logf("empty model param status=%d", w.Code)
 	}
+	// Search DSL over the fake source.
+	searchBody := `{"where":{"and":[{"model":{"in":["Alpha","Bravo"]}},{"listed":{"eq":true}}]},"facets":[{"field":"model","limit":10}],"sort":[{"field":"listing.price_usd","dir":"asc"}],"page":{"limit":10}}`
+	searchReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(searchBody))
+	searchReq.Header.Set("Content-Type", "application/json")
+	searchW := httptest.NewRecorder()
+	s.ServeHTTP(searchW, searchReq)
+	if searchW.Code != 200 || !strings.Contains(searchW.Body.String(), "FixtureBloom-1") {
+		t.Fatalf("search: %d %s", searchW.Code, searchW.Body.String())
+	}
+	if fake.lastSearch.SortField != "price" || len(fake.lastSearch.Facets) != 1 {
+		t.Fatalf("search query not captured: %+v", fake.lastSearch)
+	}
+	badReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(`{"where":{"bogus":{"eq":"x"}}}`))
+	badW := httptest.NewRecorder()
+	s.ServeHTTP(badW, badReq)
+	if badW.Code != 400 {
+		t.Fatalf("bad search field: %d %s", badW.Code, badW.Body.String())
+	}
+
+	// Extra endpoints over the fake source.
+	if w := getItems(s, "/v1/collections/gift-5000000000000000001/attributes?kind=model"); w.Code != 200 || !strings.Contains(w.Body.String(), "Alpha") {
+		t.Fatalf("attributes: %d %s", w.Code, w.Body.String())
+	}
+	if w := getItems(s, "/v1/collections/gift-5000000000000000001/attributes?kind=bogus"); w.Code != 400 {
+		t.Fatalf("bad kind: %d", w.Code)
+	}
+	batchReq := httptest.NewRequest(http.MethodPost, "/v1/items:batchGet", strings.NewReader(`{"slugs":["FixtureBloom-1","Nope-9"]}`))
+	batchW := httptest.NewRecorder()
+	s.ServeHTTP(batchW, batchReq)
+	if batchW.Code != 200 || !strings.Contains(batchW.Body.String(), `"found":1`) {
+		t.Fatalf("batchGet: %d %s", batchW.Code, batchW.Body.String())
+	}
+	if w := getItems(s, "/v1/items/FixtureBloom-1/history"); w.Code != 200 || !strings.Contains(w.Body.String(), "item.minted") {
+		t.Fatalf("history: %d %s", w.Code, w.Body.String())
+	}
+	if w := getItems(s, "/v1/items/Nope-9/history"); w.Code != 404 {
+		t.Fatalf("missing history item: %d", w.Code)
+	}
+
 	// No source connected: honest 503.
 	plain := New(Options{})
 	for _, path := range []string{"/v1/collections", "/v1/collections/x", "/v1/items", "/v1/items/X-1"} {

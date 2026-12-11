@@ -99,11 +99,20 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 		t.Fatalf("non-matching model page=%+v err=%v", page, err)
 	}
 	collections, err := source.Collections(ctx, nil, 10)
-	if err != nil || len(collections.Collections) != 1 {
-		t.Fatalf("collections=%+v err=%v", collections, err)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if collections.Collections[0].ListedCount != 0 || len(collections.Collections[0].Floors) != 0 {
-		t.Fatalf("pre-listing collection=%+v", collections.Collections[0])
+	var seeded *CollectionDetail
+	for i := range collections.Collections {
+		if collections.Collections[i].GiftID == collection.GiftID {
+			seeded = &collections.Collections[i]
+		}
+	}
+	if seeded == nil {
+		t.Fatalf("seeded collection missing from %+v", collections)
+	}
+	if seeded.ListedCount != 0 || len(seeded.Floors) != 0 {
+		t.Fatalf("pre-listing collection=%+v", seeded)
 	}
 
 	// Listing projection: created event → item listings, floors, filters.
@@ -127,6 +136,11 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
 	}
+	if item.Media == nil || item.Media.Status != "hotlink" ||
+		item.Media.PosterURL != "https://nft.fragment.com/gift/itemsbloom-1.webp" ||
+		item.Media.LottieURL != "https://nft.fragment.com/gift/itemsbloom-1.lottie.json" {
+		t.Fatalf("media=%+v", item.Media)
+	}
 	collectionDetail, err := source.Collection(ctx, "ItemsBloom")
 	if err != nil {
 		t.Fatal(err)
@@ -135,17 +149,76 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 		t.Fatalf("collection floors=%+v", collectionDetail)
 	}
 	listedTrue := true
-	page, err = source.Items(ctx, ItemQuery{Listed: &listedTrue, Limit: 10})
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedTrue, Limit: 10})
 	if err != nil || len(page.Items) != 1 {
 		t.Fatalf("listed=true page=%+v err=%v", page, err)
 	}
 	listedFalse := false
-	page, err = source.Items(ctx, ItemQuery{Listed: &listedFalse, Limit: 10})
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedFalse, Limit: 10})
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("listed=false page=%+v err=%v", page, err)
 	}
-	page, err = source.Items(ctx, ItemQuery{Listed: &listedTrue, MarketIDs: []int{4}, Limit: 10})
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedTrue, MarketIDs: []int{4}, Limit: 10})
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("market-filtered page=%+v err=%v", page, err)
+	}
+
+	// Search DSL: model + listed, price-sorted, disjunctive model facet.
+	result, err := source.Search(ctx, SearchQuery{
+		Where: &BoolNode{Op: "and", Nodes: []*BoolNode{
+			{Op: "leaf", Leaf: &Leaf{Field: "model", Op: "in", Values: []string{"Alpha", "Bravo"}}},
+			{Op: "leaf", Leaf: &Leaf{Field: "listed", Op: "eq", Values: []string{"true"}}},
+			{Op: "leaf", Leaf: &Leaf{Field: "listing.price_native", Op: "gte", Values: []string{"100000"}}},
+		}},
+		Facets:    []FacetRequest{{Field: "model", Limit: 10}, {Field: "market", Limit: 10}},
+		SortField: "price",
+		Limit:     10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 1 || len(result.Items) != 1 || result.Items[0].Slug != "ItemsBloom-1" {
+		t.Fatalf("search result=%+v", result)
+	}
+	if len(result.Facets) != 2 || len(result.Facets[0].Values) != 1 || result.Facets[0].Values[0].Value != "Alpha" || result.Facets[0].Values[0].Count != 1 {
+		t.Fatalf("model facet=%+v", result.Facets)
+	}
+	if len(result.Facets[0].Values[0].Floors) != 1 || result.Facets[0].Values[0].Floors[0].Price.Decimal() != "140000" {
+		t.Fatalf("model facet floors=%+v", result.Facets[0].Values[0].Floors)
+	}
+	if len(result.Facets[1].Values) != 1 || result.Facets[1].Values[0].Value != "telegram" {
+		t.Fatalf("market facet=%+v", result.Facets[1])
+	}
+	// Unknown collection in search is a 404 error, not an empty page.
+	_, err = source.Search(ctx, SearchQuery{Where: &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"nope"}}}, Limit: 10})
+	if err == nil {
+		t.Fatal("unknown collection search accepted")
+	}
+
+	// Collection attributes with counts/floors, batchGet, and history.
+	attrs, err := source.CollectionAttributes(ctx, "ItemsBloom", "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(attrs.Attributes) != 1 || attrs.Attributes[0].Name != "Alpha" || attrs.Attributes[0].ItemCount != 1 ||
+		attrs.Attributes[0].ListedCount != 1 || len(attrs.Attributes[0].Floors) != 1 ||
+		attrs.Attributes[0].Floors[0].Price.Decimal() != "140000" {
+		t.Fatalf("attributes=%+v", attrs)
+	}
+	batch, err := source.BatchGet(ctx, []string{"ItemsBloom-1", "Nope-9"})
+	if err != nil || batch.Found != 1 || len(batch.Entries) != 2 || batch.Entries[0].Item == nil || batch.Entries[1].Item != nil {
+		t.Fatalf("batch=%+v err=%v", batch, err)
+	}
+	history, err := source.History(ctx, "ItemsBloom-1", 0, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	foundMinted, foundListing := false, false
+	for _, e := range history.Events {
+		foundMinted = foundMinted || e.EventType == "item.minted"
+		foundListing = foundListing || e.EventType == "listing.created"
+	}
+	if !foundMinted || !foundListing {
+		t.Fatalf("history missing events: %+v", history.Events)
 	}
 }

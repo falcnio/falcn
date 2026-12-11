@@ -158,6 +158,8 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent) (b
 		return p.applyListingPriceChanged(ctx, tx, r)
 	case "listing.removed":
 		return p.applyListingRemoved(ctx, tx, r)
+	case "name.state_changed":
+		return p.applyNameState(ctx, tx, r)
 	default:
 		return false, nil
 	}
@@ -381,6 +383,61 @@ func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendi
 	return affected > 0, err
 }
 
+func nameStateID(state string) int {
+	switch state {
+	case "available":
+		return 1
+	case "auction":
+		return 2
+	case "for_sale":
+		return 3
+	case "assigned":
+		return 5
+	default: // owned
+		return 4
+	}
+}
+
+func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+	var payload events.NameStateChangedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+		return false, ErrInvalid
+	}
+	kind := 1
+	if payload.Kind == events.NameNumber {
+		kind = 2
+	}
+	var currencyValue any
+	if payload.Currency != nil {
+		id, ok := currencyID(*payload.Currency)
+		if !ok {
+			return false, ErrInvalid
+		}
+		currencyValue = id
+	}
+	var price any
+	if payload.PriceNative != nil {
+		price = *payload.PriceNative
+	}
+	var endsAt any
+	if payload.AuctionEndsAt != nil {
+		endsAt = *payload.AuctionEndsAt
+	}
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO names (kind, value, nft_address, state, owner_wallet, price_native, currency, auction_ends_at, last_seq, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+		ON CONFLICT (kind, value) DO UPDATE SET
+			nft_address=COALESCE(EXCLUDED.nft_address, names.nft_address),
+			state=EXCLUDED.state, owner_wallet=EXCLUDED.owner_wallet,
+			price_native=EXCLUDED.price_native, currency=EXCLUDED.currency,
+			auction_ends_at=EXCLUDED.auction_ends_at, last_seq=EXCLUDED.last_seq,
+			updated_at=EXCLUDED.updated_at
+		WHERE EXCLUDED.last_seq > names.last_seq`,
+		kind, payload.Value, nullableString(payload.NFTAddress), nameStateID(payload.ToState),
+		nullableString(payload.OwnerWallet), price, currencyValue, endsAt, r.seq, r.eventTime)
+	return err == nil, err
+}
+
 func tierNumber(tier string) int {
 	switch tier {
 	case "uncommon":
@@ -400,20 +457,41 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
 		return false, ErrInvalid
 	}
-	if payload.Slug == nil || payload.ToWallet == nil {
-		// Transfer-only observations cannot be attributed to a slug yet;
-		// skipping is honest (no guessed mapping).
+	if payload.ToWallet == nil {
 		return false, nil
 	}
-	slug, err := ids.ParseGiftSlug(*payload.Slug)
-	if err != nil {
-		return false, ErrInvalid
+	var giftID int64
+	var num uint32
+	if payload.Slug != nil {
+		slug, err := ids.ParseGiftSlug(*payload.Slug)
+		if err != nil {
+			return false, ErrInvalid
+		}
+		err = tx.QueryRowContext(ctx, `SELECT gift_id FROM collections WHERE slug_prefix=$1`, slug.Prefix).Scan(&giftID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		num = slug.Num
+	} else {
+		// Transfer-only observations resolve through the item's NFT address
+		// (recorded at mint). No index-based mapping is guessed: unknown
+		// addresses skip.
+		err := tx.QueryRowContext(ctx, `SELECT gift_id, num FROM items WHERE nft_address=$1`, payload.NFTAddress).Scan(&giftID, &num)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
 			last_seq=$4, checked_at=$5, updated_at=$5
-		WHERE gift_id=(SELECT gift_id FROM collections WHERE slug_prefix=$1) AND num=$2 AND last_seq < $4`,
-		slug.Prefix, slug.Num, *payload.ToWallet, r.seq, r.eventTime)
+		WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
+		giftID, num, *payload.ToWallet, r.seq, r.eventTime)
 	if err != nil {
 		return false, err
 	}

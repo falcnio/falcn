@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -39,6 +40,16 @@ func main() {
 		return
 	}
 	options := gateway.Options{Logger: logger}
+	// API keys (comma-separated LOCHIN_API_KEYS, env only — never logged).
+	// When unset, data routes stay open in foundation/dev mode.
+	for _, key := range strings.Split(os.Getenv("LOCHIN_API_KEYS"), ",") {
+		if key = strings.TrimSpace(key); key != "" {
+			options.APIKeys = append(options.APIKeys, key)
+		}
+	}
+	if len(options.APIKeys) > 0 {
+		logger.Info("api key auth enabled", "keys", len(options.APIKeys))
+	}
 	// Coverage is served only from a connected projection. Without
 	// LOCHIN_DATABASE_URL the gateway stays in foundation mode and coverage
 	// honestly returns 503; a configured but unreachable database likewise
@@ -56,6 +67,9 @@ func main() {
 				}
 				if itemSource, sourceErr := gateway.NewDBItemSource(db); sourceErr == nil {
 					options.Items = itemSource
+				}
+				if nameSource, sourceErr := gateway.NewDBNameSource(db); sourceErr == nil {
+					options.Names = nameSource
 				}
 			} else {
 				logger.Warn("coverage database unreachable; coverage disabled", "error", pingErr)

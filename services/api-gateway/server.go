@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -35,8 +36,14 @@ type Options struct {
 	Coverage       CoverageSource
 	EnableCoverage bool
 	Items          ItemSource
-	Logger         *slog.Logger
-	Now            func() time.Time
+	Names          NameSource
+	// APIKeys, when non-empty, requires X-API-Key on data routes with
+	// per-key in-memory rate limiting (burst/rate below; defaults 20/10s).
+	APIKeys       []string
+	RateBurst     int
+	RatePerSecond float64
+	Logger        *slog.Logger
+	Now           func() time.Time
 }
 
 type Server struct {
@@ -45,6 +52,14 @@ type Server struct {
 	metrics    metrics
 	started    time.Time
 	schemaETag string
+	keyDigests [][32]byte
+	limitMu    sync.Mutex
+	buckets    map[string]*tokenBucket
+}
+
+type tokenBucket struct {
+	tokens float64
+	last   time.Time
 }
 
 func New(options Options) *Server {
@@ -54,17 +69,37 @@ func New(options Options) *Server {
 	if options.Logger == nil {
 		options.Logger = slog.Default()
 	}
+	if options.RateBurst <= 0 {
+		options.RateBurst = 20
+	}
+	if options.RatePerSecond <= 0 {
+		options.RatePerSecond = 10
+	}
 	hash := sha256.Sum256(api.OpenAPI)
-	s := &Server{options: options, mux: http.NewServeMux(), started: options.Now(), schemaETag: `"` + hex.EncodeToString(hash[:]) + `"`}
+	s := &Server{options: options, mux: http.NewServeMux(), started: options.Now(), schemaETag: `"` + hex.EncodeToString(hash[:]) + `"`, buckets: make(map[string]*tokenBucket)}
+	for _, key := range options.APIKeys {
+		if key != "" {
+			s.keyDigests = append(s.keyDigests, sha256.Sum256([]byte(key)))
+		}
+	}
 	s.metrics.requests = make(map[metricKey]uint64)
+	s.mux.HandleFunc("GET /{$}", s.webApp)
 	s.mux.HandleFunc("GET /health/live", s.live)
 	s.mux.HandleFunc("GET /health/ready", s.ready)
 	s.mux.HandleFunc("GET /v1/status", s.status)
 	s.mux.HandleFunc("GET /v1/coverage", s.coverage)
 	s.mux.HandleFunc("GET /v1/collections", s.collectionsList)
 	s.mux.HandleFunc("GET /v1/collections/{id}", s.collectionDetail)
+	s.mux.HandleFunc("GET /v1/collections/{id}/attributes", s.collectionAttributes)
 	s.mux.HandleFunc("GET /v1/items", s.itemsList)
+	s.mux.HandleFunc("POST /v1/items:search", s.itemsSearch)
+	s.mux.HandleFunc("POST /v1/items:batchGet", s.itemsBatchGet)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
+	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
+	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
+	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
+	s.mux.HandleFunc("GET /v1/numbers", s.namesList)
+	s.mux.HandleFunc("GET /v1/numbers/{number}", s.nameDetail)
 	s.mux.HandleFunc("GET /v1/schema", s.schema)
 	s.mux.HandleFunc("GET /metrics", s.prometheus)
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
@@ -80,14 +115,22 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items":
+	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/usernames", "/v1/numbers":
 		return true
 	}
-	if strings.HasPrefix(path, "/v1/collections/") && !strings.Contains(strings.TrimPrefix(path, "/v1/collections/"), "/") {
+	if strings.HasPrefix(path, "/v1/usernames/") || strings.HasPrefix(path, "/v1/numbers/") {
 		return true
 	}
-	if strings.HasPrefix(path, "/v1/items/") && !strings.Contains(strings.TrimPrefix(path, "/v1/items/"), "/") {
+	if strings.HasPrefix(path, "/v1/collections/") {
+		rest := strings.TrimPrefix(path, "/v1/collections/")
+		return !strings.Contains(rest, "/") || (strings.HasSuffix(rest, "/attributes") && strings.Count(rest, "/") == 1)
+	}
+	if path == "/v1/items:batchGet" {
 		return true
+	}
+	if strings.HasPrefix(path, "/v1/items/") {
+		rest := strings.TrimPrefix(path, "/v1/items/")
+		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history")
 	}
 	return false
 }
@@ -141,7 +184,59 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		s.metrics.record(route, tracked.status, time.Since(started))
 	}()
+	if !s.authorize(tracked, r) {
+		return
+	}
 	s.mux.ServeHTTP(tracked, r)
+}
+
+// authorize enforces API keys (when configured) and per-key rate limiting
+// on data routes. Health/schema stay public. Returns false when a problem
+// response was already written.
+func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
+	if len(s.keyDigests) == 0 {
+		return true
+	}
+	switch r.URL.Path {
+	case "/health/live", "/health/ready", "/v1/schema":
+		return true
+	}
+	digest := sha256.Sum256([]byte(r.Header.Get("X-API-Key")))
+	matched := false
+	for _, candidate := range s.keyDigests {
+		if subtle.ConstantTimeCompare(digest[:], candidate[:]) == 1 {
+			matched = true
+		}
+	}
+	if !matched {
+		s.problem(w, 401, "UNAUTHORIZED", "A valid API key is required.")
+		return false
+	}
+	keyID := hex.EncodeToString(digest[:])
+	s.limitMu.Lock()
+	bucket, ok := s.buckets[keyID]
+	now := time.Now()
+	if !ok {
+		bucket = &tokenBucket{tokens: float64(s.options.RateBurst), last: now}
+		s.buckets[keyID] = bucket
+	}
+	elapsed := now.Sub(bucket.last).Seconds()
+	if elapsed > 0 {
+		bucket.tokens += elapsed * s.options.RatePerSecond
+		if bucket.tokens > float64(s.options.RateBurst) {
+			bucket.tokens = float64(s.options.RateBurst)
+		}
+		bucket.last = now
+	}
+	if bucket.tokens < 1 {
+		s.limitMu.Unlock()
+		w.Header().Set("Retry-After", "1")
+		s.problem(w, 429, "RATE_LIMITED", "Rate limit exceeded for this API key.")
+		return false
+	}
+	bucket.tokens--
+	s.limitMu.Unlock()
+	return true
 }
 
 func (s *Server) live(w http.ResponseWriter, _ *http.Request) {

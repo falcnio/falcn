@@ -81,6 +81,25 @@ type ItemFlags struct {
 	HasTheme bool `json:"has_theme"`
 }
 
+// MediaHotlink exposes upstream composed renders (ADR 0035): hotlink mode
+// only until licensing clears. Nothing is mirrored or transformed.
+type MediaHotlink struct {
+	Status    string `json:"status"`
+	PosterURL string `json:"poster_url"`
+	LottieURL string `json:"lottie_url"`
+	Credit    string `json:"credit"`
+}
+
+func hotlinkMedia(slug string) MediaHotlink {
+	lower := strings.ToLower(slug)
+	return MediaHotlink{
+		Status:    "hotlink",
+		PosterURL: "https://nft.fragment.com/gift/" + lower + ".webp",
+		LottieURL: "https://nft.fragment.com/gift/" + lower + ".lottie.json",
+		Credit:    "Gift artwork © Telegram and issuers",
+	}
+}
+
 type ItemDetail struct {
 	AssetType     string           `json:"asset_type"`
 	Slug          string           `json:"slug"`
@@ -92,6 +111,7 @@ type ItemDetail struct {
 	State         string           `json:"state"`
 	NFTAddress    *string          `json:"nft_address"`
 	Flags         ItemFlags        `json:"flags"`
+	Media         *MediaHotlink    `json:"media"`
 	Listings      []ListingDetail  `json:"listings"`
 	OfferMinStars *string          `json:"offer_min_stars"`
 	Seq           uint64           `json:"seq"`
@@ -136,11 +156,13 @@ type ItemQuery struct {
 
 // ItemSource reads projected catalog/item state.
 type ItemSource interface {
+	ExtraSource
 	Ready(context.Context) error
 	Collection(context.Context, string) (CollectionDetail, error)
 	Collections(context.Context, *int64, int) (CollectionPage, error)
 	Item(context.Context, string) (ItemDetail, error)
 	Items(context.Context, ItemQuery) (ItemPage, error)
+	Search(context.Context, SearchQuery) (SearchResult, error)
 	IndexSeq(context.Context) (uint64, error)
 }
 

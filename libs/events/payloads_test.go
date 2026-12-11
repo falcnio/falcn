@@ -109,6 +109,37 @@ func TestListingPayloadRules(t *testing.T) {
 	}
 }
 
+func TestNameStateChangedPayloadRules(t *testing.T) {
+	price := "500"
+	wallet := rawAddr("9")
+	valid := NameStateChangedPayload{Kind: NameUsername, Value: "alice_1", ToState: "auction", PriceNative: &price, Currency: stringp("GRAM"), OwnerWallet: &wallet}
+	if valid.Validate() != nil {
+		t.Fatal("valid username payload rejected")
+	}
+	number := NameStateChangedPayload{Kind: NameNumber, Value: "88812345678", ToState: "available"}
+	if number.Validate() != nil {
+		t.Fatal("valid number payload rejected")
+	}
+	for _, mutate := range []func(*NameStateChangedPayload){
+		func(p *NameStateChangedPayload) { p.Value = "Alice" },
+		func(p *NameStateChangedPayload) { p.Value = "1alice" },
+		func(p *NameStateChangedPayload) { p.ToState = "sold" },
+		func(p *NameStateChangedPayload) { p.Currency = nil },
+		func(p *NameStateChangedPayload) { p.Kind = "зеркало" },
+	} {
+		bad := valid
+		mutate(&bad)
+		if bad.Validate() == nil {
+			t.Fatalf("invalid payload accepted: %+v", bad)
+		}
+	}
+	badNumber := number
+	badNumber.Value = "+888123"
+	if badNumber.Validate() == nil {
+		t.Fatal("plus-prefixed number accepted as canonical")
+	}
+}
+
 func TestOwnerChangedPayloadRules(t *testing.T) {
 	valid := OwnerChangedPayload{
 		NFTAddress: rawAddr("1"), CollectionAddress: rawAddr("c"),

@@ -1,0 +1,163 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+)
+
+// Phase 1 v0 extra item endpoints (plan section 11): collection attributes
+// with counts/floors, batchGet, and per-item event history from the durable
+// log. All read projected state only; nothing is fabricated.
+
+type AttributeStat struct {
+	Kind        string            `json:"kind"`
+	Name        string            `json:"name"`
+	Rarity      RarityDetail      `json:"rarity"`
+	Colors      map[string]string `json:"colors,omitempty"`
+	BackdropID  *uint32           `json:"backdrop_id,omitempty"`
+	DocumentID  *string           `json:"document_id,omitempty"`
+	ItemCount   int               `json:"item_count"`
+	ListedCount int               `json:"listed_count"`
+	Floors      []ListingFloor    `json:"floors"`
+}
+
+type CollectionAttributes struct {
+	CollectionID string          `json:"collection_id"`
+	Attributes   []AttributeStat `json:"attributes"`
+}
+
+type BatchGetEntry struct {
+	Slug string      `json:"slug"`
+	Item *ItemDetail `json:"item"`
+}
+
+type BatchGetResult struct {
+	Requested int             `json:"requested"`
+	Found     int             `json:"found"`
+	Entries   []BatchGetEntry `json:"entries"`
+}
+
+type HistoryEvent struct {
+	Seq        uint64          `json:"seq"`
+	EventID    string          `json:"event_id"`
+	EventType  string          `json:"event_type"`
+	EventTime  time.Time       `json:"event_time"`
+	IngestedAt time.Time       `json:"ingested_at"`
+	Source     string          `json:"source"`
+	Finality   string          `json:"finality"`
+	Payload    json.RawMessage `json:"payload"`
+}
+
+type HistoryPage struct {
+	Slug       string         `json:"slug"`
+	Events     []HistoryEvent `json:"events"`
+	NextCursor *string        `json:"next_cursor"`
+}
+
+// ExtraSource is implemented by the same backing store as ItemSource.
+type ExtraSource interface {
+	CollectionAttributes(context.Context, string, string) (CollectionAttributes, error)
+	BatchGet(context.Context, []string) (BatchGetResult, error)
+	History(context.Context, string, uint64, int) (HistoryPage, error)
+}
+
+func (s *Server) collectionAttributes(w http.ResponseWriter, r *http.Request) {
+	source, ok := s.itemsSource()
+	if !ok {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
+		return
+	}
+	kind := r.URL.Query().Get("kind")
+	switch kind {
+	case "", "model", "pattern", "backdrop":
+	default:
+		s.problem(w, 400, "VALIDATION_FAILED", "kind must be model, pattern or backdrop.")
+		return
+	}
+	result, err := source.CollectionAttributes(r.Context(), r.PathValue("id"), kind)
+	if errors.Is(err, ErrNotFound) {
+		s.problem(w, 404, "COLLECTION_NOT_FOUND", "Collection not found.")
+		return
+	}
+	if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Collection projection is unavailable.")
+		return
+	}
+	s.withIndexSeq(w, r, source)
+	s.json(w, 200, result)
+}
+
+func (s *Server) itemsBatchGet(w http.ResponseWriter, r *http.Request) {
+	source, ok := s.itemsSource()
+	if !ok {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
+		return
+	}
+	var body struct {
+		Slugs []string `json:"slugs"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil || len(body.Slugs) == 0 || len(body.Slugs) > 500 {
+		s.problem(w, 400, "VALIDATION_FAILED", "slugs must contain 1..500 entries.")
+		return
+	}
+	for _, slug := range body.Slugs {
+		if slug == "" || len(slug) > 256 {
+			s.problem(w, 400, "VALIDATION_FAILED", "Invalid slug in batch.")
+			return
+		}
+	}
+	result, err := source.BatchGet(r.Context(), body.Slugs)
+	if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is unavailable.")
+		return
+	}
+	s.withIndexSeq(w, r, source)
+	s.json(w, 200, result)
+}
+
+func (s *Server) itemHistory(w http.ResponseWriter, r *http.Request) {
+	source, ok := s.itemsSource()
+	if !ok {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
+		return
+	}
+	slug := r.PathValue("slug")
+	if _, err := source.Item(r.Context(), slug); errors.Is(err, ErrNotFound) {
+		s.problem(w, 404, "ITEM_NOT_FOUND", "Item not found.")
+		return
+	} else if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is unavailable.")
+		return
+	}
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 200 {
+			s.problem(w, 400, "VALIDATION_FAILED", "limit must be between 1 and 200.")
+			return
+		}
+		limit = parsed
+	}
+	var afterSeq uint64
+	if raw := r.URL.Query().Get("cursor"); raw != "" {
+		parsed, err := strconv.ParseUint(raw, 10, 64)
+		if err != nil {
+			s.problem(w, 400, "VALIDATION_FAILED", "Invalid cursor.")
+			return
+		}
+		afterSeq = parsed
+	}
+	page, err := source.History(r.Context(), slug, afterSeq, limit)
+	if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "History projection is unavailable.")
+		return
+	}
+	s.withIndexSeq(w, r, source)
+	s.json(w, 200, page)
+}

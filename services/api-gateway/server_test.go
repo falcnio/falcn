@@ -80,6 +80,51 @@ func TestCoverageFeatureGateAndSourceFailure(t *testing.T) {
 	}
 }
 
+func TestAPIKeyAuthAndRateLimit(t *testing.T) {
+	s := New(Options{APIKeys: []string{"test-key-alpha"}, RateBurst: 2, RatePerSecond: 0.1, Items: &fakeItemSource{}})
+	keyed := func(path, key string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		if key != "" {
+			req.Header.Set("X-API-Key", key)
+		}
+		s.ServeHTTP(w, req)
+		return w
+	}
+	if w := keyed("/v1/items", ""); w.Code != 401 || strings.Contains(w.Body.String(), "test-key") {
+		t.Fatalf("missing key: %d %s", w.Code, w.Body.String())
+	}
+	if w := keyed("/v1/items", "wrong"); w.Code != 401 {
+		t.Fatalf("wrong key: %d", w.Code)
+	}
+	// Public routes stay open.
+	if w := keyed("/health/live", ""); w.Code != 200 {
+		t.Fatalf("liveness blocked: %d", w.Code)
+	}
+	if w := keyed("/v1/schema", ""); w.Code != 200 {
+		t.Fatalf("schema blocked: %d", w.Code)
+	}
+	// Burst of 2 passes, third immediate request is rate limited.
+	if w := keyed("/v1/items", "test-key-alpha"); w.Code != 200 {
+		t.Fatalf("first keyed: %d %s", w.Code, w.Body.String())
+	}
+	if w := keyed("/v1/items", "test-key-alpha"); w.Code != 200 {
+		t.Fatalf("second keyed: %d", w.Code)
+	}
+	w := keyed("/v1/items", "test-key-alpha")
+	if w.Code != 429 || w.Header().Get("Retry-After") == "" || !strings.Contains(w.Body.String(), "RATE_LIMITED") {
+		t.Fatalf("rate limited: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func TestWebAppRootServesEmbeddedPage(t *testing.T) {
+	s := New(Options{})
+	w := request(s, "GET", "/")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(w.Body.String(), "Lochin") || !strings.Contains(w.Body.String(), "/v1/collections") {
+		t.Fatalf("web root: %d %s", w.Code, strings.TrimSpace(w.Body.String())[:80])
+	}
+}
+
 func TestSchemaConditionalRequestsAndMethods(t *testing.T) {
 	s := New(Options{})
 	w := request(s, "GET", "/v1/schema")

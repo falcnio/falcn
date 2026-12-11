@@ -1721,3 +1721,24 @@ See the [decision records](decisions/0001-foundation.md).
   fresh disposable DBs (shared-DB test-isolation failures diagnosed as
   parallel-package DB sharing and fixed in tests). Workstation disk hit
   0 bytes free mid-session; cache trim/temp cleanup restored ~3 GB.
+
+## Phase 1 platform checkpoint — 2026-12-11
+
+- Phase 0 merged via PR #19 (98a6b04) after green CI; full re-verification
+  on merged main passed locally and on the dedicated server (Go
+  vet/test/race, 210 Python contracts, foundation checks; Typesense bench
+  volume wiped and container restored healthy after the stalled 12M
+  import). Phase 0 exit remains assessed partially met (see
+  [assessment](verification/2026-12-11-phase0-assessment.md)); owner
+  corrected scope back to Phase 0 first, then Phase 1.
+- This branch (rebased onto merged main) carries the Phase 1 platform
+  slices built earlier and parked locally: resale snapshot diffing,
+  projector NFT-address transfer resolution, search DSL with disjunctive
+  facets/floors, collection attributes + batchGet + item history, names
+  projection + read API, hotlink media fields, API-key auth + rate
+  limiting, daily snapshot CLI, embedded web client.
+- Explicitly not Phase 1-complete: live backfill of top-20 collections,
+  production pollers (Telegram/TON), Typesense adapter implementation,
+  facet/floor read models at universe scale, and deployment operations.
+  Those remain Phase 1/2 operational work; the platform code paths are
+  exercised end-to-end (eventstore → projector → API) on disposable DBs.

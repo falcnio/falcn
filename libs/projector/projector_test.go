@@ -219,4 +219,45 @@ func TestProjectorCatalogFlow(t *testing.T) {
 	if err != nil || applied != 0 || skipped != 1 {
 		t.Fatalf("owner-skip apply: applied=%d skipped=%d err=%v", applied, skipped, err)
 	}
+
+	// Slug-less transfers resolve through the item's NFT address once the
+	// item is minted with that address: a fresh transfer applies by lookup.
+	gift2 := gift
+	gift2.Slug = "FixtureBloom-2"
+	gift2.Num = 2
+	nftAddress := "0:" + strings.Repeat("1", 64)
+	gift2.NFTAddress = &nftAddress
+	minted2, err := normalize.ItemMinted(gift2, events.OriginUpgrade, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, minted2, now); err != nil {
+		t.Fatal(err)
+	}
+	transfer2, err := normalize.OwnerChanged(sources.Transfer{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "ton", Provider: "toncenter", ObservedAt: now},
+		TxHash: strings.Repeat("b", 64), LT: "100", Finality: events.Pending,
+		EventTime:         now.Add(-time.Second),
+		NFTAddress:        nftAddress,
+		CollectionAddress: "0:" + strings.Repeat("c", 64),
+		ToWallet:          &wallet,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, transfer2, now); err != nil {
+		t.Fatal(err)
+	}
+	applied, skipped, err = proj.Apply(ctx, 100)
+	if err != nil || applied != 2 || skipped != 0 {
+		t.Fatalf("nft-resolved apply: applied=%d skipped=%d err=%v", applied, skipped, err)
+	}
+	var ownerKind2 int
+	var ownerWallet sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT owner_kind, owner_wallet FROM items WHERE gift_id=$1 AND num=2`, 5000000000000000001).Scan(&ownerKind2, &ownerWallet); err != nil {
+		t.Fatal(err)
+	}
+	if ownerKind2 != 2 || !ownerWallet.Valid || ownerWallet.String != wallet {
+		t.Fatalf("item2 owner kind=%d wallet=%v, want ton_wallet %s", ownerKind2, ownerWallet, wallet)
+	}
 }

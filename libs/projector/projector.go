@@ -400,20 +400,41 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
 		return false, ErrInvalid
 	}
-	if payload.Slug == nil || payload.ToWallet == nil {
-		// Transfer-only observations cannot be attributed to a slug yet;
-		// skipping is honest (no guessed mapping).
+	if payload.ToWallet == nil {
 		return false, nil
 	}
-	slug, err := ids.ParseGiftSlug(*payload.Slug)
-	if err != nil {
-		return false, ErrInvalid
+	var giftID int64
+	var num uint32
+	if payload.Slug != nil {
+		slug, err := ids.ParseGiftSlug(*payload.Slug)
+		if err != nil {
+			return false, ErrInvalid
+		}
+		err = tx.QueryRowContext(ctx, `SELECT gift_id FROM collections WHERE slug_prefix=$1`, slug.Prefix).Scan(&giftID)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+		num = slug.Num
+	} else {
+		// Transfer-only observations resolve through the item's NFT address
+		// (recorded at mint). No index-based mapping is guessed: unknown
+		// addresses skip.
+		err := tx.QueryRowContext(ctx, `SELECT gift_id, num FROM items WHERE nft_address=$1`, payload.NFTAddress).Scan(&giftID, &num)
+		if errors.Is(err, sql.ErrNoRows) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
 	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
 			last_seq=$4, checked_at=$5, updated_at=$5
-		WHERE gift_id=(SELECT gift_id FROM collections WHERE slug_prefix=$1) AND num=$2 AND last_seq < $4`,
-		slug.Prefix, slug.Num, *payload.ToWallet, r.seq, r.eventTime)
+		WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
+		giftID, num, *payload.ToWallet, r.seq, r.eventTime)
 	if err != nil {
 		return false, err
 	}

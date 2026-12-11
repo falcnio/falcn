@@ -1,0 +1,208 @@
+// Package normalize converts validated source observations into canonical
+// events (§5.3 normalizer, §7.7 event catalog). It consumes the closed
+// sources DTOs only: observations that fail validation are rejected, never
+// repaired, and no raw source payload is copied into an event.
+package normalize
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/lochin-app/lochin/libs/events"
+	"github.com/lochin-app/lochin/libs/sources"
+)
+
+var (
+	// ErrNoEvent means the observation changed nothing (for example an
+	// unchanged supply pair); callers must not sequence anything for it.
+	ErrNoEvent = errors.New("observation produces no event")
+	// ErrUnsupported means the observation cannot become this event family
+	// yet (for example a burned gift presented as a mint).
+	ErrUnsupported = errors.New("observation is not this event family")
+)
+
+func build(envelope events.Envelope, payload any) (events.Event, error) {
+	if err := envelopeFields(envelope); err != nil {
+		return events.Event{}, err
+	}
+	data, err := json.Marshal(payload)
+	if err != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	event := events.Event{Envelope: envelope, Payload: data}
+	if err := events.ValidatePayload(event.Payload); err != nil {
+		return events.Event{}, err
+	}
+	return event, nil
+}
+
+// envelopeFields checks the pre-sequence fields that Envelope.Validate cannot
+// check until a Sequencer assigns Seq/PrevSeq.
+func envelopeFields(e events.Envelope) error {
+	if e.EventID == "" || !events.KnownType(e.EventType) {
+		return events.ErrInvalidPayload
+	}
+	if e.AssetType != events.Gift && e.AssetType != events.Username && e.AssetType != events.Number {
+		return events.ErrInvalidPayload
+	}
+	if e.Finality != events.Pending && e.Finality != events.Final {
+		return events.ErrInvalidPayload
+	}
+	if e.SchemaVersion != 1 || e.Source == "" {
+		return events.ErrInvalidPayload
+	}
+	if e.EventTime.IsZero() || e.IngestedAt.IsZero() || e.EventTime.After(e.IngestedAt) {
+		return errors.New("invalid event timestamps")
+	}
+	return nil
+}
+
+func telegramEnvelope(eventType, key string, observedAt time.Time) (events.Envelope, error) {
+	id, err := events.ID("telegram", key)
+	if err != nil {
+		return events.Envelope{}, events.ErrInvalidPayload
+	}
+	return events.Envelope{
+		EventID: id, EventType: eventType, AssetType: events.Gift,
+		EventTime: observedAt, IngestedAt: observedAt,
+		Source: "telegram", Finality: events.Final, SchemaVersion: 1,
+	}, nil
+}
+
+// CollectionAdded builds catalog.collection_added from one observed collection.
+// Re-observing the same collection yields the same event_id, so sequencing is
+// idempotent. observedAt is the catalog observation time.
+func CollectionAdded(c sources.Collection, observedAt, now time.Time) (events.Event, error) {
+	if c.Validate() != nil || observedAt.IsZero() || observedAt.After(now) {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	envelope, err := telegramEnvelope("catalog.collection_added", "catalog.collection_added:"+c.GiftID, observedAt)
+	if err != nil {
+		return events.Event{}, err
+	}
+	payload := events.CollectionAddedPayload{GiftID: c.GiftID, Title: c.Title}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}
+
+// SupplyChanged builds catalog.supply_changed from the previous and current
+// observations of one collection. It returns ErrNoEvent when issued and total
+// are unchanged (including null-to-null), so polls that observe no change
+// append nothing to the log.
+func SupplyChanged(previous, current sources.Collection, observedAt, now time.Time) (events.Event, error) {
+	if previous.Validate() != nil || current.Validate() != nil || previous.GiftID != current.GiftID ||
+		observedAt.IsZero() || observedAt.After(now) {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	payload := events.SupplyChangedPayload{
+		GiftID:    current.GiftID,
+		OldIssued: previous.Issued, NewIssued: current.Issued,
+		OldTotal: previous.Total, NewTotal: current.Total,
+	}
+	if equalUint32Ptr(payload.OldIssued, payload.NewIssued) && equalUint32Ptr(payload.OldTotal, payload.NewTotal) {
+		return events.Event{}, ErrNoEvent
+	}
+	if err := payload.Validate(); err != nil {
+		return events.Event{}, err
+	}
+	key := fmt.Sprintf("catalog.supply_changed:%s:%s:%s:%s:%s", payload.GiftID,
+		optUint32(payload.OldIssued), optUint32(payload.NewIssued), optUint32(payload.OldTotal), optUint32(payload.NewTotal))
+	envelope, err := telegramEnvelope("catalog.supply_changed", key, observedAt)
+	if err != nil {
+		return events.Event{}, err
+	}
+	return build(envelope, payload)
+}
+
+func equalUint32Ptr(a, b *uint32) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func optUint32(value *uint32) string {
+	if value == nil {
+		return "-"
+	}
+	return fmt.Sprint(*value)
+}
+
+// ItemMinted builds item.minted from one observed gift. A burned gift is not a
+// mint and is rejected as ErrUnsupported. The gift DTO carries no owner facts,
+// so the payload carries none either.
+func ItemMinted(g sources.Gift, origin string, now time.Time) (events.Event, error) {
+	if g.Validate(now) != nil {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	if g.Burned {
+		return events.Event{}, ErrUnsupported
+	}
+	envelope, err := telegramEnvelope("item.minted", "item.minted:"+g.Slug, g.ObservedAt)
+	if err != nil {
+		return events.Event{}, err
+	}
+	payload := events.ItemMintedPayload{
+		GiftID: g.GiftID, Slug: g.Slug, Num: g.Num, NFTAddress: g.NFTAddress, Origin: origin,
+		Attributes: events.MintedAttributes{
+			Model:    mintAttribute(g.Attributes.Model),
+			Pattern:  mintAttribute(g.Attributes.Pattern),
+			Backdrop: mintAttribute(g.Attributes.Backdrop),
+		},
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}
+
+func mintAttribute(a sources.Attribute) events.MintedAttribute {
+	out := events.MintedAttribute{
+		Name: a.Name, RarityPermille: a.Rarity.Permille, RarityTier: a.Rarity.Tier,
+		DocumentID: a.DocumentID, BackdropID: a.BackdropID,
+	}
+	if a.Colors != nil {
+		out.Colors = &events.MintedColors{Center: a.Colors.Center, Edge: a.Colors.Edge, Pattern: a.Colors.Pattern, Text: a.Colors.Text}
+	}
+	return out
+}
+
+// OwnerChanged builds item.owner_changed from one chain transfer observation.
+// The event_id is the provider-independent transfer observation id, so a
+// TonAPI/Toncenter failover redelivery deduplicates and the pending/final pair
+// stays distinct, with the final event superseding the pending one. Slug is
+// null until a general NFT-to-slug mapping exists.
+func OwnerChanged(t sources.Transfer, now time.Time) (events.Event, error) {
+	if t.Validate(now) != nil {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	id, err := t.ObservationID()
+	if err != nil {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	envelope := events.Envelope{
+		EventID: id, EventType: "item.owner_changed", AssetType: events.Gift,
+		EventTime: t.EventTime, IngestedAt: t.ObservedAt,
+		Source: "ton", Finality: t.Finality, SchemaVersion: 1,
+	}
+	if t.Finality == events.Final {
+		supersedes, err := t.SupersedesID()
+		if err != nil || supersedes == "" {
+			return events.Event{}, sources.ErrInvalidObservation
+		}
+		envelope.Supersedes = supersedes
+	}
+	payload := events.OwnerChangedPayload{
+		NFTAddress: t.NFTAddress, CollectionAddress: t.CollectionAddress,
+		FromWallet: t.FromWallet, ToWallet: t.ToWallet,
+		TxHash: t.TxHash, LT: t.LT, MsgIndex: t.MsgIndex,
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}

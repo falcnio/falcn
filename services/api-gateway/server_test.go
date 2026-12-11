@@ -97,7 +97,10 @@ func TestAPIKeyAuthAndRateLimit(t *testing.T) {
 	if w := keyed("/v1/items", "wrong"); w.Code != 401 {
 		t.Fatalf("wrong key: %d", w.Code)
 	}
-	// Public routes stay open.
+	// Public routes stay open (web shell carries no data; its API calls need the key).
+	if w := keyed("/", ""); w.Code != 200 {
+		t.Fatalf("web root blocked: %d", w.Code)
+	}
 	if w := keyed("/health/live", ""); w.Code != 200 {
 		t.Fatalf("liveness blocked: %d", w.Code)
 	}

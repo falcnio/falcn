@@ -1,0 +1,889 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:lochin:ton-fixprice-capture:v1",
+  "title": "Provider block-bound numeric fixprice sale getter facts",
+  "description": "No bidder/storage or cryptographic proof. Go also validates block/file-hash equality, uint120 bounds, catalog integrity, timestamps and snapshot digests.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "dataset": {
+      "enum": [
+        "synthetic-ton-fixprice-capture-v1",
+        "recorded-ton-fixprice-capture-v1"
+      ]
+    },
+    "privacy": {
+      "const": "block-bound-fixprice-numeric-facts-only-v1"
+    },
+    "snapshot": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/CodeBundle"
+        },
+        "getter": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "block": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "workchain": {
+                      "const": -1
+                    },
+                    "shard": {
+                      "const": "-9223372036854775808"
+                    },
+                    "seqno": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "root_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                    },
+                    "file_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "workchain",
+                    "shard",
+                    "seqno",
+                    "root_hash",
+                    "file_hash"
+                  ]
+                },
+                "state": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "exit_code": {
+                      "type": "integer"
+                    },
+                    "is_complete": {
+                      "type": [
+                        "boolean",
+                        "null"
+                      ]
+                    },
+                    "created_at": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "full_price_native": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9]+$"
+                    },
+                    "fee_percent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 131071
+                    },
+                    "royalty_percent": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 131071
+                    },
+                    "sold_at": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 4294967295
+                    },
+                    "sold_query_id": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "exit_code"
+                  ]
+                }
+              },
+              "required": [
+                "block",
+                "state"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "calls": {
+          "type": "array",
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "endpoint": {
+                "const": "/api/v2/runGetMethod"
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "Z(?![\\s\\S])"
+              },
+              "elapsed_ms": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 30000
+              }
+            },
+            "required": [
+              "endpoint",
+              "observed_at",
+              "elapsed_ms"
+            ]
+          }
+        }
+      },
+      "required": [
+        "code",
+        "getter",
+        "calls"
+      ]
+    },
+    "snapshot_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "status": {
+          "enum": [
+            "observed",
+            "unavailable"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "deployment_verified": {
+          "const": false
+        },
+        "outcome": {
+          "type": "string",
+          "enum": [
+            "unavailable",
+            "active",
+            "sold",
+            "cancelled"
+          ]
+        }
+      },
+      "required": [
+        "status",
+        "reason",
+        "deployment_verified",
+        "outcome"
+      ]
+    }
+  },
+  "required": [
+    "schema_version",
+    "dataset",
+    "privacy",
+    "snapshot",
+    "snapshot_sha256",
+    "facts"
+  ],
+  "$defs": {
+    "CodeBundle": {
+      "title": "Provider block-bound account code facts, without state/consensus proof",
+      "description": "Raw code/storage and personal fields are excluded. Go additionally validates catalog mapping, source block equality, timestamps, resource bounds and snapshot digest.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "dataset": {
+          "enum": [
+            "synthetic-toncenter-code-v1",
+            "recorded-toncenter-code-v1"
+          ]
+        },
+        "privacy": {
+          "const": "account-code-facts-only-v1"
+        },
+        "snapshot": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "account": {
+              "type": "string",
+              "pattern": "^(?:0|[1-9][0-9]?|1[01][0-9]|12[0-7]|-[1-9][0-9]?|-1[01][0-9]|-12[0-8]):[0-9a-f]{64}(?![\\s\\S])"
+            },
+            "head": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "workchain": {
+                  "const": -1
+                },
+                "seqno": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "root_hash": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                }
+              },
+              "required": [
+                "workchain",
+                "seqno",
+                "root_hash"
+              ]
+            },
+            "account_code": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "block": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "workchain": {
+                      "const": -1
+                    },
+                    "shard": {
+                      "const": "-9223372036854775808"
+                    },
+                    "seqno": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2147483647
+                    },
+                    "root_hash": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                    },
+                    "file_hash": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+                    }
+                  },
+                  "required": [
+                    "workchain",
+                    "shard",
+                    "seqno",
+                    "root_hash",
+                    "file_hash"
+                  ]
+                },
+                "state": {
+                  "enum": [
+                    "active",
+                    "frozen",
+                    "uninitialized",
+                    null
+                  ]
+                },
+                "suspended": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ]
+                },
+                "code": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/CodeInfo"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "reference": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "contract": {
+                          "type": "string"
+                        },
+                        "code_hash": {
+                          "type": "string"
+                        },
+                        "catalog_revision": {
+                          "type": "string"
+                        },
+                        "types_sha256": {
+                          "type": "string"
+                        },
+                        "method": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "contract",
+                        "code_hash",
+                        "catalog_revision",
+                        "types_sha256",
+                        "method"
+                      ],
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "contract": {
+                              "const": "TelemintNftItem"
+                            },
+                            "code_hash": {
+                              "const": "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca"
+                            },
+                            "catalog_revision": {
+                              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+                            },
+                            "types_sha256": {
+                              "const": "fe444fde65687d613fe054afece61e2040e891e92f9d358c859812decf606ddc"
+                            },
+                            "method": {
+                              "const": "get_telemint_auction_state"
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "contract": {
+                              "const": "TelegramGiftNftItem"
+                            },
+                            "code_hash": {
+                              "const": "8b711e6809672c0335dc61d1da1dcc4059c973248af707bd586245085ea70b32"
+                            },
+                            "catalog_revision": {
+                              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+                            },
+                            "types_sha256": {
+                              "const": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c"
+                            },
+                            "method": {
+                              "const": "get_telemint_auction_state"
+                            }
+                          }
+                        },
+                        {
+                          "properties": {
+                            "contract": {
+                              "const": "TelegramGiftNftItem"
+                            },
+                            "code_hash": {
+                              "const": "30dcd7d5b6fcf5968c2791e1e31ad732f2672f2986e1d6970eb03cca22d23251"
+                            },
+                            "catalog_revision": {
+                              "const": "7dc57067d85c95dc25c09ccaaf108eaba62f6303"
+                            },
+                            "types_sha256": {
+                              "const": "dd7ca49047b9514d4d213f9afc9fd8cf7d4d64f862781c49b742d3245afdc58c"
+                            },
+                            "method": {
+                              "const": "get_telemint_auction_state"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "block",
+                "state",
+                "suspended",
+                "code",
+                "reference"
+              ]
+            },
+            "calls": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "prefixItems": [
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "endpoint": {
+                      "const": "/api/v3/masterchainInfo"
+                    },
+                    "observed_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "Z(?![\\s\\S])"
+                    },
+                    "elapsed_ms": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30000
+                    }
+                  },
+                  "required": [
+                    "endpoint",
+                    "observed_at",
+                    "elapsed_ms"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "endpoint": {
+                      "const": "/api/v2/getAddressInformation"
+                    },
+                    "observed_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "pattern": "Z(?![\\s\\S])"
+                    },
+                    "elapsed_ms": {
+                      "type": "number",
+                      "minimum": 0,
+                      "maximum": 30000
+                    }
+                  },
+                  "required": [
+                    "endpoint",
+                    "observed_at",
+                    "elapsed_ms"
+                  ]
+                }
+              ],
+              "items": false
+            }
+          },
+          "required": [
+            "account",
+            "head",
+            "account_code",
+            "calls"
+          ]
+        },
+        "snapshot_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "facts": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "enum": [
+                "catalog_matched",
+                "unrecognized",
+                "unavailable"
+              ]
+            },
+            "reason": {
+              "enum": [
+                "provider_code_hash_matches_reference",
+                "catalog_unrecognized",
+                "account_state_unavailable",
+                "suspension_unavailable",
+                "account_suspended",
+                "account_not_active",
+                "code_unavailable"
+              ]
+            },
+            "deployment_verified": {
+              "const": false
+            },
+            "outcome": {
+              "type": "string",
+              "enum": [
+                "unavailable",
+                "active",
+                "sold",
+                "cancelled"
+              ]
+            }
+          },
+          "required": [
+            "status",
+            "reason",
+            "deployment_verified",
+            "outcome"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "dataset",
+        "privacy",
+        "snapshot",
+        "snapshot_sha256",
+        "facts"
+      ],
+      "oneOf": [
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "const": "active"
+                    },
+                    "suspended": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "object"
+                    },
+                    "reference": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "catalog_matched"
+                },
+                "reason": {
+                  "const": "provider_code_hash_matches_reference"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "const": "active"
+                    },
+                    "suspended": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "object"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unrecognized"
+                },
+                "reason": {
+                  "const": "catalog_unrecognized"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "type": "null"
+                    },
+                    "code": {
+                      "type": "null"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "const": "account_state_unavailable"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "suspended": {
+                      "type": "null"
+                    },
+                    "code": {
+                      "type": "null"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "const": "suspension_unavailable"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "suspended": {
+                      "const": true
+                    },
+                    "code": {
+                      "type": "null"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "const": "account_suspended"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "enum": [
+                        "frozen",
+                        "uninitialized"
+                      ]
+                    },
+                    "suspended": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "null"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "const": "account_not_active"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "snapshot": {
+              "properties": {
+                "account_code": {
+                  "properties": {
+                    "state": {
+                      "const": "active"
+                    },
+                    "suspended": {
+                      "const": false
+                    },
+                    "code": {
+                      "type": "null"
+                    },
+                    "reference": {
+                      "type": "null"
+                    }
+                  }
+                }
+              }
+            },
+            "facts": {
+              "properties": {
+                "status": {
+                  "const": "unavailable"
+                },
+                "reason": {
+                  "const": "code_unavailable"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "CodeInfo": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "code_hash": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        },
+        "cell_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2048
+        },
+        "byte_length": {
+          "type": "integer",
+          "minimum": 13,
+          "maximum": 262144
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1024
+        },
+        "library_references": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2048
+        },
+        "root_library_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9a-f]{64}(?![\\s\\S])"
+        }
+      },
+      "required": [
+        "code_hash",
+        "cell_count",
+        "byte_length",
+        "depth",
+        "library_references",
+        "root_library_hash"
+      ]
+    }
+  },
+  "allOf": [
+    {
+      "oneOf": [
+        {
+          "properties": {
+            "dataset": {
+              "const": "synthetic-ton-fixprice-capture-v1"
+            },
+            "snapshot": {
+              "properties": {
+                "code": {
+                  "properties": {
+                    "dataset": {
+                      "const": "synthetic-toncenter-code-v1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "dataset": {
+              "const": "recorded-ton-fixprice-capture-v1"
+            },
+            "snapshot": {
+              "properties": {
+                "code": {
+                  "properties": {
+                    "dataset": {
+                      "const": "recorded-toncenter-code-v1"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

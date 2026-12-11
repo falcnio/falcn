@@ -18,7 +18,7 @@ spec.loader.exec_module(catalog)
 class GetgemsCatalogContracts(unittest.TestCase):
     def test_pinned_files_and_contract_hashes_verify_offline(self):
         result = catalog.verify()
-        self.assertEqual((result["file_count"], result["contract_count"], result["code_hash_count"]), (2, 12, 12))
+        self.assertEqual((result["file_count"], result["contract_count"], result["code_hash_count"]), (3, 12, 12))
         self.assertIs(result["deployment_verified"], False)
 
     def test_tampered_or_missing_reference_files_are_rejected(self):
@@ -60,6 +60,18 @@ class GetgemsCatalogContracts(unittest.TestCase):
             with self.assertRaises(catalog.ReferenceError):
                 catalog.verify(target)
 
+
+    def test_recorded_fixprice_capture_validates_and_matches_pin(self):
+        schema = json.loads((ROOT / "api/schemas/ton-fixprice-capture.schema.json").read_text())
+        Draft202012Validator.check_schema(schema)
+        bundle = json.loads((ROOT / "tests/recorded/ton-fixprice-capture/2026-12-11-fixprice-sale-v4r1.json").read_text())
+        Draft202012Validator(schema).validate(bundle)
+        pin = json.loads((ROOT / "api/upstream/ton-getgems/pin.json").read_text())
+        wanted = next(e["code_hashes"][0] for e in pin["contracts"] if e["name"] == "GetgemsNftFixpriceSaleV4R1")
+        code_hash = bundle["snapshot"]["code"]["snapshot"]["account_code"]["code"]["code_hash"]
+        self.assertEqual(code_hash, wanted)
+        self.assertEqual(bundle["facts"]["outcome"], bundle["snapshot"]["getter"]["state"]["sold_at"] and "sold" or "cancelled")
+        self.assertIs(bundle["facts"]["deployment_verified"], False)
 
     def test_recorded_live_code_bundles_validate_and_match_pinned_hashes(self):
         schema = json.loads((ROOT / "api/schemas/toncenter-code.schema.json").read_text())

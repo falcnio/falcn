@@ -1612,3 +1612,28 @@ See the [decision records](decisions/0001-foundation.md).
   (item detail now attaches collection listings too). Test DBs dropped.
 - Deferred: resale/TON listing adapters, best_listing across currencies
   (needs FX), search DSL facets, history/prices/media, Spike C.
+
+## Spike C media checkpoint — 2026-12-11
+
+- Listing slice merged via PR #15 (5de4d83). Continued on
+  `codex/spike-c-media`: sampled (single-gift, plan §16) verification of
+  upstream Fragment renders for ChillFlame-337, one end-to-end render, and
+  renderer/cost evidence. Reread §10.2–10.9, §16, §20.2. See
+  [evidence](verification/2026-12-11-spike-c-media.md) and
+  [ADR 0035](decisions/0035-media-renderer-upstream-renders.md).
+- Findings: per-slug lowercase URLs serve a composed static WebP poster
+  (1500×1500, 70,778 B) and composed Lottie JSON (512², 60 fps, 180 frames,
+  317,416 B; Background/Pattern/Gift layers). Component TGS paths 404.
+  Native rlottie rendered 30 sampled frames at 256 px in 0.127 s
+  (4.24 ms/frame; visual match to upstream poster, minor color shift from
+  the probe's quick premultiplied conversion); animated WebP 206,526 B /
+  WebM 56,247 B encodes measured. Pure-Python lottie+cairosvg crashes on
+  upstream gradients and is rejected as renderer.
+- Decision: native rlottie workers + ffmpeg/libwebp encodes; hotlink
+  upstream composed renders until licensing clears (Spike E). All artwork
+  binaries deleted from workstation and server after measurement; none
+  committed. No code, migration or route changes in this slice.
+- Remaining Phase 0: Spike B remainders (layout decoding, P2P, on-chain
+  share, sustained budgets), Spike E legal/durable custody, Spike F
+  teardown. Next move candidate: Spike F competitive teardown (desk
+  research, unblocks positioning) or resale listing adapter extraction.

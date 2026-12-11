@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lochin — Telegram collectibles</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 960px; padding: 0 1rem; color: #17233b; }
+  h1 { font-size: 1.4rem; } h2 { font-size: 1.1rem; }
+  .card { border: 1px solid #d7dee8; border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+  table { border-collapse: collapse; width: 100%; } td, th { border-bottom: 1px solid #e6ebf2; padding: .4rem; text-align: left; }
+  button { cursor: pointer; } img.poster { width: 96px; height: 96px; object-fit: cover; background: #eef2f7; }
+  .muted { color: #667085; } pre { white-space: pre-wrap; background: #f6f8fb; padding: .75rem; border-radius: 8px; }
+</style>
+</head>
+<body>
+<h1>Lochin</h1>
+<p class="muted">API-first data for Telegram collectible gifts, usernames and +888 numbers. This page is a thin client over the public API; everything shown is also available as JSON.</p>
+
+<section class="card">
+  <h2>Collections</h2>
+  <div id="collections">Loading…</div>
+</section>
+
+<section class="card">
+  <h2 id="items-title">Items</h2>
+  <div id="items">Select a collection.</div>
+</section>
+
+<section class="card" id="detail-card" hidden>
+  <h2 id="detail-title">Item</h2>
+  <div id="detail"></div>
+</section>
+
+<script>
+async function getJSON(path) {
+  const res = await fetch(path);
+  if (!res.ok) throw new Error(path + " -> " + res.status);
+  return res.json();
+}
+function esc(text) {
+  return String(text ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function loadCollections() {
+  const box = document.getElementById("collections");
+  try {
+    const page = await getJSON("/v1/collections?limit=50");
+    if (!page.collections.length) { box.textContent = "No collections projected yet."; return; }
+    const rows = page.collections.map((c) =>
+      `<tr><td><button data-collection="${esc(c.id)}">${esc(c.title || c.id)}</button></td>` +
+      `<td>${c.issued ?? "—"}</td><td>${c.listed_count ?? 0}</td>` +
+      `<td>${(c.floors || []).map((f) => esc(f.market) + " " + esc(f.price.amount) + " " + esc(f.price.currency)).join(", ") || "—"}</td></tr>`).join("");
+    box.innerHTML = `<table><tr><th>Collection</th><th>Issued</th><th>Listed</th><th>Floors</th></tr>${rows}</table>`;
+    box.querySelectorAll("[data-collection]").forEach((b) => b.addEventListener("click", () => loadItems(b.dataset.collection)));
+  } catch (e) { box.textContent = "Collections unavailable: " + e.message; }
+}
+async function loadItems(collectionId) {
+  const box = document.getElementById("items");
+  document.getElementById("items-title").textContent = "Items — " + collectionId;
+  box.textContent = "Loading…";
+  try {
+    const page = await getJSON("/v1/items?collection=" + encodeURIComponent(collectionId) + "&limit=50");
+    if (!page.items.length) { box.textContent = "No items projected yet."; return; }
+    const rows = page.items.map((it) =>
+      `<tr><td><button data-slug="${esc(it.slug)}">${esc(it.slug)}</button></td><td>${esc(it.model)}</td><td>${esc(it.pattern)}</td><td>${esc(it.backdrop)}</td></tr>`).join("");
+    box.innerHTML = `<table><tr><th>Item</th><th>Model</th><th>Pattern</th><th>Backdrop</th></tr>${rows}</table>`;
+    box.querySelectorAll("[data-slug]").forEach((b) => b.addEventListener("click", () => loadItem(b.dataset.slug)));
+  } catch (e) { box.textContent = "Items unavailable: " + e.message; }
+}
+async function loadItem(slug) {
+  const card = document.getElementById("detail-card");
+  const box = document.getElementById("detail");
+  document.getElementById("detail-title").textContent = slug;
+  card.hidden = false;
+  try {
+    const item = await getJSON("/v1/items/" + encodeURIComponent(slug));
+    const media = item.media ? `<p><img class="poster" alt="" src="${esc(item.media.poster_url)}"> <span class="muted">${esc(item.media.credit || "")}</span></p>` : "";
+    const listings = (item.listings || []).map((l) => `<li>${esc(l.market)}: ${esc(l.price.amount)} ${esc(l.price.currency)}</li>`).join("");
+    box.innerHTML = media +
+      `<p>State: ${esc(item.state)} · Owner: ${esc(item.owner.kind)}${item.owner.wallet ? " (" + esc(item.owner.wallet) + ")" : ""}</p>` +
+      `<p>Attributes: ${esc(item.attributes.model.name)} / ${esc(item.attributes.pattern.name)} / ${esc(item.attributes.backdrop.name)}</p>` +
+      (listings ? `<p>Listings:</p><ul>${listings}</ul>` : "<p>No active listings.</p>") +
+      `<details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(item, null, 2))}</pre></details>`;
+  } catch (e) { box.textContent = "Item unavailable: " + e.message; }
+}
+loadCollections();
+</script>
+</body>
+</html>

@@ -83,6 +83,7 @@ func New(options Options) *Server {
 		}
 	}
 	s.metrics.requests = make(map[metricKey]uint64)
+	s.mux.HandleFunc("GET /{$}", s.webApp)
 	s.mux.HandleFunc("GET /health/live", s.live)
 	s.mux.HandleFunc("GET /health/ready", s.ready)
 	s.mux.HandleFunc("GET /v1/status", s.status)
@@ -114,7 +115,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/usernames", "/v1/numbers":
+	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/usernames", "/v1/numbers":
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/usernames/") || strings.HasPrefix(path, "/v1/numbers/") {

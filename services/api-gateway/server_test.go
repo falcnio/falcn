@@ -117,6 +117,14 @@ func TestAPIKeyAuthAndRateLimit(t *testing.T) {
 	}
 }
 
+func TestWebAppRootServesEmbeddedPage(t *testing.T) {
+	s := New(Options{})
+	w := request(s, "GET", "/")
+	if w.Code != 200 || w.Header().Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(w.Body.String(), "Lochin") || !strings.Contains(w.Body.String(), "/v1/collections") {
+		t.Fatalf("web root: %d %s", w.Code, strings.TrimSpace(w.Body.String())[:80])
+	}
+}
+
 func TestSchemaConditionalRequestsAndMethods(t *testing.T) {
 	s := New(Options{})
 	w := request(s, "GET", "/v1/schema")

@@ -136,6 +136,11 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
 	}
+	if item.Media == nil || item.Media.Status != "hotlink" ||
+		item.Media.PosterURL != "https://nft.fragment.com/gift/itemsbloom-1.webp" ||
+		item.Media.LottieURL != "https://nft.fragment.com/gift/itemsbloom-1.lottie.json" {
+		t.Fatalf("media=%+v", item.Media)
+	}
 	collectionDetail, err := source.Collection(ctx, "ItemsBloom")
 	if err != nil {
 		t.Fatal(err)

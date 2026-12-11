@@ -276,6 +276,8 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 	detail.Seq = uint64(lastSeq)
 	detail.CheckedAt = checkedAt
 	detail.UpdatedAt = updatedAt
+	media := hotlinkMedia(detail.Slug)
+	detail.Media = &media
 	detail.Listings = []ListingDetail{}
 	listingRows, err := s.db.QueryContext(ctx, `
 		SELECT market, currency, price_native::text, listed_at, price_changed_at

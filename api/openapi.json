@@ -1282,13 +1282,14 @@
           "state": {"type": "string", "enum": ["in_telegram", "hosted", "on_chain", "market_escrow", "burned", "unknown"]},
           "nft_address": {"type": ["string", "null"]},
           "flags": {"$ref": "#/components/schemas/ItemFlags"},
+          "media": {"anyOf": [{"$ref": "#/components/schemas/MediaHotlink"}, {"type": "null"}]},
           "listings": {"type": "array", "items": {"$ref": "#/components/schemas/ListingDetail"}},
           "offer_min_stars": {"type": ["string", "null"]},
           "seq": {"type": "integer", "minimum": 0},
           "checked_at": {"type": "string", "format": "date-time"},
           "updated_at": {"type": "string", "format": "date-time"}
         },
-        "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "listings", "offer_min_stars", "seq", "checked_at", "updated_at"]
+        "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "media", "listings", "offer_min_stars", "seq", "checked_at", "updated_at"]
       },
       "ItemSummary": {
         "type": "object",
@@ -1484,6 +1485,17 @@
           "next_cursor": {"type": ["string", "null"]}
         },
         "required": ["names", "next_cursor"]
+      },
+      "MediaHotlink": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {"type": "string", "enum": ["hotlink"]},
+          "poster_url": {"type": "string", "format": "uri"},
+          "lottie_url": {"type": "string", "format": "uri"},
+          "credit": {"type": "string"}
+        },
+        "required": ["status", "poster_url", "lottie_url", "credit"]
       },
       "Problem": {
         "type": "object",

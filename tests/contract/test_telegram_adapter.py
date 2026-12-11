@@ -129,6 +129,38 @@ class TelegramAdapterTests(unittest.TestCase):
                     self.adapter.sanitize_gift(gift)
                 self.assertNotIn("PRIVATE_SECRET", str(raised.exception))
 
+    def test_resale_listing_extraction_stars_and_ton_fail_closed(self):
+        _, gift = sdk_objects()
+        # No resell_amount: not listed.
+        self.assertEqual(self.adapter.sanitize_listing(gift), [])
+        # StarsAmount whole stars.
+        gift.resell_amount = [types.StarsAmount(amount=140000, nanos=0)]
+        wires = self.adapter.sanitize_listing(gift)
+        self.assertEqual(len(wires), 1)
+        value = self.adapter.normalize_listing(wires[0], OBSERVED)
+        self.assertEqual((value["currency"], value["price_native"], value["market"]), ("STARS", "140000", "telegram"))
+        self.assertEqual((value["slug"], value["num"], value["listed_at"]), ("FixtureBloom-1", 1, OBSERVED))
+        self.assertNotIn("PRIVATE_SECRET", json.dumps(value))
+        # StarsTonAmount nano-GRAM.
+        gift.resell_amount = [types.StarsTonAmount(amount=1250000000000)]
+        wires = self.adapter.sanitize_listing(gift)
+        value = self.adapter.normalize_listing(wires[0], OBSERVED)
+        self.assertEqual((value["currency"], value["price_native"]), ("GRAM", "1250000000000"))
+        # Fail-closed variants.
+        for amounts in ([types.StarsAmount(amount=1, nanos=5)], [types.StarsAmount(amount=0, nanos=0)],
+                        [types.StarsAmount(amount=1, nanos=0), types.StarsTonAmount(amount=1)],
+                        [types.StarsTonAmount(amount=0)], ["PRIVATE_SECRET"]):
+            gift.resell_amount = amounts
+            with self.subTest(amounts=type(amounts[0]).__name__):
+                with self.assertRaises(AdapterError):
+                    self.adapter.sanitize_listing(gift)
+        # Normalize rejects tampered currency/constructor pairing.
+        gift.resell_amount = [types.StarsAmount(amount=5, nanos=0)]
+        wire = self.adapter.sanitize_listing(gift)[0]
+        wire["currency"] = "GRAM"
+        with self.assertRaises(AdapterError):
+            self.adapter.normalize_listing(wire, OBSERVED)
+
     def test_replay_rejects_unknown_private_fields_missing_flags_and_lossy_ids(self):
         wire = self.adapter.sanitize_gift(self.gift)
         for mutation in ("private", "missing", "numeric_id", "slug", "duplicate_kind", "boolean"):

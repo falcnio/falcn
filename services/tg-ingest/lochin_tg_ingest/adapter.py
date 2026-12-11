@@ -256,3 +256,71 @@ class Adapter:
         return {**meta(observed_at), "gift_id": decimal_id(wire["gift_id"]), "slug": slug, "num": num,
                 "nft_address": raw_address(wire["gift_address"]), "attributes": attributes,
                 "crafted": wire["crafted"], "burned": wire["burned"]}
+
+    def sanitize_listing(self, obj):
+        """Extract resale price facts from a starGiftUnique object.
+
+        Returns [] when the gift carries no resell_amount (not listed), or a
+        single-element wire list. Currency is determined by the amount
+        constructor type: starsAmount -> STARS (whole stars only; fractional
+        nanostars fail closed), starsTonAmount -> GRAM (nano-GRAM integer).
+        Multi-entry vectors fail closed rather than guessing an order.
+        Listed/changed times are not observable on the object; the
+        normalize stage stamps them with observation time (first-seen
+        semantics), never an invented listing creation time.
+        """
+        gift_wire = self.sanitize_gift(obj)
+        if gift_wire["burned"]:
+            raise AdapterError()
+        amounts = field(obj, "resell_amount")
+        if amounts is None:
+            return []
+        if not isinstance(amounts, list) or len(amounts) != 1:
+            raise AdapterError()
+        entry = amounts[0]
+        entry_name = type(entry).__name__
+        if entry_name == "StarsAmount":
+            amount_id = self.expect(entry, "starsAmount")
+            amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
+            nanos = integer(field(entry, "nanos"), -999_999_999, 999_999_999)
+            if nanos != 0 or amount < 1:
+                raise AdapterError()
+            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
+                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
+                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
+                    "currency": "STARS", "price_native": str(amount)}
+        elif entry_name == "StarsTonAmount":
+            amount_id = self.expect(entry, "starsTonAmount")
+            amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
+            if amount < 1:
+                raise AdapterError()
+            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
+                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
+                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
+                    "currency": "GRAM", "price_native": str(amount)}
+        else:
+            raise AdapterError()
+        return [wire]
+
+    def normalize_listing(self, wire, observed_at):
+        closed(wire, "kind constructor_id amount_constructor_id gift_id slug num market currency price_native")
+        if wire["kind"] != "listing" or wire["market"] != "telegram":
+            raise AdapterError()
+        self.check_id(wire["constructor_id"], "starGiftUnique")
+        if wire["currency"] == "STARS":
+            self.check_id(wire["amount_constructor_id"], "starsAmount")
+        elif wire["currency"] == "GRAM":
+            self.check_id(wire["amount_constructor_id"], "starsTonAmount")
+        else:
+            raise AdapterError()
+        num = integer(wire["num"], 1)
+        slug = wire["slug"]
+        if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*", slug) or slug.rsplit("-", 1)[1] != str(num):
+            raise AdapterError()
+        price = wire["price_native"]
+        if not isinstance(price, str) or not re.fullmatch(r"[1-9][0-9]{0,37}", price):
+            raise AdapterError()
+        observation = meta(observed_at)
+        return {**observation, "gift_id": decimal_id(wire["gift_id"]), "slug": slug, "num": num,
+                "market": "telegram", "currency": wire["currency"], "price_native": price,
+                "listed_at": observed_at, "price_changed_at": observed_at}

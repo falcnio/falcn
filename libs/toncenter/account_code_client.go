@@ -3,8 +3,12 @@ package toncenter
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"math"
+	"strconv"
+	"strings"
 )
 
 // DecodeAccountCode selects only state/code/block facts. The account is request
@@ -71,11 +75,55 @@ func decodeCodeBlock(data []byte, expected Head) (CodeBlock, error) {
 	return b, nil
 }
 
+// friendlyAddress converts a canonical raw address to the user-friendly
+// bounceable form (tag 0x11, workchain, hash, CRC16-XMODEM) that the v2
+// account endpoint accepts in its request body. Bundles keep the canonical
+// raw form; this conversion is wire-only.
+func friendlyAddress(raw string) (string, error) {
+	if !canonicalAddress(raw) {
+		return "", ErrInvalid
+	}
+	parts := strings.Split(raw, ":")
+	workchain, err := strconv.ParseInt(parts[0], 10, 8)
+	if err != nil {
+		return "", ErrInvalid
+	}
+	hash, err := hex.DecodeString(parts[1])
+	if err != nil || len(hash) != 32 {
+		return "", ErrInvalid
+	}
+	payload := make([]byte, 0, 36)
+	payload = append(payload, 0x11, byte(int8(workchain)))
+	payload = append(payload, hash...)
+	crc := crc16XMODEM(payload)
+	payload = append(payload, byte(crc>>8), byte(crc))
+	return base64.RawURLEncoding.EncodeToString(payload), nil
+}
+
+func crc16XMODEM(data []byte) uint16 {
+	var crc uint16
+	for _, b := range data {
+		crc ^= uint16(b) << 8
+		for i := 0; i < 8; i++ {
+			if crc&0x8000 != 0 {
+				crc = (crc << 1) ^ 0x1021
+			} else {
+				crc <<= 1
+			}
+		}
+	}
+	return crc
+}
+
 // CaptureCode makes two bounded reads: head, then exact account/seqno state.
 // A returned block mismatch fails closed without a current-state fallback.
 func (c *Client) CaptureCode(ctx context.Context, account string) (CodeBundle, error) {
 	if !canonicalAddress(account) {
 		return CodeBundle{}, ErrInvalid
+	}
+	friendly, err := friendlyAddress(account)
+	if err != nil {
+		return CodeBundle{}, err
 	}
 	if err := ctx.Err(); err != nil {
 		return CodeBundle{}, err
@@ -91,7 +139,7 @@ func (c *Client) CaptureCode(ctx context.Context, account string) (CodeBundle, e
 	payload, _ := json.Marshal(struct {
 		Address string `json:"address"`
 		Seqno   uint32 `json:"seqno"`
-	}{account, head.Seqno})
+	}{friendly, head.Seqno})
 	data, second, err := c.request(ctx, "POST", accountCodeEndpoint, accountCodeEndpoint, bytes.NewReader(payload))
 	if err != nil {
 		return CodeBundle{}, err

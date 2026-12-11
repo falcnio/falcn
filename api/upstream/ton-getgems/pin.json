@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "repository": "https://github.com/ton-blockchain/abis",
+  "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
+  "retrieved_at": "2026-12-11T15:21:45Z",
+  "files": [
+    {
+      "path": "info.toml",
+      "upstream_path": "data/getgems/info.toml",
+      "sha256": "73334f22a17b4fa69bd277dd4429bc9a9c1e874f2afb03578c93591d02ee893b"
+    },
+    {
+      "path": "LICENSE.txt",
+      "upstream_path": "LICENSE",
+      "sha256": "f668e6538d3e3bddf985af87f9b74fd6da1784115395157ea2f70d6c7aab439d"
+    }
+  ],
+  "contracts": [
+    {
+      "name": "GetgemsNftFixpriceSaleV1",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "da9b9fce22e87c496572d20365259579bccef91a720357ccbe8c052efc9be08f"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v1/types/getgems_nft_fixprice_sale_v1.types.tolk"
+    },
+    {
+      "name": "GetgemsNftSaleLegacy",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "dd24e54caaa1a2b8e70514fc39bfc4cbc4b1543ca74d2cc6fc0eb35429e1b9d5"
+      ],
+      "types_path": "getgems_nft_sale_legacy/types/getgems_nft_sale_legacy.types.tolk"
+    },
+    {
+      "name": "GetgemsNftFixpriceSaleV2",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "8278f4c5233de6fbedc969af519344a7a9bffc544856dba986a95c0bcf8571c9"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v2/types/getgems_nft_fixprice_sale_v2.types.tolk"
+    },
+    {
+      "name": "GetgemsNftFixpriceSaleV3",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "32050dfac44f64866bcc86f2cd9e1305fe9dcadb3959c002237cfb0902d44323"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v3/types/getgems_nft_fixprice_sale_v3.types.tolk"
+    },
+    {
+      "name": "GetgemsNftFixpriceSaleV3R2",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "deb53b6c5765c1e6cd238bf47bc5e83ba596bdcc04b0b84cd50ab1e474a08f31"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v3r2/types/getgems_nft_fixprice_sale_v3r2.types.tolk"
+    },
+    {
+      "name": "GetgemsNftFixpriceSaleV3R3",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "24221fa571e542e055c77bedfdbf527c7af460cfdc7f344c450787b4cfa1eb4d"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v3r3/types/getgems_nft_fixprice_sale_v3r3.types.tolk"
+    },
+    {
+      "name": "GetgemsNftFixpriceSaleV4R1",
+      "family": "fixprice_sale",
+      "code_hashes": [
+        "6b95a6418b9c9d2359045d1e7559b8d549ae0e506f24caab58fa30c8fb1feb86"
+      ],
+      "types_path": "getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk"
+    },
+    {
+      "name": "GetgemsNftAuctionV1",
+      "family": "auction",
+      "code_hashes": [
+        "fc00a29dd0205bcdcc0d3ffb9ca38cc3c8c159ec60d8aa543240a92f10592d40"
+      ],
+      "types_path": "getgems_nft_auction_v1/types/getgems_nft_auction_v1.types.tolk"
+    },
+    {
+      "name": "GetgemsNftAuctionV2",
+      "family": "auction",
+      "code_hashes": [
+        "6668872fa79705443ffd47523e8e9ea9f76ab99f9a0b59d27de8f81a1c27b9d4"
+      ],
+      "types_path": "getgems_nft_auction_v2/types/getgems_nft_auction_v2.types.tolk"
+    },
+    {
+      "name": "GetgemsNftAuctionV3R2",
+      "family": "auction",
+      "code_hashes": [
+        "1bd9c5a39bffb7a0f341588b5dd92b813a842bf65ef14109382200ceaf8f72df"
+      ],
+      "types_path": "getgems_nft_auction_v3r2/types/getgems_nft_auction_v3r2.types.tolk"
+    },
+    {
+      "name": "GetgemsNftAuctionV3R3",
+      "family": "auction",
+      "code_hashes": [
+        "bb6f62ade0feb2d79fab3b8aebf0930af98553df60093b2027f0a8bf169bfcec"
+      ],
+      "types_path": "getgems_nft_auction_v3r3/types/getgems_nft_auction_v3r3.types.tolk"
+    },
+    {
+      "name": "GetgemsNftAuctionV4R1",
+      "family": "auction",
+      "code_hashes": [
+        "ce5a78534eaaa6ceed8dafd486d076eb60a9b0d6dbfb53676f662649c0689956"
+      ],
+      "types_path": "getgems_nft_auction_v4r1/types/getgems_nft_auction_v4r1.types.tolk"
+    }
+  ],
+  "scope": "catalog-reference-only",
+  "deployment_verified": false
+}

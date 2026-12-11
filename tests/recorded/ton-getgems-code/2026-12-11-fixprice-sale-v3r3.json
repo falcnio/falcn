@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-toncenter-code-v1",
+  "privacy": "account-code-facts-only-v1",
+  "snapshot": {
+    "account": "0:949fe5fd5217b5124351847193f89c74cb9457e678fb301f568078bb734e3060",
+    "head": {
+      "workchain": -1,
+      "seqno": 111158811,
+      "root_hash": "e06dab365fb3f0c107b3c8f0b099c5a3ff8d60f9eddec3d6f9dc0ec2657f18d0"
+    },
+    "account_code": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 111158811,
+        "root_hash": "e06dab365fb3f0c107b3c8f0b099c5a3ff8d60f9eddec3d6f9dc0ec2657f18d0",
+        "file_hash": "4303ff9f72d9af8a37efd9cdb40c98d8f6cdb7304191d912c4417444ae2f7c2e"
+      },
+      "state": "active",
+      "suspended": false,
+      "code": {
+        "code_hash": "24221fa571e542e055c77bedfdbf527c7af460cfdc7f344c450787b4cfa1eb4d",
+        "cell_count": 15,
+        "byte_length": 931,
+        "depth": 5,
+        "library_references": 0,
+        "root_library_hash": null
+      },
+      "reference": null
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v3/masterchainInfo",
+        "observed_at": "2026-12-11T15:27:21.0674323Z",
+        "elapsed_ms": 384.21
+      },
+      {
+        "endpoint": "/api/v2/getAddressInformation",
+        "observed_at": "2026-12-11T15:27:21.2007979Z",
+        "elapsed_ms": 132.3
+      }
+    ]
+  },
+  "snapshot_sha256": "700cf1784a106a84d897caa5c15d126772826982987122e4a0f1f7acde47e5df",
+  "facts": {
+    "status": "unrecognized",
+    "reason": "catalog_unrecognized",
+    "deployment_verified": false,
+    "outcome": "unavailable"
+  }
+}

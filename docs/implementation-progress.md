@@ -1663,3 +1663,27 @@ See the [decision records](decisions/0001-foundation.md).
   sign-off, durable custody/broker, brand checks), Phase 0 exit gate.
   Next move candidate: resale listing adapter extraction (produces real
   Listing DTOs) or Spike E durable custody design.
+
+## Resale listing adapter checkpoint — 2026-12-11
+
+- Spike F merged via PR #17 (5345d36). Continued on
+  `codex/resale-listing-adapter`. Reread pinned TL symbols for
+  starGiftUnique/starsAmount/starsTonAmount and the official constructor
+  docs. See [ADR 0037](decisions/0037-resale-listing-adapter.md).
+- Findings: `resell_amount` is `Vector<StarsAmount>` where the result type
+  has two constructors — `starsAmount{amount,nanos}` (decimal Stars) and
+  `starsTonAmount{amount}` (nano-GRAM). Currency follows constructor type.
+- Added `sanitize_listing`/`normalize_listing` to the tg-ingest adapter
+  (identity via existing sanitize_gift; exactly one entry; fractional
+  stars, zero/negative, multi-entry and unknown types fail closed; absent
+  amount = not listed) plus `money.FromMinor` and a Go cross-language JSON
+  contract test for `sources.Listing`. Listed/changed times are stamped at
+  normalize time (first-seen semantics; TL carries no creation time).
+- Verification: local vet/all Go tests + 208 Python contracts pass after
+  freeing workstation disk (Go cache trim; temp clones removed — a disk-full
+  linker failure was diagnosed and cleared, not a code failure). On the
+  server: vet + sources/normalize/money tests + telegram adapter tests
+  (11) pass. No live Telegram session was used; synthetic SDK objects only.
+- Deferred: poller diffing to created/price-changed/removed events, live
+  resale sample confirmation, Fragment/on-chain listing adapters,
+  Spike E durable custody/legal.

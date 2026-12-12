@@ -168,6 +168,63 @@ func TestBrokerLoopbackGuard(t *testing.T) {
 	}
 }
 
+func TestValidateBindAddrPolicy(t *testing.T) {
+	cases := []struct {
+		name             string
+		addr             string
+		token            string
+		allowNonLoopback bool
+		wantOK           bool
+		wantLoopback     bool
+	}{
+		// Loopback binds are unchanged by the opt-in.
+		{name: "loopback ipv4 default", addr: "127.0.0.1:8091", token: testCustodyToken, wantOK: true, wantLoopback: true},
+		{name: "loopback localhost default", addr: "localhost:8091", token: testCustodyToken, wantOK: true, wantLoopback: true},
+		{name: "loopback ipv6 default", addr: "[::1]:8091", token: testCustodyToken, wantOK: true, wantLoopback: true},
+		{name: "loopback with opt-in still loopback", addr: "127.0.0.1:8091", token: testCustodyToken, allowNonLoopback: true, wantOK: true, wantLoopback: true},
+		// Non-loopback binds are refused by default.
+		{name: "non-loopback refused default", addr: "10.0.0.5:8091", token: testCustodyToken, wantOK: false},
+		{name: "wildcard ipv4 refused default", addr: "0.0.0.0:8091", token: testCustodyToken, wantOK: false},
+		{name: "wildcard empty host refused default", addr: ":8091", token: testCustodyToken, wantOK: false},
+		{name: "wildcard ipv6 refused default", addr: "[::]:8091", token: testCustodyToken, wantOK: false},
+		// Non-loopback binds need opt-in on top of a valid token.
+		{name: "non-loopback ok with opt-in and token", addr: "10.0.0.5:8091", token: testCustodyToken, allowNonLoopback: true, wantOK: true, wantLoopback: false},
+		{name: "wildcard ipv4 ok with opt-in and token", addr: "0.0.0.0:8091", token: testCustodyToken, allowNonLoopback: true, wantOK: true, wantLoopback: false},
+		{name: "wildcard empty host ok with opt-in and token", addr: ":8091", token: testCustodyToken, allowNonLoopback: true, wantOK: true, wantLoopback: false},
+		{name: "wildcard ipv6 ok with opt-in and token", addr: "[::]:8091", token: testCustodyToken, allowNonLoopback: true, wantOK: true, wantLoopback: false},
+		// Token gate first: opt-in never rescues a short/missing token,
+		// even for a non-loopback bind, and loopback still needs a token.
+		{name: "non-loopback refused opt-in short token", addr: "0.0.0.0:8091", token: "short", allowNonLoopback: true, wantOK: false},
+		{name: "non-loopback refused opt-in missing token", addr: "10.0.0.5:8091", token: "", allowNonLoopback: true, wantOK: false},
+		{name: "loopback refused missing token", addr: "127.0.0.1:8091", token: "", wantOK: false},
+		{name: "loopback refused whitespace token", addr: "127.0.0.1:8091", token: " " + strings.Repeat("a", minCustodyTokenLen), wantOK: false},
+		// Malformed or ambiguous addresses are always refused.
+		{name: "malformed missing port", addr: "127.0.0.1", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed empty addr", addr: "", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed empty port", addr: "127.0.0.1:", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed non-numeric port", addr: "127.0.0.1:abc", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed zero port", addr: "127.0.0.1:0", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed port too large", addr: "127.0.0.1:99999", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "malformed extra colon", addr: "127.0.0.1:8091:extra", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+		{name: "hostname refused default", addr: "example.com:8091", token: testCustodyToken, wantOK: false},
+		{name: "hostname refused even with opt-in", addr: "example.com:8091", token: testCustodyToken, allowNonLoopback: true, wantOK: false},
+	}
+	for _, tc := range cases {
+		loopback, err := validateBindAddr(tc.addr, tc.token, tc.allowNonLoopback)
+		if tc.wantOK && err != nil {
+			t.Errorf("%s: unexpectedly refused: %v", tc.name, err)
+			continue
+		}
+		if !tc.wantOK && err == nil {
+			t.Errorf("%s: unexpectedly allowed (loopback=%v)", tc.name, loopback)
+			continue
+		}
+		if tc.wantOK && loopback != tc.wantLoopback {
+			t.Errorf("%s: loopback=%v, want %v", tc.name, loopback, tc.wantLoopback)
+		}
+	}
+}
+
 func TestCustodyTokenDigestRequiresStrongToken(t *testing.T) {
 	for _, bad := range []string{
 		"",

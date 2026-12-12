@@ -257,12 +257,12 @@ func (c Config) validate() error {
 //
 // TONEnumeration, when configured, replaces the price-bearing TON
 // sweep for in-plan or previously-active collections: the task
-// enumerates collection membership (bounded, counts only, no
-// events, PriceAvailable=false) instead of fetching resale pages.
-// That is the live TON mode: prices are unavailable from the
-// enumeration shape, so no listing event is ever fabricated from
-// membership. Configure TON (price-bearing) instead only when a
-// source can serve real priced pages.
+// enumerates collection membership (bounded, counts, no events)
+// instead of fetching resale pages. PriceAvailable is explicit
+// false unless a LiveTONSource sale fetcher enriched every page
+// (priced observations are counted, never turned into events:
+// neither shape carries a slug/num). Configure TON (price-bearing)
+// instead only when a source can serve real priced pages.
 type Deps struct {
 	Snapshots      SnapshotSource
 	Telegram       resalepoll.Source // telegram-market resale pages
@@ -292,24 +292,35 @@ func (d Deps) now() time.Time {
 //
 // Enumeration tasks (Kind "ton", Enumeration true) never emit events:
 // Observed/EnumerationObserved count membership facts (NFT addresses
-// with provider indexes), PriceAvailable is an explicit false, and
+// with provider indexes), PriceAvailable is an explicit false unless
+// sale enrichment ran on every page (then PricedObserved and the
+// SaleSkipped* counts report the enrichment outcome), and
 // Complete reports source exhaustion within the bounds.
 type TaskReport struct {
-	GiftID              string           `json:"gift_id"`
-	Kind                string           `json:"kind"` // telegram | ton
-	Priority            string           `json:"priority"`
-	Status              string           `json:"status"` // ok | failed | skipped
-	Complete            bool             `json:"complete"`
-	Pages               int              `json:"pages"`
-	Observed            int              `json:"observed"`
-	Enumeration         bool             `json:"enumeration,omitempty"`
-	EnumerationObserved int              `json:"enumeration_observed,omitempty"`
-	PriceAvailable      *bool            `json:"price_available,omitempty"`
-	Events              int              `json:"events"`
-	Deduped             int              `json:"deduped,omitempty"`
-	SinkRejected        int              `json:"sink_rejected,omitempty"`
-	SinkErrors          []SinkErrorCount `json:"sink_errors,omitempty"`
-	Error               string           `json:"error,omitempty"`
+	GiftID              string `json:"gift_id"`
+	Kind                string `json:"kind"` // telegram | ton
+	Priority            string `json:"priority"`
+	Status              string `json:"status"` // ok | failed | skipped
+	Complete            bool   `json:"complete"`
+	Pages               int    `json:"pages"`
+	Observed            int    `json:"observed"`
+	Enumeration         bool   `json:"enumeration,omitempty"`
+	EnumerationObserved int    `json:"enumeration_observed,omitempty"`
+	PriceAvailable      *bool  `json:"price_available,omitempty"`
+	// Enrichment counts for enumeration tasks whose source ran sale
+	// enrichment: PricedObserved items carry a priced sale
+	// observation; the SaleSkipped* counts are fail-closed
+	// conversions (unknown marketplace/token, rejected price).
+	// Zero when no sale fetcher was configured.
+	PricedObserved         int              `json:"priced_observed,omitempty"`
+	SaleSkippedMarketplace int              `json:"sale_skipped_marketplace,omitempty"`
+	SaleSkippedToken       int              `json:"sale_skipped_token,omitempty"`
+	SaleSkippedPrice       int              `json:"sale_skipped_price,omitempty"`
+	Events                 int              `json:"events"`
+	Deduped                int              `json:"deduped,omitempty"`
+	SinkRejected           int              `json:"sink_rejected,omitempty"`
+	SinkErrors             []SinkErrorCount `json:"sink_errors,omitempty"`
+	Error                  string           `json:"error,omitempty"`
 }
 
 // Report summarizes one planning+sweep pass. Skipped collections
@@ -338,6 +349,13 @@ type Report struct {
 	// Both are counts only and never accompany listing events.
 	EnumerationObserved int `json:"enumeration_observed,omitempty"`
 	EnumerationSkipped  int `json:"enumeration_skipped,omitempty"`
+	// Sale enrichment totals across enumeration tasks: priced items
+	// observed and fail-closed conversion skips by kind. Counts
+	// only; priced observations never accompany listing events.
+	PricedObserved         int `json:"priced_observed,omitempty"`
+	SaleSkippedMarketplace int `json:"sale_skipped_marketplace,omitempty"`
+	SaleSkippedToken       int `json:"sale_skipped_token,omitempty"`
+	SaleSkippedPrice       int `json:"sale_skipped_price,omitempty"`
 }
 
 // limitedTelegramSource applies limiter spacing, per-call timeouts and
@@ -539,6 +557,10 @@ func SweepOnce(ctx context.Context, cfg Config, deps Deps) (Report, error) {
 			task := sweepTONEnumeration(ctx, cfg, deps, lim, giftID, priority)
 			report.Tasks = append(report.Tasks, task)
 			report.EnumerationObserved += task.EnumerationObserved
+			report.PricedObserved += task.PricedObserved
+			report.SaleSkippedMarketplace += task.SaleSkippedMarketplace
+			report.SaleSkippedToken += task.SaleSkippedToken
+			report.SaleSkippedPrice += task.SaleSkippedPrice
 			if task.Status == "skipped" {
 				report.EnumerationSkipped++
 			}
@@ -668,10 +690,15 @@ func sweepTON(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, 
 // sweepTONEnumeration runs one bounded membership enumeration. It
 // never emits events: Observed/EnumerationObserved count the
 // membership facts fetched (including partial counts on failure),
-// PriceAvailable is an explicit false, and an unmapped collection
+// PriceAvailable reports whether every fetched page was
+// sale-enriched (explicit false when no sale fetcher is configured
+// or enrichment did not complete), and an unmapped collection
 // is skipped with ErrCollectionUnmapped as the reason after no
 // fetch. Other failures (endpoint missing, transport, protocol)
-// fail the task closed with the sentinel-safe error text.
+// fail the task closed with the sentinel-safe error text. When the
+// enumeration source is a LiveTONSource with a sale fetcher, the
+// shared limiter and per-call timeout are injected into a copy so
+// per-item sale fetches are paced by the same budget as page fetches.
 func sweepTONEnumeration(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, priority string) TaskReport {
 	priceAvailable := false
 	task := TaskReport{
@@ -682,12 +709,26 @@ func sweepTONEnumeration(ctx context.Context, cfg Config, deps Deps, lim *Limite
 		task.Error = ErrSourceMissing.Error()
 		return task
 	}
-	wrapped := &limitedTONEnumerationSource{inner: deps.TONEnumeration, lim: lim, timeout: cfg.CallTimeout}
+	source := deps.TONEnumeration
+	if live, ok := source.(LiveTONSource); ok && live.SaleFetcher != nil {
+		live.SaleLimiter = lim
+		live.SaleTimeout = cfg.CallTimeout
+		source = live
+	}
+	wrapped := &limitedTONEnumerationSource{inner: source, lim: lim, timeout: cfg.CallTimeout}
 	result, err := TONEnumerate(ctx, wrapped, giftID, cfg.PageSize, cfg.MaxPagesPerSweep, cfg.MaxItemsPerSweep)
 	task.Pages = result.Pages
 	task.Observed = len(result.Items)
 	task.EnumerationObserved = len(result.Items)
 	task.Complete = result.Complete
+	task.PricedObserved = result.PricedObserved
+	task.SaleSkippedMarketplace = result.SaleSkippedMarketplace
+	task.SaleSkippedToken = result.SaleSkippedToken
+	task.SaleSkippedPrice = result.SaleSkippedPrice
+	if result.SaleChecked {
+		checked := true
+		task.PriceAvailable = &checked
+	}
 	if err != nil {
 		if errors.Is(err, ErrCollectionUnmapped) {
 			task.Status = "skipped"

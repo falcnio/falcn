@@ -27,8 +27,12 @@ stacked on the PR #24 branch): `workers` Compose deployment profile,
 scheduler continuous loop + TON live enumeration (prices unavailable),
 Telegram live-trial runner (dry-run default, aggregates only), FX
 ingest service (median-of-feeds writer), and Typesense search adapter
-(stopgap, unsupported constructs rejected). Live ingestion, production
-pollers/backfill and full Phase 0 exit remain open.**
+(stopgap, unsupported constructs rejected). Round 4 (2026-12-12):
+broker cross-container bind (opt-in, token-gated), TON sale-price
+client + scheduler enrichment (slug binding still missing), `/v1/fx`
+endpoint, Typesense indexer, and server workers smoke script. Live
+ingestion, production pollers/backfill and full Phase 0 exit remain
+open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
 Spike A baseline for current planning. Use one dedicated account/session and a
 shared configured 1-rps development cap; additional accounts are not a blocker.
@@ -2187,3 +2191,77 @@ See the [decision records](decisions/0001-foundation.md).
   scheduler smoke); operator decisions — TON resale endpoint/source,
   FX provider + Stars table, `.dockerignore` migration baking, broker
   cross-container access. No live-ingestion or Phase 1 exit claim.
+
+## Phase 1 round 4 lane 2 checkpoint — TON resale prices — 2026-12-12
+
+- Official TonAPI v2 OpenAPI (`https://tonapi.io/v2/openapi.json`,
+  documentation fetch only, no data calls) documents a per-item sale
+  object on `GET /v2/nfts/{account_id}`:
+  `Sale{market: AccountAddress, price: Price{currency_type, value
+  (string), decimals, token_name}}`. Recorded TonAPI fixtures were
+  re-grepped and still carry no sale/price evidence.
+- `libs/tonapi`: `CaptureNFTSale`/`DecodeNFTSaleForAddress` — bounded
+  single-attempt client reusing existing transport discipline;
+  strict select-before-decode (only `sale.market.name` and
+  `price.{currency_type,value,decimals,token_name}`; owner and
+  market/sale addresses never decoded); float price, missing token,
+  and non-integer decimals fail closed.
+- `services/scheduler`: per-item enrichment of enumeration pages
+  when a sale fetcher is configured — marketplace via exact
+  registry-name match (`getgems`/`fragment` only), currency via
+  `libs/money` (`native` only, GRAM/STARS), exact integer rescale to
+  minor units; unknown marketplace/token and inexact/zero/overflow
+  prices skip+count; tasks report honest `price_available` plus
+  priced/skipped counts. `TONSaleToListing` takes caller-observed
+  slug/num. Enumeration still emits zero listing events and
+  `TONPage` still fails `ErrResalePriceUnavailable`: neither shape
+  carries a slug/num (provider index is not a num) — recorded as a
+  limitation, not fabricated around.
+- cmd: `-ton-prices-required` with credentials now routes to
+  sale-enriched enumeration (`prices_available: true` in summary);
+  without credentials the legacy exit-3 path is unchanged. No live
+  calls; httptest/fake tests only. `go vet ./...` and
+  `go test -count=1 ./...` pass. Evidence:
+  [verification/2026-12-12-phase1-ton-resale-prices.md](verification/2026-12-12-phase1-ton-resale-prices.md).
+  Remaining: live verification on the test server against a real
+  listed NFT (market display names, token spelling/decimals, sale
+  semantics) and an observed address→slug binding before
+  slug-bearing listings. Lane changes left uncommitted.
+
+## Phase 1 round 4 integration checkpoint — 2026-12-12
+
+- Five lanes integrated by main agent (light verification only per
+  owner directive — no local DB/load/live runs). Integrator-applied:
+  fx-ingest Dockerfile stage + compose service (Lane 1 Snippets A+B,
+  real `-file` flag), `/v1/fx` gateway wiring in
+  `cmd/gateway/main.go` (Lane 3 snippet, merged with Lane 5
+  round-3 typesense wiring), CI DB list already included fx-ingest.
+- **Broker access**: non-loopback bind only with explicit
+  `LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1` AND valid token (checked
+  first); compose publishes only `127.0.0.1:8091` on the internal
+  network. Default loopback refusal unchanged.
+- **TON prices**: `CaptureNFTSale` from official TonAPI v2 docs
+  (documentation fetch only); strict sale-only decode, exact integer
+  rescale; scheduler enrichment counts honestly — but enumeration
+  still emits zero listing events (no slug/num in either shape;
+  provider index is not a num). Live verification + observed
+  address→slug binding remain operator/server work.
+- **`/v1/fx`**: latest tick per currency, `usd_stale` at the §6.11
+  5-min TTL (boundary-tested), future-tick skew exclusion, no auth
+  exemption. DB-gated query test pending CI.
+- **Typesense indexer**: schema/documents matching the adapter's
+  evidenced fields (`collection` = int64 gift_id facet), chunked
+  upserts, >int64 prices skip+count, dry-run zero-network. Live
+  schema unverified (httptest fakes only).
+- **Server smoke script**: `ops/phase1_workers_smoke.sh` automates the
+  workers runbook (migrate ×2, projector drain, scheduler fixture
+  pass, broker probe, fx dry-run guard); `--dry-run` verified locally,
+  real path server-only by design.
+- **Verification (light, main agent)**: gofmt/vet clean, full
+  `go test -count=1 ./...` exit 0, targeted Python contracts pass.
+  DB-gated round-4 tests (fx endpoint SQL, indexer DB source, broker
+  compositions) pending CI `postgres-integration` on this PR.
+- Next in plan order: merge stacked PRs (#26 → #27 already merged
+  chain → this round); server workers smoke run; operator decisions
+  (TON slug binding + live sale verification, FX provider, broker
+  deployment on host). No live-ingestion or Phase 1 exit claim.

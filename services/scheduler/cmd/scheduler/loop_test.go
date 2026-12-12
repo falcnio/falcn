@@ -102,19 +102,21 @@ func writeLiveTONConfig(t *testing.T, mappingJSON string) (credsPath, mapPath st
 	return credsPath, mapPath
 }
 
-// Price-bearing live-ton with a configured fetcher fails closed
-// with ErrResalePriceUnavailable before any fetch, so this test
-// makes no network call despite the real tonapi client.
-func TestLiveTONPricesRequiredExit3NoEvents(t *testing.T) {
+// Prices-required live-ton without credentials fails closed with
+// the missing-endpoint exit (the sale client is not configured),
+// before any fetch, so this test makes no network call. The
+// configured path (enriched enumeration) is covered at library
+// level in services/scheduler ton_sale tests; cmd cannot exercise
+// it offline because run() builds the production tonapi client.
+func TestLiveTONPricesRequiredWithoutCredentialsExit3NoEvents(t *testing.T) {
 	t.Setenv("LOCHIN_TONAPI_CREDENTIALS_FILE", "")
 	t.Setenv("LOCHIN_TON_COLLECTION_MAP_JSON", "")
 	mapping := `[{"gift_id":"5000000000000000001","collection_address":"` + testCollectionAddress + `"}]`
-	credsPath, mapPath := writeLiveTONConfig(t, mapping)
+	_, mapPath := writeLiveTONConfig(t, mapping)
 	snapshot := writeTemp(t, "snapshot.json", replaySnapshotJSON)
 	out, code, err := runWithWriter([]string{
 		"-mode", "live-ton",
 		"-ton-prices-required",
-		"-tonapi-credentials", credsPath,
 		"-ton-collection-map", mapPath,
 		"-snapshot", snapshot,
 		"-max-rps", "1000",
@@ -123,17 +125,17 @@ func TestLiveTONPricesRequiredExit3NoEvents(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 	if code != exitLiveMissing {
-		t.Fatalf("code = %d, want %d (price unavailable); out=%+v", code, exitLiveMissing, out)
+		t.Fatalf("code = %d, want %d (missing endpoint); out=%+v", code, exitLiveMissing, out)
 	}
-	if _, ok := out["resale_price_unavailable"]; !ok {
-		t.Fatalf("price-unavailable detail absent: %+v", out)
+	if _, ok := out["live_endpoint_missing"]; !ok {
+		t.Fatalf("missing-endpoint detail absent: %+v", out)
 	}
 	if out["events_emitted"] != 0 {
 		t.Fatalf("price-required live-ton fabricated events: %+v", out["event_types"])
 	}
 	tonLive, ok := out["ton_live"].(map[string]any)
-	if !ok || tonLive["prices_available"] != false || tonLive["mappings_loaded"] != 1 ||
-		tonLive["enumeration_configured"] != true || tonLive["credentials_configured"] != true {
+	if !ok || tonLive["prices_available"] != false || tonLive["prices_required"] != true || tonLive["mappings_loaded"] != 1 ||
+		tonLive["enumeration_configured"] != false || tonLive["credentials_configured"] != false {
 		t.Fatalf("ton_live summary wrong: %+v", out["ton_live"])
 	}
 }

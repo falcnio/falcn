@@ -8,8 +8,10 @@
 // credentials it fails closed with the missing-endpoint error and
 // exit 3, exactly as before. TonAPI credentials are read only from
 // the external provider-bound file (sources.ReadExternalProviderKey)
-// and never printed; prices are unavailable from the enumeration
-// shape, so enumeration emits no listing events (see
+// and never printed. With -ton-prices-required the same client also
+// enriches enumeration pages with per-item documented sale prices
+// (priced observations counted per task; still no listing events,
+// because neither shape carries a slug/num — see
 // scheduler.ResalePriceUnavailableDetail).
 //
 // Modes:
@@ -17,12 +19,13 @@
 //     (normalized listing observations, tg-ingest output shape).
 //   - ton-fixture: TON resale pages from -fixture JSON.
 //   - live-ton: TON collection enumeration via LiveTONSource when
-//     configured (membership counts only, zero events), or the
-//     price-bearing path with -ton-prices-required (every TON task
-//     fails closed with ErrResalePriceUnavailable, exit 3). With no
-//     credentials configured every TON task fails with the
-//     missing-endpoint error and the process exits 3. Unmapped
-//     collections are skipped with a reason, never guessed.
+//     configured (membership counts only, zero events). With
+//     -ton-prices-required (credentials required) the same client
+//     also fetches each item's documented sale price and tasks
+//     report priced observations and skip counts
+//     (price_available: true); without credentials every TON task
+//     fails with the missing-endpoint error and the process exits 3.
+//     Unmapped collections are skipped with a reason, never guessed.
 //
 // -snapshot optionally loads a closed snapshot JSON (collections,
 // attempts, previous active listings). Without it the pass plans from
@@ -129,7 +132,7 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 	dbBatchSize := flags.Int("db-batch-size", scheduler.DefaultSinkBatchSize, "DB sink batch group bound (-db-sink only)")
 	tonapiCredentials := flags.String("tonapi-credentials", "", "External TonAPI credential file (live-ton only; env LOCHIN_TONAPI_CREDENTIALS_FILE)")
 	tonCollectionMap := flags.String("ton-collection-map", "", "Explicit gift_id->collection mapping JSON file (live-ton only; env LOCHIN_TON_COLLECTION_MAP_JSON)")
-	tonPricesRequired := flags.Bool("ton-prices-required", false, "Run the price-bearing live-ton path (fails closed: prices unavailable)")
+	tonPricesRequired := flags.Bool("ton-prices-required", false, "Require live-ton sale prices: enrich enumeration with per-item documented sale prices (credentials required)")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return nil, exitUsage, scheduler.ErrInvalid
 	}
@@ -170,6 +173,7 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 	var tonMapping scheduler.TONCollectionMappings
 	tonEnumerationConfigured := false
 	tonCredentialsConfigured := false
+	tonSaleConfigured := false
 	switch *mode {
 	case "replay":
 		if *fixturePath == "" {
@@ -239,10 +243,16 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 		live := scheduler.LiveTONSource{Fetcher: client, Mapping: tonMapping}
 		tonEnumerationConfigured = true
 		if *tonPricesRequired {
-			deps.TON = live
-		} else {
-			deps.TONEnumeration = live
+			// Prices required: the same external-credential client
+			// becomes the sale fetcher and enumeration pages are
+			// enriched per item. Without credentials this branch is
+			// unreachable (the legacy missing-endpoint path above
+			// exits 3), so the price-unavailable exit path remains
+			// only for the not-configured case.
+			live.SaleFetcher = client
+			tonSaleConfigured = true
 		}
+		deps.TONEnumeration = live
 	default:
 		// telegram-live and any unknown mode are refused: live Telegram
 		// needs deployed session custody, which does not exist yet.
@@ -380,7 +390,7 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 			"enumeration_configured": tonEnumerationConfigured,
 			"credentials_configured": tonCredentialsConfigured,
 			"prices_required":        *tonPricesRequired,
-			"prices_available":       false,
+			"prices_available":       tonSaleConfigured,
 			"mappings_loaded":        tonMapping.Len(),
 		}
 	}
@@ -423,24 +433,28 @@ func passSummary(report scheduler.Report, passErr error, pass int) map[string]an
 		}
 	}
 	return map[string]any{
-		"pass":                 pass,
-		"started_at":           report.StartedAt.Format(time.RFC3339Nano),
-		"finished_at":          report.FinishedAt.Format(time.RFC3339Nano),
-		"gaps":                 report.Gaps,
-		"deferred":             report.Deferred,
-		"work":                 report.Work,
-		"skipped":              len(report.Skipped),
-		"incidents":            len(report.Incidents),
-		"tasks":                len(report.Tasks),
-		"tasks_ok":             tasksOK,
-		"tasks_failed":         tasksFailed,
-		"tasks_skipped":        tasksSkipped,
-		"events_emitted":       report.EventsEmitted,
-		"sink_deduped":         report.SinkDeduped,
-		"sink_rejected":        report.SinkRejected,
-		"enumeration_observed": report.EnumerationObserved,
-		"enumeration_skipped":  report.EnumerationSkipped,
-		"error_kind":           scheduler.PassErrorKind(passErr),
+		"pass":                     pass,
+		"started_at":               report.StartedAt.Format(time.RFC3339Nano),
+		"finished_at":              report.FinishedAt.Format(time.RFC3339Nano),
+		"gaps":                     report.Gaps,
+		"deferred":                 report.Deferred,
+		"work":                     report.Work,
+		"skipped":                  len(report.Skipped),
+		"incidents":                len(report.Incidents),
+		"tasks":                    len(report.Tasks),
+		"tasks_ok":                 tasksOK,
+		"tasks_failed":             tasksFailed,
+		"tasks_skipped":            tasksSkipped,
+		"events_emitted":           report.EventsEmitted,
+		"sink_deduped":             report.SinkDeduped,
+		"sink_rejected":            report.SinkRejected,
+		"enumeration_observed":     report.EnumerationObserved,
+		"enumeration_skipped":      report.EnumerationSkipped,
+		"priced_observed":          report.PricedObserved,
+		"sale_skipped_marketplace": report.SaleSkippedMarketplace,
+		"sale_skipped_token":       report.SaleSkippedToken,
+		"sale_skipped_price":       report.SaleSkippedPrice,
+		"error_kind":               scheduler.PassErrorKind(passErr),
 	}
 }
 

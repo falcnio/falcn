@@ -8,7 +8,7 @@ COPY services ./services
 COPY tests/fakes ./tests/fakes
 COPY tests/fixtures ./tests/fixtures
 COPY tests/recorded ./tests/recorded
-RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture && go build -ldflags="-s -w" -o /projector ./services/projector/cmd/projector && go build -ldflags="-s -w" -o /scheduler ./services/scheduler/cmd/scheduler && go build -ldflags="-s -w" -o /migrate ./services/migrate/cmd/migrate && go build -ldflags="-s -w" -o /custody-broker ./services/custody/cmd/broker && mkdir -p /custody-store && chmod 700 /custody-store && touch /custody-store/.keep
+RUN --mount=type=cache,target=/root/.cache/go-build go test ./... && go build -ldflags="-s -w" -o /gateway ./services/api-gateway/cmd/gateway && go build -ldflags="-s -w" -o /source-fixture ./tests/fakes/cmd/source-fixture && go build -ldflags="-s -w" -o /projector ./services/projector/cmd/projector && go build -ldflags="-s -w" -o /scheduler ./services/scheduler/cmd/scheduler && go build -ldflags="-s -w" -o /migrate ./services/migrate/cmd/migrate && go build -ldflags="-s -w" -o /custody-broker ./services/custody/cmd/broker && go build -ldflags="-s -w" -o /fx-ingest ./services/fx-ingest/cmd/fx-ingest && mkdir -p /custody-store && chmod 700 /custody-store && touch /custody-store/.keep
 
 FROM scratch AS source-fixture
 WORKDIR /
@@ -58,3 +58,9 @@ USER 65532:65532
 EXPOSE 8091
 ENV LOCHIN_HTTP_ADDR=127.0.0.1:8091
 ENTRYPOINT ["/custody-broker"]
+
+FROM scratch AS fx-ingest
+WORKDIR /
+COPY --from=build /fx-ingest /fx-ingest
+USER 65532:65532
+ENTRYPOINT ["/fx-ingest"]

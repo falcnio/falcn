@@ -26,24 +26,25 @@ import (
 // enumeration returns one page in scheduler TON shape
 // (TONEnumerationPage) carrying membership facts only.
 //
-// What is not real, by evidence: resale prices. No in-repo recorded
-// TonAPI fixture evidences a sale/price field in the collection-item
-// shape — tests/recorded/ton-nft-comparison (tonapi_nft item:
-// address/collection/index/hashes only),
-// tests/recorded/tonapi-onchain-share (counts only, privacy
-// collection-count-only) and tests/recorded/tonapi-nft-getter
-// (getter index/collection only) carry none, and libs/tonapi's
-// decoder deliberately carries no price. (The toncenter fixprice
-// fixture's full_price_native belongs to a different provider and
-// shape — a single-contract getter whose recorded value is a
-// completed sale at price 0 — and toncenter deliberately asserts no
-// unit for IndexedSale.FullPrice; neither proves a TonAPI
-// enumeration price.) TONEnumerationPage therefore has no price
-// field at all, and price-bearing sweeps fail closed with
-// ErrResalePriceUnavailable. sources.Listing validation requires a
-// positive price, so membership facts can never be laundered into
-// listings: enumeration sweeps surface counts and emit no events,
-// in particular never listing.created.
+// Resale prices: no in-repo recorded TonAPI fixture evidences a
+// sale/price field (tests/recorded/ton-nft-comparison,
+// tonapi-onchain-share and tonapi-nft-getter carry none; the
+// toncenter fixprice fixture is a different provider and shape), and
+// the collection decoder deliberately carries no price. The official
+// TonAPI v2 OpenAPI document
+// (https://tonapi.io/v2/openapi.json, fetched 2026-12-12) does
+// document a per-item sale object on GET /v2/nfts/{account_id}
+// (Sale{market, price{currency_type, value, decimals, token_name}}),
+// decoded by libs/tonapi's CaptureNFTSale with owner fields ignored
+// by omission. When a sale fetcher is configured, enumeration pages
+// are enriched per item (ton_sale.go): priced items carry a
+// TONSaleObservation, conversions that fail closed are counted as
+// skips, and SaleChecked records that every item was sale-checked.
+// Without a sale fetcher SaleChecked stays false and
+// price_available stays honestly false. Either way enumeration
+// sweeps emit no listing events: neither shape carries a slug/num
+// (the provider int64 index is not a num), so no sources.Listing can
+// be constructed from enumeration+sale alone — see TONSaleToListing.
 //
 // The int64 provider index is preserved as a decimal string (or
 // null) and is never converted into a gift num or slug: recorded
@@ -53,9 +54,12 @@ import (
 
 var (
 	// ErrResalePriceUnavailable marks a price-bearing TON resale
-	// sweep over the live enumeration source. The enumeration shape
-	// evidences no price, so the sweep fails closed with this
-	// explicit error instead of fabricating one.
+	// sweep that cannot produce slug-bearing listings. The TonAPI
+	// sale shape documents prices now (see ton_sale.go), but neither
+	// it nor the enumeration shape carries a slug/num, so TONPage
+	// still fails closed with this explicit error instead of
+	// fabricating one; enriched enumeration observations are the
+	// priced output available today.
 	ErrResalePriceUnavailable = errors.New("TON resale price unavailable from enumeration source")
 	// ErrCollectionUnmapped marks a gift with no entry in the
 	// explicit configured collection mapping. Unmapped collections
@@ -64,7 +68,7 @@ var (
 )
 
 // ResalePriceUnavailableDetail is the operator-facing statement.
-const ResalePriceUnavailableDetail = "TonAPI collection enumeration evidences no sale/price field in any in-repo recorded fixture, so live TON resale prices are unavailable; membership enumeration runs without prices and emits no listing events"
+const ResalePriceUnavailableDetail = "TonAPI documents a per-item sale price (GET /v2/nfts/{account_id} sale object), but neither it nor collection enumeration carries a slug/num, so slug-bearing TON listings remain unavailable; enriched enumeration reports priced observations without listing events"
 
 // TONCollectionMapping is one explicit gift_id -> TON collection
 // association. It is configuration supplied by an operator from
@@ -173,35 +177,50 @@ var _ TONEnumerationSource = LiveTONSource{}
 
 // TONEnumerationItem is one membership fact: the NFT address and the
 // provider's signed int64 index as a decimal string (null when the
-// provider did not report one). There is deliberately no slug, num,
-// owner or price field: none is evidenced by the enumeration shape,
-// and the index is not a gift num.
+// provider did not report one). There is deliberately no slug, num
+// or owner field: none is evidenced by the enumeration shape, and
+// the index is not a gift num. Sale is nil unless sale enrichment
+// (ton_sale.go) priced this item.
 type TONEnumerationItem struct {
-	Address string  `json:"address"`
-	Index   *string `json:"index"`
+	Address string              `json:"address"`
+	Index   *string             `json:"index"`
+	Sale    *TONSaleObservation `json:"sale,omitempty"`
 }
 
 func (i TONEnumerationItem) Validate() error {
-	return tonapi.CollectionItem{Address: i.Address, Index: i.Index}.Validate()
+	if (tonapi.CollectionItem{Address: i.Address, Index: i.Index}).Validate() != nil {
+		return ErrInvalid
+	}
+	if i.Sale != nil && i.Sale.Validate() != nil {
+		return ErrInvalid
+	}
+	return nil
 }
 
 // TONEnumerationPage is one bounded offset page of collection
 // membership in scheduler shape. Termination mirrors libs/tonapi:
 // a short page proves exhaustion, a full page never does, so
 // HasMore is exactly len(Items) == Limit and the provider total is
-// recorded when present but never trusted for termination. The
-// page carries no price: prices are unavailable from this source
-// by construction.
+// recorded when present but never trusted for termination. When
+// sale enrichment ran, SaleChecked is true, every priced item
+// carries its observation, PricedObserved recounts the priced
+// items, and the SaleSkipped* fields count fail-closed conversion
+// skips; without enrichment all of them stay zero/false.
 type TONEnumerationPage struct {
-	GiftID            string               `json:"gift_id"`
-	CollectionAddress string               `json:"collection_address"`
-	Offset            int                  `json:"offset"`
-	Limit             int                  `json:"limit"`
-	Items             []TONEnumerationItem `json:"items"`
-	Total             *int64               `json:"total"`
-	HasMore           bool                 `json:"has_more"`
-	NextOffset        *int                 `json:"next_offset"`
-	ObservedAt        time.Time            `json:"observed_at"`
+	GiftID                 string               `json:"gift_id"`
+	CollectionAddress      string               `json:"collection_address"`
+	Offset                 int                  `json:"offset"`
+	Limit                  int                  `json:"limit"`
+	Items                  []TONEnumerationItem `json:"items"`
+	Total                  *int64               `json:"total"`
+	HasMore                bool                 `json:"has_more"`
+	NextOffset             *int                 `json:"next_offset"`
+	ObservedAt             time.Time            `json:"observed_at"`
+	SaleChecked            bool                 `json:"sale_checked,omitempty"`
+	PricedObserved         int                  `json:"priced_observed,omitempty"`
+	SaleSkippedMarketplace int                  `json:"sale_skipped_marketplace,omitempty"`
+	SaleSkippedToken       int                  `json:"sale_skipped_token,omitempty"`
+	SaleSkippedPrice       int                  `json:"sale_skipped_price,omitempty"`
 }
 
 const maxTONEnumerationOffset = 100000000
@@ -235,11 +254,18 @@ func (p TONEnumerationPage) Validate() error {
 	} else if p.NextOffset != nil {
 		return ErrInvalid
 	}
+	if p.PricedObserved < 0 || p.SaleSkippedMarketplace < 0 || p.SaleSkippedToken < 0 || p.SaleSkippedPrice < 0 {
+		return ErrInvalid
+	}
 	seenAddresses := make(map[string]bool, len(p.Items))
 	seenIndexes := make(map[string]bool, len(p.Items))
+	priced := 0
 	for _, item := range p.Items {
 		if item.Validate() != nil {
 			return ErrInvalid
+		}
+		if item.Sale != nil {
+			priced++
 		}
 		if seenAddresses[item.Address] {
 			return ErrInvalid
@@ -251,6 +277,12 @@ func (p TONEnumerationPage) Validate() error {
 			}
 			seenIndexes[*item.Index] = true
 		}
+	}
+	if p.PricedObserved != priced {
+		return ErrInvalid
+	}
+	if !p.SaleChecked && (priced != 0 || p.SaleSkippedMarketplace != 0 || p.SaleSkippedToken != 0 || p.SaleSkippedPrice != 0) {
+		return ErrInvalid
 	}
 	return nil
 }
@@ -319,23 +351,54 @@ func (s LiveTONSource) TONEnumerationPage(ctx context.Context, giftID string, of
 	if page.CollectionAddress != collectionAddress {
 		return TONEnumerationPage{}, ErrSourceProtocol
 	}
-	return TONEnumerationPageFromTonAPI(giftID, page, call)
+	out, err := TONEnumerationPageFromTonAPI(giftID, page, call)
+	if err != nil {
+		return TONEnumerationPage{}, err
+	}
+	if s.SaleFetcher == nil {
+		return out, nil
+	}
+	items, counts, err := EnrichTONEnumerationItems(ctx, out.Items, s.SaleFetcher, s.SaleLimiter, s.SaleTimeout)
+	if err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return TONEnumerationPage{}, ctxErr
+		}
+		return TONEnumerationPage{}, err
+	}
+	out.Items = items
+	out.SaleChecked = true
+	out.PricedObserved = counts.Priced
+	out.SaleSkippedMarketplace = counts.SkippedMarketplace
+	out.SaleSkippedToken = counts.SkippedToken
+	out.SaleSkippedPrice = counts.SkippedPrice
+	if out.Validate() != nil {
+		return TONEnumerationPage{}, ErrSourceProtocol
+	}
+	return out, nil
 }
 
 // TONEnumerationResult is the outcome of one bounded enumeration
-// sweep. Items are membership facts only. Complete is true only
-// when the source was exhausted (a short page) within the bounds;
-// a bound-terminated sweep returns the partial facts with
-// Complete=false and no error. On error the result carries the
-// pages/items fetched before the failure so callers can surface
-// honest partial counts; no result ever carries a price.
+// sweep. Items are membership facts, enriched with priced sale
+// observations when the source ran sale enrichment. Complete is
+// true only when the source was exhausted (a short page) within
+// the bounds; a bound-terminated sweep returns the partial facts
+// with Complete=false and no error. On error the result carries
+// the pages/items fetched before the failure so callers can surface
+// honest partial counts. SaleChecked is true only when every
+// fetched page was sale-enriched; the PricedObserved/SaleSkipped*
+// fields aggregate the per-page enrichment counts.
 type TONEnumerationResult struct {
-	GiftID     string
-	Items      []TONEnumerationItem
-	Pages      int
-	Complete   bool
-	Total      *int64
-	ObservedAt time.Time
+	GiftID                 string
+	Items                  []TONEnumerationItem
+	Pages                  int
+	Complete               bool
+	Total                  *int64
+	ObservedAt             time.Time
+	SaleChecked            bool
+	PricedObserved         int
+	SaleSkippedMarketplace int
+	SaleSkippedToken       int
+	SaleSkippedPrice       int
 }
 
 // TONEnumerate paginates one gift's collection membership through
@@ -392,6 +455,15 @@ func TONEnumerate(ctx context.Context, src TONEnumerationSource, giftID string, 
 		result.Items = append(result.Items, page.Items...)
 		result.Total = page.Total
 		result.ObservedAt = page.ObservedAt
+		if result.Pages == 1 {
+			result.SaleChecked = page.SaleChecked
+		} else {
+			result.SaleChecked = result.SaleChecked && page.SaleChecked
+		}
+		result.PricedObserved += page.PricedObserved
+		result.SaleSkippedMarketplace += page.SaleSkippedMarketplace
+		result.SaleSkippedToken += page.SaleSkippedToken
+		result.SaleSkippedPrice += page.SaleSkippedPrice
 		if !page.HasMore {
 			result.Complete = true
 			break

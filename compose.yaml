@@ -137,7 +137,15 @@ services:
   # --- Phase 1 workers (profile: workers) ---------------------------------
   # Not started by default `docker compose up` or by the CI platform job
   # (--profile platform --profile fixtures). See
-  # ops/runbooks/phase1-workers.md. These services publish no host ports.
+  # ops/runbooks/phase1-workers.md. These services publish no host ports
+  # except custody-broker's loopback-only 127.0.0.1:8091 mapping below.
+  #
+  # fx-ingest is intentionally NOT wired here yet: there is no
+  # `fx-ingest` Dockerfile stage (the binary
+  # services/fx-ingest/cmd/fx-ingest is not built into any image), so a
+  # service referencing it would break workers builds. The exact
+  # Dockerfile + service snippet for the main agent is recorded in
+  # docs/verification/2026-12-12-phase1-broker-bind.md.
 
   migrate:
     profiles: [workers]
@@ -205,16 +213,26 @@ services:
     build:
       context: .
       target: custody-broker
-    # No published host port; internal network only. The broker binary
-    # additionally refuses non-loopback binds, so it listens on its own
-    # container loopback 127.0.0.1:8091 (see runbook limitations: other
-    # containers cannot reach it until a future code change). Empty
-    # LOCHIN_CUSTODY_TOKEN (< 32 chars) fails closed at startup (exit 2).
+    # Cross-container access without weakening the posture — BOTH
+    # protections remain in force:
+    #   1. The broker sits only on custody-internal (internal: true
+    #      below): no external network route into or out of it.
+    #   2. The single host publish is loopback-only
+    #      (127.0.0.1:8091:8091): the host port is never reachable from
+    #      off-host.
+    # Inside that boundary the broker binds 0.0.0.0:8091 so peers on
+    # custody-internal can reach it as custody-broker:8091 and the host
+    # can reach it via 127.0.0.1:8091. The binary still fails closed
+    # without a >=32-char LOCHIN_CUSTODY_TOKEN (exit 2, checked first)
+    # and refuses this non-loopback bind unless
+    # LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1 (loud WARN, no secrets).
+    ports: ["127.0.0.1:8091:8091"]
     environment:
       LOCHIN_CUSTODY_TOKEN: "${LOCHIN_CUSTODY_TOKEN:-}"
       LOCHIN_CUSTODY_KEY_FILE: /run/secrets/custody-master.hex
       LOCHIN_CUSTODY_DIR: /var/lib/lochin/custody
-      LOCHIN_HTTP_ADDR: 127.0.0.1:8091
+      LOCHIN_HTTP_ADDR: 0.0.0.0:8091
+      LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND: "1"
     volumes:
       # Operator-supplied master-key file from OUTSIDE the repo (server
       # path in LOCHIN_CUSTODY_KEY_FILE_HOST), mounted read-only. The
@@ -222,6 +240,31 @@ services:
       - "${LOCHIN_CUSTODY_KEY_FILE_HOST:-/home/ubuntu/lochin-secrets/custody-master.hex}:/run/secrets/custody-master.hex:ro"
       - custody-data:/var/lib/lochin/custody
     networks: [custody-internal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+
+  fx-ingest:
+    profiles: [workers]
+    build:
+      context: .
+      target: fx-ingest
+    # One-shot replay of a sealed JSON-lines recording; missing/unreadable
+    # feed file fails loud (exit 2). Operator mounts the recording via
+    # FX_FEED_FILE_HOST (outside the repo); never bake feeds into images.
+    # -allow-single-source: default aggregation requires >=2 distinct
+    # sources per (currency, observed_at); drop it if the mounted
+    # recording carries >=2 sources per tick.
+    command: [-once, -source=file, -file, /run/fx/feed.jsonl, -allow-single-source]
+    environment:
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
+    volumes:
+      - "${FX_FEED_FILE_HOST:-/opt/lochin-fx/feed.jsonl}:/run/fx/feed.jsonl:ro"
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -236,6 +279,7 @@ volumes:
   custody-data:
 
 networks:
-  # Custody broker only: internal (no external access), no published ports.
+  # Custody broker only: internal (no external access). The broker's
+  # sole host publish is loopback-only (127.0.0.1:8091:8091).
   custody-internal:
     internal: true

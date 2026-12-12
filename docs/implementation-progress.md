@@ -13,8 +13,9 @@ hotlinked poster grid, explicit cursor loading/retry, keyed browser
 proxy, attribute floors, exact decimal prices and recorded item activity.
 Build/typecheck + synthetic HTTP/browser flow pass; evidence in
 [web MVP verification](verification/2026-12-12-web-mvp-browse.md).
-This slice is local and not deployed; earlier audit defects below remain
-tracked and do not block building the next product slice.
+The [test site](https://lochin.trqsh.uz/) now runs the web tree from
+[PR #33](https://github.com/lochin-app/lochin/pull/33) at `355bcd4`.
+Earlier audit defects remain tracked. Listings are saved observations.
 
 **Latest independent server audit — 2026-12-12 23:21–23:29 Asia/Tashkent:**
 25,018 events / checkpoint 25,018, 11,067 items, 10,763 active Telegram
@@ -2399,3 +2400,14 @@ See the [decision records](decisions/0001-foundation.md).
 - Evidence/limits: [web MVP verification](verification/2026-12-12-web-mvp-browse.md).
   Next product work follows the bounded MVP scope; full backfill and
   production certification remain deferred, not silently accepted.
+
+## MVP test deployment — 2026-12-12
+
+- Published the MVP in draft PR #33 on top of #32. Fetched the GitHub PR
+  head and verified the web-only archive and all 30 deployed Git blobs.
+  Both GitHub Actions runs passed at the deployed revision.
+- Checked a loopback candidate, switched only the web container, then
+  verified the same browsing flow on loopback and public HTTPS. Retained
+  the previous container and source for rollback. The database, gateway,
+  ingestion and tunnel configuration were unchanged.
+- [Deployment evidence and limitations](verification/2026-12-12-web-mvp-browse.md#test-deployment).

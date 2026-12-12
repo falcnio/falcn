@@ -49,9 +49,47 @@ not marked passed.
 
 ## Limits
 
-No deployment, capture/backfill, DB change, heavy benchmark or source trial
-was performed for this slice. The prior audit's projection/freshness
+The local verification preceded the deployment below. No capture/backfill,
+DB change, heavy benchmark or source trial was performed. The prior audit's projection/freshness
 defects remain tracked. This is a working MVP browsing slice, not a claim
 of complete/live market coverage or production readiness. Localization,
 advanced search/sort, full activity paging and richer product surfaces
 remain follow-up work.
+
+## Test deployment
+
+The owner requested a GitHub PR and a testable deployment. At 18:56 UTC
+on 2026-12-12, [the test site](https://lochin.trqsh.uz/) switched to
+the web application from [draft PR #33](https://github.com/lochin-app/lochin/pull/33),
+based on the existing web PR #32. Plan §§15.1, 15.3 and 19.1 reviewed.
+
+- GitHub PR head fetched via `refs/pull/33/head` and checked against
+  `355bcd4405317c96f4aa1affdfbd3ee4ec22e1af`. Only the allow-listed
+  `web/` tree (`c656eee7275df643435071c0ffcc21f98c5e0f14`) was archived.
+  Verified archive SHA-256
+  `9893f0703a9dbf24be8f60624791075740c8ac4522a9b310b25eb8e963248024`
+  on the test server and checked all 30 source blobs against Git.
+- GitHub Actions [push](https://github.com/lochin-app/lochin/actions/runs/49012625426)
+  and [PR](https://github.com/lochin-app/lochin/actions/runs/49012630120)
+  each passed the Ubuntu and Windows checks, platform and PostgreSQL
+  integration. The web build and deployment were run separately over
+  verified SSH. No server credentials were added to GitHub.
+- Built the Docker image on the dedicated test host. Image ID
+  `sha256:d6cdf0b3ebca8147522fd71a3813b26274820ec98b50f2e5ea46f0f04846253d`
+  carries the source revision label. Used the existing isolated
+  `lochin-testing_default` network and gateway. Only the non-root web
+  container was replaced on `127.0.0.1:3000`. Previous stopped container
+  `lochin-web-before-355bcd4` and source `.web-releases/before-355bcd4/web`
+  were retained. Removed the temporary loopback candidate on port 13000.
+- The immediate candidate request hit a startup reset. After readiness,
+  the pre-rendered coverage page initially showed unavailable until the
+  60-second cache revalidated against the gateway. Warmed it and verified
+  all 151 data rows before accepting the serving container.
+- Candidate, serving loopback and public HTTPS passed content checks for
+  151 collections, 50 with sampled listings, Chill Flame search and an
+  exact slug shortcut, 100 poster tags, a second non-overlapping page of
+  100 items with 100 media references, 40 Spaceship matches, a STARS
+  price and recorded activity on `ChillFlame-62`, coverage and a 404 on
+  the unapproved proxy path. This verifies references, not availability
+  of every external image. The test host retains its existing backend
+  and saved data, including the limitations in the live-state audit.

@@ -7,20 +7,30 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/lochin-app/lochin/libs/events"
 )
 
 // SearchQuery is the parsed v0 search DSL (plan section 9.3 subset):
 // boolean and/or/not over leaf clauses on collection, model, pattern,
-// backdrop, listed, market and listing.price_native ranges.
+// backdrop, listed, market, listing.currency, listing.price_native ranges
+// and num.
+//
+// Price sorting is per currency basis (plan section 9.5): SortField "price"
+// is only meaningful within one currency. SortCurrency ("STARS" or "GRAM")
+// selects that basis; when empty the DB source derives it from a single
+// listing.currency eq/in leaf under top-level AND clauses, and rejects the
+// query as invalid when no unique currency can be derived. No USD basis is
+// projected yet, so USD price sorts are never accepted or fabricated.
 type SearchQuery struct {
-	Where     *BoolNode
-	Facets    []FacetRequest
-	SortField string // "", "num", "price"
-	SortDesc  bool
-	Limit     int
-	Cursor    *SearchCursor
+	Where        *BoolNode
+	Facets       []FacetRequest
+	SortField    string // "", "num", "price"
+	SortDesc     bool
+	SortCurrency string // "STARS" | "GRAM"; required (or derivable) for price sorts
+	Limit        int
+	Cursor       *SearchCursor
 }
 
 type SearchCursor struct {
@@ -62,6 +72,12 @@ type SearchResult struct {
 	Total      int           `json:"total"`
 	Facets     []FacetResult `json:"facets"`
 	NextCursor *string       `json:"next_cursor"`
+
+	// indexSeq is the projection checkpoint read inside the same
+	// repeatable-read snapshot as total/page/facets. Unexported so the wire
+	// schema is unchanged; the handler prefers it over a separate IndexSeq
+	// query when present.
+	indexSeq *uint64
 }
 
 // SearchSource is implemented by the same backing store as ItemSource.
@@ -73,7 +89,7 @@ var errSearchValidation = errors.New("invalid search request")
 
 var searchFields = map[string]bool{
 	"collection": true, "model": true, "pattern": true, "backdrop": true,
-	"listed": true, "market": true, "listing.price_native": true, "num": true,
+	"listed": true, "market": true, "listing.price_native": true, "listing.currency": true, "num": true,
 }
 
 var searchFacetFields = map[string]bool{
@@ -87,8 +103,9 @@ type searchRequestJSON struct {
 		Limit int    `json:"limit"`
 	} `json:"facets"`
 	Sort []struct {
-		Field string `json:"field"`
-		Dir   string `json:"dir"`
+		Field    string `json:"field"`
+		Dir      string `json:"dir"`
+		Currency string `json:"currency"`
 	} `json:"sort"`
 	Page *struct {
 		Limit  int     `json:"limit"`
@@ -142,22 +159,71 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(req.Sort) == 1 {
-		switch req.Sort[0].Field {
+		sortReq := req.Sort[0]
+		// Price sorts are per currency basis (plan section 9.5). A bare
+		// price sort across STARS minor units and GRAM nano-units would
+		// compare incommensurable integers, so exactly one currency must
+		// be selected: by the stars/gram field name, by sort.currency, or
+		// by a single listing.currency filter under AND clauses. USD is
+		// not projected (no FX), so USD price sorts are rejected, never
+		// silently mapped onto native amounts.
+		specifiedCurrency := ""
+		switch sortReq.Field {
 		case "num":
 			query.SortField = "num"
-		case "listing.price_usd", "listing.price_native", "price":
+			if sortReq.Currency != "" {
+				s.problem(w, 400, "VALIDATION_FAILED", "Sort currency applies only to price sorts.")
+				return
+			}
+		case "listing.price.stars":
 			query.SortField = "price"
+			specifiedCurrency = "STARS"
+		case "listing.price.gram":
+			query.SortField = "price"
+			specifiedCurrency = "GRAM"
+		case "listing.price_native", "price":
+			query.SortField = "price"
+		case "listing.price_usd", "listing.price.usd":
+			s.problem(w, 400, "VALIDATION_FAILED", "USD price sort is unavailable: no USD price basis is projected.")
+			return
 		default:
 			s.problem(w, 400, "VALIDATION_FAILED", "Unsupported sort field in v0.")
 			return
 		}
-		switch req.Sort[0].Dir {
+		switch sortReq.Dir {
 		case "asc", "":
 		case "desc":
 			query.SortDesc = true
 		default:
 			s.problem(w, 400, "VALIDATION_FAILED", "Sort dir must be asc or desc.")
 			return
+		}
+		if query.SortField == "price" {
+			requestedCurrency := ""
+			if sortReq.Currency != "" {
+				currency, err := normalizeSortCurrency(sortReq.Currency)
+				if err != nil {
+					s.problem(w, 400, "VALIDATION_FAILED", "Sort currency must be STARS or GRAM.")
+					return
+				}
+				requestedCurrency = currency
+			}
+			switch {
+			case specifiedCurrency != "" && requestedCurrency != "" && specifiedCurrency != requestedCurrency:
+				s.problem(w, 400, "VALIDATION_FAILED", "Sort field and sort currency disagree.")
+				return
+			case specifiedCurrency != "":
+				query.SortCurrency = specifiedCurrency
+			case requestedCurrency != "":
+				query.SortCurrency = requestedCurrency
+			default:
+				derived, ok := deriveSortCurrency(query.Where)
+				if !ok {
+					s.problem(w, 400, "VALIDATION_FAILED", "Price sort requires a single currency basis: use listing.price.stars/listing.price.gram, sort.currency, or a single listing.currency filter.")
+					return
+				}
+				query.SortCurrency = derived
+			}
 		}
 	}
 	if req.Page != nil {
@@ -190,7 +256,13 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Search projection is unavailable.")
 		return
 	}
-	s.withIndexSeq(w, r, source)
+	if result.indexSeq != nil {
+		// Same-snapshot checkpoint from the DB source, so the header cannot
+		// describe a newer projection than the page it labels.
+		w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(*result.indexSeq, 10))
+	} else {
+		s.withIndexSeq(w, r, source)
+	}
 	s.json(w, 200, result)
 }
 
@@ -319,7 +391,74 @@ func validateLeafValues(leaf *Leaf) error {
 			}
 		}
 	}
+	if leaf.Field == "listing.currency" {
+		for _, v := range leaf.Values {
+			if _, err := normalizeSortCurrency(v); err != nil {
+				return errSearchValidation
+			}
+		}
+	}
 	return nil
+}
+
+// normalizeSortCurrency canonicalizes a price-sort currency basis. Only the
+// two projected native currencies are accepted; TON is the GRAM alias used
+// elsewhere in libs/money. USD is rejected: no USD basis is projected.
+func normalizeSortCurrency(value string) (string, error) {
+	switch strings.ToUpper(strings.TrimSpace(value)) {
+	case "STARS":
+		return "STARS", nil
+	case "GRAM", "TON":
+		return "GRAM", nil
+	default:
+		return "", errSearchValidation
+	}
+}
+
+// deriveSortCurrency returns the single currency selected by
+// listing.currency eq/in leaves reachable through AND nodes only. A leaf
+// under OR/NOT does not guarantee the currency, and leaves selecting more
+// than one distinct currency are ambiguous; both yield ok=false.
+func deriveSortCurrency(node *BoolNode) (string, bool) {
+	found := ""
+	ambiguous := false
+	var walk func(*BoolNode)
+	walk = func(n *BoolNode) {
+		if n == nil || ambiguous {
+			return
+		}
+		switch n.Op {
+		case "and":
+			for _, child := range n.Nodes {
+				walk(child)
+			}
+		case "leaf":
+			if n.Leaf == nil || n.Leaf.Field != "listing.currency" {
+				return
+			}
+			if n.Leaf.Op != "eq" && n.Leaf.Op != "in" {
+				return
+			}
+			for _, v := range n.Leaf.Values {
+				currency, err := normalizeSortCurrency(v)
+				if err != nil {
+					ambiguous = true
+					return
+				}
+				if found == "" {
+					found = currency
+				} else if found != currency {
+					ambiguous = true
+					return
+				}
+			}
+		}
+	}
+	walk(node)
+	if ambiguous || found == "" {
+		return "", false
+	}
+	return found, true
 }
 
 func encodeSearchCursor(sortKey string, giftID int64, num uint32) string {

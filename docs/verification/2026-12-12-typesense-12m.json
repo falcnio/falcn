@@ -1,0 +1,115 @@
+{
+  "engine": "typesense",
+  "base": "http://127.0.0.1:18108",
+  "import": {
+    "import_seconds": 1594.2262765510022,
+    "failures": 0,
+    "first_failure": null,
+    "documents": 12000000,
+    "bytes": 3143544382,
+    "timeout_s": 3600.0,
+    "expected_documents": 12000000,
+    "documents_match_expected": true
+  },
+  "timeout_s": 120.0,
+  "import_timeout_s": 3600.0,
+  "retries_idempotent_only": 2,
+  "percentile_method": "nearest-rank: rank=ceil(p*N), index=rank-1 on ascending samples",
+  "expected_documents": 12000000,
+  "top_collection_sampled": 0,
+  "queries": {
+    "q1_facet_browse": {
+      "reps": 200,
+      "p50_ms": 434.27526699815644,
+      "p95_ms": 571.8486280020443,
+      "p99_ms": 612.469350999163,
+      "max_ms": 677.9612280006404,
+      "mean_ms": 455.65876215987373,
+      "results": 1378431,
+      "errors": 0,
+      "first_error": null
+    },
+    "q1_floors_group_by": {
+      "reps": 200,
+      "p50_ms": 1824.6166050012107,
+      "p95_ms": 1977.1398279990535,
+      "p99_ms": 2075.292798006558,
+      "max_ms": 2108.7832330013043,
+      "mean_ms": 1838.7729550898803,
+      "results": 20,
+      "errors": 0,
+      "first_error": null
+    },
+    "q2_cross_attribute_top50": {
+      "reps": 200,
+      "p50_ms": 2068.9594830037095,
+      "p95_ms": 2197.873814999184,
+      "p99_ms": 2299.3264839969925,
+      "max_ms": 2358.915495002293,
+      "mean_ms": 2081.047613394767,
+      "results": 50,
+      "errors": 0,
+      "first_error": null
+    },
+    "q3_owner_lookup": {
+      "reps": 200,
+      "p50_ms": 3.9433079946320504,
+      "p95_ms": 5.782350999652408,
+      "p99_ms": 7.502188993385062,
+      "max_ms": 9.997389999625739,
+      "mean_ms": 4.197687180021603,
+      "results": 1791,
+      "errors": 0,
+      "first_error": null
+    },
+    "q4_slug_prefix": {
+      "reps": 200,
+      "p50_ms": 1.4543670040438883,
+      "p95_ms": 1.6716800018912181,
+      "p99_ms": 1.793433002603706,
+      "max_ms": 2.7758369978982955,
+      "mean_ms": 1.4735142448262195,
+      "results": 4,
+      "errors": 0,
+      "first_error": null,
+      "semantics": {
+        "typesense_query": {
+          "q": "Bench000-1",
+          "query_by": "slug",
+          "prefix": "true"
+        },
+        "semantics": "tokenized_text_search_NOT_slug_string_prefix",
+        "requirement_for_true_slug_prefix": "dedicated prefix structure/field (precomputed truncated-prefix fields or Hot Index prefix trie, plan section 9.6); tokenized slug text search alone does not implement slug string-prefix semantics",
+        "observed_typesense_found": 4,
+        "expected_slug_string_prefix_hits_in_dataset": 489543
+      }
+    }
+  },
+  "q4_semantics": {
+    "typesense_query": {
+      "q": "Bench000-1",
+      "query_by": "slug",
+      "prefix": "true"
+    },
+    "semantics": "tokenized_text_search_NOT_slug_string_prefix",
+    "requirement_for_true_slug_prefix": "dedicated prefix structure/field (precomputed truncated-prefix fields or Hot Index prefix trie, plan section 9.6); tokenized slug text search alone does not implement slug string-prefix semantics",
+    "observed_typesense_found": 4,
+    "expected_slug_string_prefix_hits_in_dataset": 489543
+  },
+  "q2_concurrent": {
+    "reps": 0,
+    "p50_ms": 0.0,
+    "p95_ms": 0.0,
+    "p99_ms": 0.0,
+    "max_ms": 0.0,
+    "mean_ms": 0.0,
+    "results": 0,
+    "attempted": 1000,
+    "errors": 1000,
+    "first_error": "URLError: <urlopen error [Errno 111] Connection refused>",
+    "workers": 20,
+    "achieved_rps": 0.0,
+    "elapsed_s": 155.612
+  },
+  "query_error_groups": 1
+}

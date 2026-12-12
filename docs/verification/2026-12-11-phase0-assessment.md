@@ -9,7 +9,7 @@ work and long-running measurements, recorded honestly rather than claimed.
 | Exit item | Status | Evidence |
 |---|---|---|
 | §6.10 Telegram budget replaced by measurement | **Done (planning scope)** | Single-account baseline accepted (ADR 0025); 10-min campaign 538 reads, 0.886528 rps achieved vs 1 rps cap; Spike A closed for planning. Production capacity explicitly unmeasured. |
-| §9.6 filter engine go/no-go | **Done (bounded scale)** | 1M Typesense breaches gate direction (Q2 p99 276 ms, floors p99 148 ms, concurrency collapse); rebuilt bitmap prototype on the test server: 12M build 18.4 s / 1,139 MB heap, facet p99 86.4 ms, floors p50 3.1 ms; 50M (slug index skipped) facet p99 254.3 ms on the 2-CPU box — above the NFR-01 tail at 50M for this plain-bitset prototype, within it at today's 12M scale. ADR 0030 unchanged: Typesense stopgap only, Hot Index required. Typesense 12M import has never completed on this box (stalls documented; 2026-12-12 retry aborted pre-start against a parallel session's stalled bench container — harness now streaming/retry-ready); 12M Typesense certification and 500–5,000 rps load certification remain open on sized hardware ([local](2026-12-11-spike-d-local-completion.md), [external](2026-12-11-spike-d-external-completion.md)). |
+| §9.6 filter engine go/no-go | **Done (bounded scale)** | 1M Typesense breaches gate direction (Q2 p99 276 ms, floors p99 148 ms, concurrency collapse); rebuilt bitmap prototype on the test server: 12M build 18.4 s / 1,139 MB heap, facet p99 86.4 ms, floors p50 3.1 ms; 50M (slug index skipped) facet p99 254.3 ms on the 2-CPU box — above the NFR-01 tail at 50M for this plain-bitset prototype, within it at today's 12M scale. ADR 0030 unchanged: Typesense stopgap only, Hot Index required. **Superseding update 2026-12-12 (second session): Typesense 12M import now completed on this box** with chunked imports + raised fd limits + 6 GiB cap: 12,000,000 documents in 1,594 s, 0 failures; sequential queries breach NFR-01 decisively (facet p95 571.8 ms, floors p95 1977.1 ms, cross-attribute p95 2197.9 ms vs 60 ms target; owner lookup fine at p95 5.8 ms; Q4 token hits 4 vs true prefix 489,543); the 20-worker concurrency probe OOM-killed the bench container (0/1000 completions) — recorded as-is ([evidence](2026-12-12-typesense-12m.md), raw report `2026-12-12-typesense-12m.json`). ClickHouse 12M reference also completed (12M docs verified; p50s 738–1839 ms incl. docker-exec overhead; [evidence](2026-12-12-clickhouse-12m.md)). Remaining: 500–5,000 rps load certification on sized hardware with a separate load generator ([local](2026-12-11-spike-d-local-completion.md), [external](2026-12-11-spike-d-external-completion.md)). |
 | §10.7 media cost replaced | **Done (bounded)** | Upstream composed renders inventoried; rlottie 4.24 ms/frame at 256 px + encode costs measured (ADR 0035). Completion pass (2026-12-12): full-180-frame synthetic encode costs at 128/256/512 measured locally (`ops/media_bench/`, no artwork retained), hotlink URLs verified offline against recorded facts, and the hotlink MediaSource API shipped (`GET /v1/items/{slug}/media`, `POST /v1/media:resolve`) — **pending main-agent integration verification** (Lane 3 finishing in parallel). Licensing/mirror mode remain Spike E/Phase 3. |
 | §15.2 venue routes listed | **Done** | §6.4 routes unchanged: Telegram MTProto + TON chain primary, Getgems public/on-chain, Fragment on-chain, MRKT/Portals/Tonnel partner ingest only (no unofficial token clients). No partner agreements signed yet (Spike E). |
 | TON Spike B measurements | **Partial** | Code hashes pinned (telemint/Getgems/Fragment), live code matches + fixprice getter sold outcome recorded, slug mapping confirmed (case caveat), provider bounded comparisons + sustained heads (60 rounds/120 requests, zero errors) done; Getgems auction getters V3R3/V4R1 decoded ([ADR 0040](../decisions/0040-getgems-auction-getter.md)); on-chain share measured for Chill Flame: 58,188/450,477 = 12.92% ([evidence](2026-12-11-onchain-share.md)). Remaining: multi-collection slug samples/on-chain generalization, storage-layout decoding beyond V4R1 sale getter, Telegram P2P authoritative ABI source (none in official catalog), deployment proof. Lane 2 completion pass integration-verified 2026-12-12: multi-collection extension attempted live — `get_collection_data` returns -1 for every pinned collection, so no additional share is claimed ([completion](2026-12-12-spike-b-completion.md)). |
@@ -75,10 +75,13 @@ Remaining owner/operator actions (exact list for main-agent integration):
    per-venue agreement items (data agreement/permitted uses, schema
    mapping, idempotency keys, sandbox events, reconciliation, SLA/
    contact, privacy rules for owner fields). No agreements exist yet.
-8. **Operator — sized-hardware certification:** 12M Typesense
-   certification and 500/2,000/5,000 rps load certification on sized
-   hardware with a separate load generator; sustained provider/Telegram
-   budgets. The 2-CPU test box cannot carry this.
+8. **Operator — sized-hardware certification:** ~~12M Typesense
+   certification~~ **done 2026-12-12 on the 2-CPU box** (import +
+   sequential queries complete; gate breached by 10–37×; concurrency
+   probe OOM-killed the bench container — see §9.6 row update above).
+   Still open: 500/2,000/5,000 rps load certification on sized
+   hardware with a separate load generator; sustained Telegram budget
+   beyond the accepted single-account planning baseline.
 9. **Owner — P2P authoritative source:** obtain Telegram P2P contract
    ABIs/code hashes from Telegram or observed deployments with proof
    (none exists in the official catalog); deployment proof likewise.
@@ -89,3 +92,33 @@ Remaining owner/operator actions (exact list for main-agent integration):
     Python contract tests green; see addendum above) and the
     "pending integration verification" flags lifted. Remaining items
     1–10 are owner/counsel/operator work, not engineering evidence.
+
+## Addendum 2026-12-12 (second session — server completions)
+
+Independent parallel session work merged into this tree without
+reverting the Lane 1–5 outputs above. New evidence added:
+
+- **Typesense 12M completed** (see §9.6 row): import 1,594 s / 12M docs
+  exact / 0 failures; sequential NFR-01 breaches quantified; concurrency
+  probe OOM-kill recorded. Three attempts documented (fd wedge, 5 GiB
+  OOM at 88%, 6 GiB completion) in
+  [2026-12-12-typesense-12m.md](2026-12-12-typesense-12m.md).
+- **ClickHouse 12M reference completed**: 12M docs verified, all
+  queries 50 reps 0 errors (p50 738–1839 ms incl. docker-exec overhead)
+  ([2026-12-12-clickhouse-12m.md](2026-12-12-clickhouse-12m.md)).
+- **Fixprice V4R1 storage-cell decoding** live-verified field-for-field
+  against getter facts (Tolk inline optional addresses + HashmapE dict
+  bit resolved empirically from a real account-data cell; raw BOC not
+  retained).
+- **Completeness planner + resale sweep** decision cores
+  ([ADR 0039](../decisions/0039-completeness-planner-resale-sweep.md))
+  and **typed session custody** end-to-end (broker scope
+  `telegram-session`, sidecar endpoints, Python envelope-only store,
+  live smoke test) landed with tests.
+
+Verdict unchanged in structure: every §20.1 item now has full-scale
+evidence except the genuinely external gates (counsel/trademark/
+partner/P2P-source/load-certification), which remain owner/operator
+work — items 1–10 above stand, with item 8 narrowed as noted. Phase 0
+is not papered over: where a measurement could not be honestly
+completed on available hardware (load certification), it says so.

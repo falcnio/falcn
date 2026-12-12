@@ -1,5 +1,8 @@
--- Run on the dedicated test database after 001_foundation.sql. Rolls back all
--- fixtures, including successes. The migration itself is tested by application.
+-- Run on the dedicated test database after 001-005 are applied. Rolls back
+-- all fixtures, including successes. The migrations themselves are tested
+-- by application (see ops/check-foundation.sh / the migrate runner).
+-- Event-sequence assertions are baseline-relative: this script must also
+-- pass on the populated dedicated test database, where last_seq is not 0.
 BEGIN;
 DO $$
 DECLARE
@@ -8,6 +11,7 @@ DECLARE
   backdrop INTEGER;
   wrong_model INTEGER;
   item INTEGER;
+  baseline_seq BIGINT;
 BEGIN
   INSERT INTO collections (gift_id,id,slug_prefix,title,issued,total) VALUES
     (1,'fixture','Fixture','Fixture',3,3), (2,'other','Other','Other',1,1);
@@ -68,13 +72,59 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
+  -- 005 pending-owner columns: nullable at insert, round-trip an update,
+  -- and return to NULL (NULL means no pending check recorded).
+  IF (SELECT pending_owner_kind FROM items WHERE item_id = item) IS NOT NULL
+     OR (SELECT pending_owner_wallet FROM items WHERE item_id = item) IS NOT NULL
+     OR (SELECT pending_owner_checked_at FROM items WHERE item_id = item) IS NOT NULL THEN
+    RAISE EXCEPTION 'pending owner columns were not NULL for a fresh item';
+  END IF;
+  UPDATE items SET pending_owner_kind = 2,
+    pending_owner_wallet = '0:' || repeat('3',64),
+    pending_owner_checked_at = now() WHERE item_id = item;
+  IF (SELECT pending_owner_kind FROM items WHERE item_id = item) <> 2
+     OR (SELECT pending_owner_wallet FROM items WHERE item_id = item) <> ('0:' || repeat('3',64))
+     OR (SELECT pending_owner_checked_at IS NOT NULL FROM items WHERE item_id = item) = false THEN
+    RAISE EXCEPTION 'pending owner columns did not round-trip';
+  END IF;
+  UPDATE items SET pending_owner_kind = NULL, pending_owner_wallet = NULL,
+    pending_owner_checked_at = NULL WHERE item_id = item;
+  IF (SELECT pending_owner_kind FROM items WHERE item_id = item) IS NOT NULL THEN
+    RAISE EXCEPTION 'pending owner columns did not return to NULL';
+  END IF;
+
+  -- 005 projection_quarantine: insert gets the default timestamp, the
+  -- primary key rejects a duplicate, and reason is NOT NULL. The final
+  -- ROLLBACK removes this row like every other fixture.
+  INSERT INTO projection_quarantine (event_id, seq, reason)
+    VALUES (repeat('9',64), 424242, 'fixture: projector failure');
+  IF (SELECT quarantined_at IS NOT NULL AND reason = 'fixture: projector failure'
+        FROM projection_quarantine WHERE event_id = repeat('9',64)) = false THEN
+    RAISE EXCEPTION 'quarantine row did not round-trip with default timestamp';
+  END IF;
+  BEGIN
+    INSERT INTO projection_quarantine (event_id, seq, reason)
+      VALUES (repeat('9',64), 424243, 'fixture: duplicate');
+    RAISE EXCEPTION 'duplicate quarantine event_id accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO projection_quarantine (event_id, seq, reason)
+      VALUES (repeat('8',64), 424244, NULL);
+    RAISE EXCEPTION 'quarantine row without reason accepted';
+  EXCEPTION WHEN not_null_violation THEN NULL;
+  END;
+
   -- Durable event log: 003_events append_event sequence/dedupe/supersedes.
+  -- Direct SQL appends bypass the Go typed-payload precheck by design in
+  -- this script; the 005 events_event_type_known CHECK still applies.
+  SELECT last_seq INTO baseline_seq FROM event_sequence WHERE id;
   PERFORM append_event(repeat('c',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"7"}'::jsonb);
-  IF (SELECT last_seq FROM event_sequence WHERE id) <> 1 THEN
-    RAISE EXCEPTION 'first event did not allocate seq 1';
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> baseline_seq + 1 THEN
+    RAISE EXCEPTION 'first event did not allocate baseline_seq + 1';
   END IF;
   PERFORM append_event(repeat('c',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"7"}'::jsonb);
-  IF (SELECT last_seq FROM event_sequence WHERE id) <> 1 THEN
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> baseline_seq + 1 THEN
     RAISE EXCEPTION 'exact redelivery consumed a sequence number';
   END IF;
   BEGIN
@@ -88,15 +138,20 @@ BEGIN
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   PERFORM append_event(repeat('d',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'final'::text,1::smallint,repeat('c',64)::text,'{"lt":"7"}'::jsonb);
-  IF (SELECT last_seq FROM event_sequence WHERE id) <> 2 THEN
-    RAISE EXCEPTION 'final event did not allocate seq 2';
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> baseline_seq + 2 THEN
+    RAISE EXCEPTION 'final event did not allocate baseline_seq + 2';
   END IF;
   BEGIN
     PERFORM append_event(repeat('f',64)::text,'item.owner_changed'::text,'gift'::text,now(),now(),'ton'::text,'final'::text,1::smallint,repeat('c',64)::text,'{"lt":"7"}'::jsonb);
     RAISE EXCEPTION 'second supersede of one pending event accepted';
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
-  IF (SELECT last_seq FROM event_sequence WHERE id) <> 2 THEN
+  BEGIN
+    PERFORM append_event(repeat('7',64)::text,'bogus.type'::text,'gift'::text,now(),now(),'ton'::text,'pending'::text,1::smallint,NULL::text,'{"lt":"7"}'::jsonb);
+    RAISE EXCEPTION 'unknown event type accepted by append_event';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  IF (SELECT last_seq FROM event_sequence WHERE id) <> baseline_seq + 2 THEN
     RAISE EXCEPTION 'rejected append consumed a sequence number';
   END IF;
 END $$;

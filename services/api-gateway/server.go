@@ -39,11 +39,16 @@ type Options struct {
 	Names          NameSource
 	// APIKeys, when non-empty, requires X-API-Key on data routes with
 	// per-key in-memory rate limiting (burst/rate below; defaults 20/10s).
-	APIKeys       []string
-	RateBurst     int
-	RatePerSecond float64
-	Logger        *slog.Logger
-	Now           func() time.Time
+	// When empty, data routes DENY every request unless
+	// AllowInsecureNoAuth is explicitly set (dev opt-out; cmd/gateway maps
+	// LOCHIN_ALLOW_INSECURE_NO_AUTH=1 to it and logs a loud warning).
+	// Fail-open on missing configuration is not an option.
+	APIKeys             []string
+	AllowInsecureNoAuth bool
+	RateBurst           int
+	RatePerSecond       float64
+	Logger              *slog.Logger
+	Now                 func() time.Time
 }
 
 type Server struct {
@@ -81,6 +86,9 @@ func New(options Options) *Server {
 		if key != "" {
 			s.keyDigests = append(s.keyDigests, sha256.Sum256([]byte(key)))
 		}
+	}
+	if len(s.keyDigests) == 0 && options.AllowInsecureNoAuth {
+		options.Logger.Warn("WARNING: no API keys configured and insecure no-auth opt-out is enabled; data routes are UNAUTHENTICATED (dev only)")
 	}
 	s.metrics.requests = make(map[metricKey]uint64)
 	s.mux.HandleFunc("GET /{$}", s.webApp)
@@ -192,17 +200,24 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mux.ServeHTTP(tracked, r)
 }
 
-// authorize enforces API keys (when configured) and per-key rate limiting
-// on data routes. Health/schema stay public. Returns false when a problem
-// response was already written.
+// authorize enforces API keys and per-key rate limiting on data routes.
+// Health/schema stay public; the web shell itself carries no data, but its
+// API calls still need a key. When no keys are configured the default is
+// DENY: data routes are served unauthenticated only with the explicit
+// AllowInsecureNoAuth opt-out. /metrics and /v1/status are data routes
+// here (no silent exemption): scrapers must present a key. Returns false
+// when a problem response was already written.
 func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
-	if len(s.keyDigests) == 0 {
-		return true
-	}
 	switch r.URL.Path {
 	case "/", "/health/live", "/health/ready", "/v1/schema":
-		// The web shell itself carries no data; its API calls still need a key.
 		return true
+	}
+	if len(s.keyDigests) == 0 {
+		if s.options.AllowInsecureNoAuth {
+			return true
+		}
+		s.problem(w, 401, "UNAUTHORIZED", "API authentication is not configured.")
+		return false
 	}
 	digest := sha256.Sum256([]byte(r.Header.Get("X-API-Key")))
 	matched := false

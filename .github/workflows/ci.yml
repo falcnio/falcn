@@ -49,6 +49,12 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
+      # check-foundation.sh applies fresh-database migrations with the Go
+      # migration runner, so this job now needs the Go toolchain too.
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: 1.26.12
+          cache: false
       - run: python -m pip install -r requirements-dev.txt
       - name: Validate Compose
         run: docker compose --profile platform --profile fixtures config --quiet
@@ -64,3 +70,59 @@ jobs:
       - name: Stop CI containers
         if: always()
         run: docker compose -p lochin-ci --profile platform --profile fixtures down
+
+  # DB-gated tests (LOCHIN_TEST_DATABASE_URL) skip in the contracts job
+  # above because that job has no Postgres service. This job runs them for
+  # real. Each DB-gated package gets its own freshly migrated disposable
+  # database: a single shared database cannot run `go test ./...`, because
+  # the projector/coverage tests assert projector-checkpoint and whole-
+  # database totals that other packages' rows would disturb (and packages
+  # run in parallel by default). Keep the list in sync when adding a
+  # LOCHIN_TEST_DATABASE_URL-gated package. Only the disposable
+  # lochin_ci_test database is ever dropped -- never a volume.
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        # PostgreSQL 16; same pin as compose.yaml.
+        image: postgres:16.16-alpine
+        env:
+          POSTGRES_USER: lochin
+          POSTGRES_PASSWORD: lochin-ci-only
+          POSTGRES_DB: postgres
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U lochin -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        with:
+          go-version: 1.26.12
+          cache: false
+      - name: Install PostgreSQL client (database create/drop and constraints SQL only)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+      - name: Migrate and test each DB-gated package on a disposable database
+        env:
+          PGPASSWORD: lochin-ci-only
+        run: |
+          set -euo pipefail
+          db="lochin_ci_test"
+          dsn="postgres://lochin:lochin-ci-only@127.0.0.1:5432/${db}?sslmode=disable"
+          psql_exec() { psql -h 127.0.0.1 -U lochin -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
+          cleanup() { psql_exec -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)" || true; }
+          trap cleanup EXIT
+          for pkg in ./libs/eventstore ./libs/projector ./libs/snapshotstats ./services/api-gateway ./services/migrate; do
+            printf '== %s ==\n' "$pkg"
+            psql_exec -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)"
+            psql_exec -c "CREATE DATABASE ${db}"
+            LOCHIN_DATABASE_URL="$dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
+            LOCHIN_DATABASE_URL="$dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
+            psql -h 127.0.0.1 -U lochin -d "$db" -v ON_ERROR_STOP=1 -q < tests/integration/postgres_constraints.sql
+            LOCHIN_TEST_DATABASE_URL="$dsn" go test -count=1 "$pkg"
+            psql_exec -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)"
+            printf '%s passed on disposable database %s (dropped)\n' "$pkg" "$db"
+          done

@@ -2,16 +2,16 @@ import type { components } from "./api-types";
 
 export type Money = components["schemas"]["Money"];
 
-// Exact-money display (plan §7.3): amounts are integer minor-unit
-// strings. Group digits for readability WITHOUT any float conversion
-// or assumed decimal scaling — the minor-unit integer is shown as-is.
+// API amounts are exact major-unit decimal strings. Group only the whole
+// part; preserve the fractional digits without floating-point conversion.
 export function formatMoney(money: Money): string {
   const negative = money.amount.startsWith("-");
-  const digits = (negative ? money.amount.slice(1) : money.amount).replace(
+  const [whole, fraction] = (negative ? money.amount.slice(1) : money.amount).split(".");
+  const digits = whole.replace(
     /\B(?=(\d{3})+(?!\d))/g,
     ",",
   );
-  return `${negative ? "-" : ""}${digits} ${money.currency}`;
+  return `${negative ? "-" : ""}${digits}${fraction === undefined ? "" : `.${fraction}`} ${money.currency}`;
 }
 
 // permille is an integer 0..1000; percent with one decimal is exact

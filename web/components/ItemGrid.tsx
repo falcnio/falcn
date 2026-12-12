@@ -1,23 +1,24 @@
 "use client";
 
-import { useVirtualizer } from "@tanstack/react-virtual";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import type { ItemPage, ItemSummary } from "@/lib/api";
+import type { ItemPage, ItemSummary, MediaHotlink, MediaResolveResult } from "@/lib/api";
 
-const ROW_HEIGHT = 176;
-
-function ItemCard({ item }: { item: ItemSummary }) {
+function ItemCard({ item, media }: { item: ItemSummary; media?: MediaHotlink }) {
+  const [imageFailed, setImageFailed] = useState(false);
   return (
-    <Link
-      href={`/items/${encodeURIComponent(item.slug)}`}
-      className="card block h-full overflow-hidden"
-    >
-      <span className="font-semibold break-all">{item.slug}</span>
-      <span className="mt-1 block text-sm opacity-80">#{item.num}</span>
-      <span className="mt-2 block truncate text-sm">{item.model}</span>
-      <span className="block truncate text-sm opacity-80">{item.pattern}</span>
-      <span className="block truncate text-sm opacity-80">{item.backdrop}</span>
+    <Link href={`/items/${encodeURIComponent(item.slug)}`} className="gift-card">
+      <div className="gift-poster">
+        {media?.poster_url && !imageFailed ? (
+          <img src={media.poster_url} alt={item.slug} loading="lazy" decoding="async"
+            onError={() => setImageFailed(true)} />
+        ) : <span className="text-3xl font-semibold opacity-30">#{item.num}</span>}
+      </div>
+      <div className="p-4">
+        <span className="block truncate font-semibold">{item.slug}</span>
+        <span className="mt-2 block truncate text-sm opacity-70">{item.model}</span>
+        <span className="block truncate text-xs opacity-55">{item.pattern} · {item.backdrop}</span>
+      </div>
     </Link>
   );
 }
@@ -25,142 +26,84 @@ function ItemCard({ item }: { item: ItemSummary }) {
 type Props = {
   initialItems: ItemSummary[];
   initialCursor: string | null;
-  // Query string (no cursor) reused for cursor pages via the
-  // same-origin /backend rewrite — public API only, no key client-side.
+  initialMedia?: Record<string, MediaHotlink>;
   queryBase: string;
   loadMoreLabel: string;
   loadingLabel: string;
+  errorLabel: string;
+  itemsLabel: string;
 };
 
-/**
- * Virtualized item grid (plan §19.1): SSR renders the first page as a
- * plain grid (SEO/no-JS), then TanStack Virtual takes over with a
- * bounded DOM window; additional cursor pages load on scroll.
- */
-export default function ItemGrid({
-  initialItems,
-  initialCursor,
-  queryBase,
-  loadMoreLabel,
-  loadingLabel,
-}: Props) {
-  const [items, setItems] = useState<ItemSummary[]>(initialItems);
-  const [cursor, setCursor] = useState<string | null>(initialCursor);
+// Explicit cursor loading keeps the MVP predictable and keyboard accessible.
+// The page keys this component by filter query, cancelling an old request when
+// filters change. Loading state never owns request cleanup.
+export default function ItemGrid({ initialItems, initialCursor, initialMedia = {}, queryBase,
+  loadMoreLabel, loadingLabel, errorLabel, itemsLabel }: Props) {
+  const [items, setItems] = useState(initialItems);
+  const [cursor, setCursor] = useState(initialCursor);
+  const [media, setMedia] = useState(initialMedia);
   const [loading, setLoading] = useState(false);
-  const [width, setWidth] = useState(0);
-  const scrollRef = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
 
-  useEffect(() => {
-    setItems(initialItems);
-    setCursor(initialCursor);
-  }, [initialItems, initialCursor]);
+  useEffect(() => () => request.current?.abort(), []);
 
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const measure = () => setWidth(el.clientWidth);
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
-
-  const columns = width >= 1024 ? 4 : width >= 640 ? 3 : width >= 400 ? 2 : 1;
-  const rows = Math.ceil(items.length / Math.max(columns, 1));
-
-  const virtualizer = useVirtualizer({
-    count: rows,
-    getScrollElement: () => scrollRef.current,
-    estimateSize: () => ROW_HEIGHT,
-    overscan: 3,
-    enabled: width > 0,
-  });
-
-  useEffect(() => {
-    if (width === 0 || loading || !cursor) return;
-    const visible = virtualizer.getVirtualItems();
-    const lastVisible = visible.length ? visible[visible.length - 1].index : -1;
-    if (lastVisible < rows - 2) return;
-    let cancelled = false;
+  async function loadMore() {
+    if (!cursor || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
     setLoading(true);
-    fetch(`/backend/v1/items?${queryBase}&cursor=${encodeURIComponent(cursor)}`)
-      .then((r) => (r.ok ? (r.json() as Promise<ItemPage>) : null))
-      .then((page) => {
-        if (cancelled || !page) return;
-        setItems((prev) => [...prev, ...page.items]);
-        setCursor(page.next_cursor ?? null);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+    setFailed(false);
+    try {
+      const response = await fetch(`/backend/v1/items?${queryBase}&cursor=${encodeURIComponent(cursor)}`,
+        { signal: controller.signal });
+      if (!response.ok) throw new Error("Items unavailable");
+      const page = await response.json() as ItemPage;
+      if (!Array.isArray(page.items) || (page.next_cursor && page.next_cursor === cursor)) {
+        throw new Error("Invalid cursor page");
+      }
+      let resolved: MediaResolveResult | undefined;
+      if (page.items.length) {
+        try {
+          const posters = await fetch("/backend/v1/media:resolve", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slugs: page.items.map((item) => item.slug) }),
+            signal: controller.signal,
+          });
+          if (posters.ok) resolved = await posters.json() as MediaResolveResult;
+        } catch { /* Item browsing stays available when posters are unavailable. */ }
+      }
+      if (controller.signal.aborted) return;
+      setItems((previous) => {
+        const seen = new Set(previous.map((item) => item.slug));
+        return [...previous, ...page.items.filter((item) => !seen.has(item.slug))];
       });
-    return () => {
-      cancelled = true;
-    };
-    // virtualizer identity changes every render; key on scroll position instead.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [width, cursor, loading, rows, queryBase, virtualizer.getVirtualItems().length]);
-
-  if (width === 0) {
-    // SSR / pre-measure render: plain responsive grid of the first page.
-    return (
-      <div ref={scrollRef} className="max-h-[720px] overflow-auto">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-          {items.map((item) => (
-            <div key={item.slug} style={{ height: ROW_HEIGHT - 8 }}>
-              <ItemCard item={item} />
-            </div>
-          ))}
-        </div>
-        {loading ? <p className="py-3 text-sm opacity-70">{loadingLabel}</p> : null}
-      </div>
-    );
+      if (resolved) {
+        const entries = Object.fromEntries(resolved.entries.filter((entry) => entry.media)
+          .map((entry) => [entry.slug, entry.media as MediaHotlink]));
+        setMedia((previous) => ({ ...previous, ...entries }));
+      }
+      setCursor(page.next_cursor ?? null);
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setLoading(false);
+    }
   }
 
   return (
     <div>
-      <div ref={scrollRef} className="max-h-[720px] overflow-auto">
-        <div
-          style={{
-            height: virtualizer.getTotalSize(),
-            width: "100%",
-            position: "relative",
-          }}
-        >
-          {virtualizer.getVirtualItems().map((row) => {
-            const slice = items.slice(row.index * columns, (row.index + 1) * columns);
-            return (
-              <div
-                key={row.key}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  width: "100%",
-                  transform: `translateY(${row.start}px)`,
-                  paddingBottom: 8,
-                }}
-              >
-                <div
-                  className="grid gap-3"
-                  style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
-                >
-                  {slice.map((item) => (
-                    <div key={item.slug} style={{ height: ROW_HEIGHT - 8 }}>
-                      <ItemCard item={item} />
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
+        {items.map((item) => <ItemCard key={item.slug} item={item} media={media[item.slug]} />)}
       </div>
-      {loading ? (
-        <p className="py-3 text-sm opacity-70">{loadingLabel}</p>
-      ) : cursor ? (
-        <p className="py-3 text-sm opacity-70">{loadMoreLabel}</p>
-      ) : null}
+      <div className="mt-6 flex flex-col items-center gap-3">
+        <p className="text-sm opacity-60" aria-live="polite">{items.length} {itemsLabel}</p>
+        {failed ? <p role="alert" className="text-sm">{errorLabel}</p> : null}
+        {cursor ? <button type="button" onClick={loadMore} disabled={loading} className="button">
+          {loading ? loadingLabel : loadMoreLabel}
+        </button> : null}
+      </div>
     </div>
   );
 }

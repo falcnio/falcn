@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import MediaViewer from "@/components/MediaViewer";
-import { getItem } from "@/lib/api";
+import { getItem, getItemHistory } from "@/lib/api";
 import { formatDateTime, formatMoney, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
@@ -9,6 +9,18 @@ export const revalidate = 60;
 
 function isHexColor(v: string): boolean {
   return /^#[0-9a-fA-F]{6}$/.test(v);
+}
+
+function activityLabel(type: string): string {
+  const labels: Record<string, string> = {
+    "item.minted": "Item observed",
+    "item.owner_changed": "Ownership observation",
+    "listing.created": "Listing observed",
+    "listing.price_changed": "Price changed",
+    "listing.removed": "Listing removed",
+    "sale.completed": "Sale recorded",
+  };
+  return labels[type] ?? type.replaceAll(".", " ").replaceAll("_", " ");
 }
 
 export default async function ItemPage({
@@ -30,6 +42,7 @@ export default async function ItemPage({
   }
 
   const item = result.data;
+  const history = await getItemHistory(slug);
   const attrs = [
     { label: t.attributesModel, detail: item.attributes.model },
     { label: t.attributesPattern, detail: item.attributes.pattern },
@@ -72,18 +85,15 @@ export default async function ItemPage({
               <dd>{item.state ?? "—"}</dd>
               <dt className="opacity-70">{t.owner}</dt>
               <dd>
-                {item.owner?.kind ?? "—"}
+                {item.owner?.kind === "hidden" ? t.notDisclosed : item.owner?.kind ?? "—"}
                 {item.owner?.wallet ? (
                   <span className="ml-2 font-mono text-xs break-all">{item.owner.wallet}</span>
                 ) : null}
               </dd>
               <dt className="opacity-70">{t.nftAddress}</dt>
               <dd className="font-mono text-xs break-all">{item.nft_address ?? "—"}</dd>
-              <dt className="opacity-70">{t.asOf}</dt>
-              <dd>
-                seq {item.seq ?? "—"} · checked {formatDateTime(item.checked_at) ?? "—"} ·
-                updated {formatDateTime(item.updated_at) ?? "—"}
-              </dd>
+              <dt className="opacity-70">{t.lastChecked}</dt>
+              <dd>{formatDateTime(item.checked_at) ?? "—"}</dd>
             </dl>
             {activeFlags.length ? (
               <p className="mt-3 flex flex-wrap gap-2">
@@ -145,6 +155,23 @@ export default async function ItemPage({
             ) : (
               <p className="mt-2 text-sm opacity-80">{t.noListings}</p>
             )}
+          </section>
+
+          <section className="card" aria-label={t.history}>
+            <h2 className="font-semibold">{t.history}</h2>
+            {!history.ok ? <p className="mt-3 text-sm opacity-70">{t.historyUnavailable}</p> :
+              history.data.events.length === 0 ? <p className="mt-3 text-sm opacity-70">{t.noHistory}</p> : (
+                <ol className="mt-4 space-y-4 border-l border-current/20 pl-4 text-sm">
+                  {history.data.events.map((event) => (
+                    <li key={event.event_id}>
+                      <p className="font-medium">{activityLabel(event.event_type)}</p>
+                      <time dateTime={event.event_time} className="mt-1 block text-xs opacity-60">
+                        {formatDateTime(event.event_time)} · {event.source}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              )}
           </section>
         </div>
       </div>

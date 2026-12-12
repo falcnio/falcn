@@ -7,7 +7,9 @@ import {
   getItems,
   itemsQuery,
   parseListParam,
+  resolveMedia,
   type ItemFilters,
+  type MediaHotlink,
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
@@ -81,6 +83,13 @@ export default async function CollectionPage({
     getCollectionAttributes(id),
     getItems(id, filters, 100),
   ]);
+  const posters = items.ok && items.data.items.length
+    ? await resolveMedia(items.data.items.map((item) => item.slug)) : null;
+  const media: Record<string, MediaHotlink> = {};
+  if (posters?.ok) for (const entry of posters.data.entries) {
+    if (entry.media) media[entry.slug] = entry.media;
+  }
+  const queryBase = itemsQuery(id, filters, 100);
 
   const kinds = [
     { kind: "model" as const, label: t.attributesModel },
@@ -97,7 +106,7 @@ export default async function CollectionPage({
         {collection.data.floors && collection.data.floors.length > 0 ? (
           <>
             {" · "}
-            {t.floors}:{" "}
+            {t.observedFloor}:{" "}
             {collection.data.floors
               .map((f) => `${f.market} ${formatMoney(f.price)}`)
               .join(" · ")}
@@ -143,6 +152,9 @@ export default async function CollectionPage({
                               ({a.item_count ?? "—"}
                               {a.listed_count ? ` · ${a.listed_count} ${t.listed}` : ""})
                             </span>
+                            {a.floors.length ? <span className="block text-xs opacity-60">
+                              {a.floors.map((floor) => formatMoney(floor.price)).join(" · ")}
+                            </span> : null}
                           </Link>
                         </li>
                       ))}
@@ -160,11 +172,15 @@ export default async function CollectionPage({
             <p className="opacity-80">{t.noItems}</p>
           ) : (
             <ItemGrid
+              key={queryBase}
               initialItems={items.data.items}
               initialCursor={items.data.next_cursor ?? null}
-              queryBase={itemsQuery(id, filters, 100)}
+              initialMedia={media}
+              queryBase={queryBase}
               loadMoreLabel={t.loadMore}
               loadingLabel={t.loading}
+              errorLabel={t.loadFailed}
+              itemsLabel={t.items.toLowerCase()}
             />
           )}
         </section>

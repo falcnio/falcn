@@ -5,6 +5,34 @@ Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
+**Current delivery direction — owner-approved MVP scope, 2026-12-12:**
+long-running backfill/load certification is deferred from the critical
+path; build the gift-browsing user flow with existing data and APIs.
+[Scope](mvp-scope.md). First slice now implemented: searchable catalog,
+hotlinked poster grid, explicit cursor loading/retry, keyed browser
+proxy, attribute floors, exact decimal prices and recorded item activity.
+Build/typecheck + synthetic HTTP/browser flow pass; evidence in
+[web MVP verification](verification/2026-12-12-web-mvp-browse.md).
+The [test site](https://lochin.trqsh.uz/) now runs the web tree from
+[PR #33](https://github.com/lochin-app/lochin/pull/33) at `355bcd4`.
+Earlier audit defects remain tracked. Listings are saved observations.
+
+**Latest independent server audit — 2026-12-12 23:21–23:29 Asia/Tashkent:**
+25,018 events / checkpoint 25,018, 11,067 items, 10,763 active Telegram
+STARS listings; 50 collections populated (49 × 200 plus Chill Flame
+1,267), 101 without items. These bounded live captures supersede the
+older 20-item recorded-sample server count below. Continuous ingest is
+not running and all issued denominators remain null. Reconciliation
+found 304 known-item listings missing from projection, 757 latest
+listing observations with unknown items, and 337 projected prices
+different from the latest retained observation; tail checkpoint and
+zero quarantine do not establish complete projection. All listings were
+older than five minutes with no stale flags exposed. Linux vet/race and
+rollback-only DB integrity pass; server Python contracts run 264 tests
+with one existing StarsAmount failure. Partial dump → replay falsely
+claims completeness in a synthetic probe. See the complete evidence and
+next steps in [the live-state audit](verification/2026-12-12-phase1-live-state-audit.md).
+
 **Phase 0 engineering-complete, exit pending owner/counsel + sized-hardware
 certification (2026-12-12 Lane 5 closeout; see
 [assessment addendum](verification/2026-12-11-phase0-assessment.md));
@@ -2354,3 +2382,32 @@ See the [decision records](decisions/0001-foundation.md).
   Live ingestion remains false; live backfill stays operator-gated.
   Evidence appended to
   [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).
+
+## MVP gift-browsing slice — 2026-12-12
+
+- Owner explicitly deferred long-running/load-heavy work to focus on a
+  usable MVP. Added `docs/mvp-scope.md`; preserved the original plan and
+  kept unmet coverage/load/production gates explicit.
+- Built the core web flow using existing public API contracts: catalog
+  search + populated collections first; URL attribute/listed filters;
+  hotlinked posters; reliable manual cursor pagination with retry;
+  item activity and exact saved prices. Runtime server-key proxy replaces
+  the keyless broad rewrite. No new domain API, source, DB or infrastructure.
+- Verified: typecheck/build; synthetic authenticated HTTP smoke; browser
+  100→200→205 pages, filter reset and failed-page retry 100→103; exact
+  decimal money/activity. Go vet/test pass; local Python real HTTP/OpenAPI
+  suite 264 OK (1 skipped). No heavy/live runs or deployment in this slice.
+- Evidence/limits: [web MVP verification](verification/2026-12-12-web-mvp-browse.md).
+  Next product work follows the bounded MVP scope; full backfill and
+  production certification remain deferred, not silently accepted.
+
+## MVP test deployment — 2026-12-12
+
+- Published the MVP in draft PR #33 on top of #32. Fetched the GitHub PR
+  head and verified the web-only archive and all 30 deployed Git blobs.
+  Both GitHub Actions runs passed at the deployed revision.
+- Checked a loopback candidate, switched only the web container, then
+  verified the same browsing flow on loopback and public HTTPS. Retained
+  the previous container and source for rollback. The database, gateway,
+  ingestion and tunnel configuration were unchanged.
+- [Deployment evidence and limitations](verification/2026-12-12-web-mvp-browse.md#test-deployment).

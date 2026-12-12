@@ -1,12 +1,11 @@
 import type { components } from "./api-types";
+import { gatewayBase, gatewayHeaders } from "./gateway";
 
 // Server-side public-API client (ADR 0041): RSC fetches hit the Go
-// gateway directly; browser islands use the same-origin /backend
-// rewrite. No DB access, no web-only fields, no key in the browser —
+// gateway directly; browser islands use the bounded /backend proxy.
+// No DB access, no web-only fields, no key in the browser —
 // an optional server-only API key stays in LOCHIN_API_KEY (never
 // NEXT_PUBLIC_*).
-const base = (process.env.LOCHIN_API_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
-
 export type CollectionDetail = components["schemas"]["CollectionDetail"];
 export type CollectionPage = components["schemas"]["CollectionPage"];
 export type ItemDetail = components["schemas"]["ItemDetail"];
@@ -15,19 +14,24 @@ export type ItemSummary = components["schemas"]["ItemSummary"];
 export type CollectionAttributes = components["schemas"]["CollectionAttributes"];
 export type Coverage = components["schemas"]["Coverage"];
 export type MediaHotlink = components["schemas"]["MediaHotlink"];
+export type MediaResolveResult = components["schemas"]["MediaResolveResult"];
+export type HistoryPage = components["schemas"]["HistoryPage"];
 
 export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number }; // 404 = not found; 503/0 = unavailable
 
-async function getJSON<T>(path: string, tags: string[]): Promise<ApiResult<T>> {
-  const headers: Record<string, string> = { Accept: "application/json" };
-  const key = process.env.LOCHIN_API_KEY;
-  if (key) headers["X-API-Key"] = key;
+async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise<ApiResult<T>> {
+  const headers = gatewayHeaders();
+  if (body !== undefined) headers.set("Content-Type", "application/json");
   try {
-    const res = await fetch(`${base}${path}`, {
+    const res = await fetch(`${gatewayBase()}${path}`, {
       headers,
-      next: { tags, revalidate: 60 },
+      method: body === undefined ? "GET" : "POST",
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+      redirect: "error",
+      ...(body === undefined ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });
     if (res.status === 404) return { ok: false, status: 404 };
     if (!res.ok) return { ok: false, status: res.status };
@@ -37,8 +41,10 @@ async function getJSON<T>(path: string, tags: string[]): Promise<ApiResult<T>> {
   }
 }
 
-export function getCollections(limit = 50): Promise<ApiResult<CollectionPage>> {
-  return getJSON<CollectionPage>(`/v1/collections?limit=${limit}`, ["collections"]);
+export function getCollections(limit = 200, cursor?: string): Promise<ApiResult<CollectionPage>> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  if (cursor) query.set("cursor", cursor);
+  return getJSON<CollectionPage>(`/v1/collections?${query}`, ["collections"]);
 }
 
 export function getCollection(id: string): Promise<ApiResult<CollectionDetail>> {
@@ -98,4 +104,14 @@ export function getItem(slug: string): Promise<ApiResult<ItemDetail>> {
 
 export function getCoverage(): Promise<ApiResult<Coverage>> {
   return getJSON<Coverage>("/v1/coverage", ["coverage"]);
+}
+
+export function resolveMedia(slugs: string[]): Promise<ApiResult<MediaResolveResult>> {
+  return getJSON<MediaResolveResult>("/v1/media:resolve", [], { slugs });
+}
+
+export function getItemHistory(slug: string): Promise<ApiResult<HistoryPage>> {
+  return getJSON<HistoryPage>(`/v1/items/${encodeURIComponent(slug)}/history?limit=20`, [
+    `item:${slug}`,
+  ]);
 }

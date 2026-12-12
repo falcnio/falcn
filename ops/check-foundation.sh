@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 # Run on an already-started, isolated Phase 0 stack. No volume resets.
+# Ports below are the Compose defaults hardcoded as before (HTTP 8080,
+# Typesense 8108, PostgreSQL 5432); CI uses those defaults. The fresh
+# database is migrated with the Go migration runner (services/migrate),
+# so this script now requires Go on PATH. The runner never drops anything;
+# the trap below drops only this script's own lochin_check_* database.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 project="${1:-lochin-dev}"
@@ -27,9 +32,14 @@ test_db="lochin_check_$$"
 "${compose[@]}" exec -T postgres createdb -U lochin "$test_db"
 cleanup() { "${compose[@]}" exec -T postgres dropdb -U lochin --if-exists "$test_db"; }
 trap cleanup EXIT
-for migration in ops/postgres/*.sql; do
-  "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d "$test_db" < "$migration"
-done
+# Apply 001-005 with the migration runner, from the host over the loopback
+# published port. POSTGRES_PASSWORD falls back to the Compose default for
+# isolated local tests (see .env.example); override it to match a custom
+# .env. The DSN is never printed. A second runner pass proves idempotency:
+# every migration must skip, with no checksum drift.
+runner_dsn="postgres://lochin:${POSTGRES_PASSWORD:-lochin-local-only}@127.0.0.1:5432/${test_db}?sslmode=disable"
+LOCHIN_DATABASE_URL="$runner_dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
+LOCHIN_DATABASE_URL="$runner_dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
 "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d "$test_db" < tests/integration/postgres_constraints.sql
 "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin -c 'TABLE schema_migrations;'
 printf 'Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.\n'

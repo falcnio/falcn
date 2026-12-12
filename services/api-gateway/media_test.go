@@ -17,7 +17,7 @@ func postMedia(s http.Handler, path, body string) *httptest.ResponseRecorder {
 }
 
 func TestItemMediaHotlinkWithFakeSource(t *testing.T) {
-	s := New(Options{Items: &fakeItemSource{}})
+	s := New(Options{Items: &fakeItemSource{}, AllowInsecureNoAuth: true})
 
 	w := getItems(s, "/v1/items/FixtureBloom-1/media")
 	if w.Code != 200 {
@@ -50,7 +50,7 @@ func TestItemMediaHotlinkWithFakeSource(t *testing.T) {
 		t.Fatalf("case-insensitive slug accepted for media: %d", w.Code)
 	}
 
-	plain := New(Options{})
+	plain := New(Options{AllowInsecureNoAuth: true})
 	if w := getItems(plain, "/v1/items/FixtureBloom-1/media"); w.Code != 503 || !strings.Contains(w.Body.String(), "SOURCE_UNAVAILABLE") {
 		t.Fatalf("item media without source: %d %s", w.Code, w.Body.String())
 	}
@@ -63,7 +63,7 @@ func TestItemMediaHotlinkWithFakeSource(t *testing.T) {
 }
 
 func TestMediaResolveWithFakeSource(t *testing.T) {
-	s := New(Options{Items: &fakeItemSource{}})
+	s := New(Options{Items: &fakeItemSource{}, AllowInsecureNoAuth: true})
 
 	w := postMedia(s, "/v1/media:resolve", `{"slugs":["FixtureBloom-1","Nope-9","not a slug","FixtureBloom-1"]}`)
 	if w.Code != 200 {
@@ -98,7 +98,7 @@ func TestMediaResolveWithFakeSource(t *testing.T) {
 }
 
 func TestMediaResolveValidation(t *testing.T) {
-	s := New(Options{Items: &fakeItemSource{}})
+	s := New(Options{Items: &fakeItemSource{}, AllowInsecureNoAuth: true})
 
 	oversized := make([]string, 501)
 	for i := range oversized {
@@ -130,7 +130,7 @@ func TestMediaResolveValidation(t *testing.T) {
 		})
 	}
 
-	plain := New(Options{})
+	plain := New(Options{AllowInsecureNoAuth: true})
 	if w := postMedia(plain, "/v1/media:resolve", `{"slugs":["FixtureBloom-1"]}`); w.Code != 503 || !strings.Contains(w.Body.String(), "SOURCE_UNAVAILABLE") {
 		t.Fatalf("media resolve without source: %d %s", w.Code, w.Body.String())
 	}
@@ -224,7 +224,7 @@ func (f *mediaStubSource) Item(ctx context.Context, slug string) (ItemDetail, er
 }
 
 func TestItemMediaInvalidSlugIsNotFound(t *testing.T) {
-	s := New(Options{Items: &fakeItemSource{}})
+	s := New(Options{Items: &fakeItemSource{}, AllowInsecureNoAuth: true})
 	for _, path := range []string{"/v1/items/not-a-slug/media", "/v1/items/not%20a%20slug/media"} {
 		if w := getItems(s, path); w.Code != 404 || !strings.Contains(w.Body.String(), "ITEM_NOT_FOUND") {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
@@ -233,7 +233,7 @@ func TestItemMediaInvalidSlugIsNotFound(t *testing.T) {
 }
 
 func TestMediaHandlersSourceErrorIs503(t *testing.T) {
-	s := New(Options{Items: &mediaStubSource{fakeItemSource: &fakeItemSource{}, itemErr: errors.New("projection down")}})
+	s := New(Options{Items: &mediaStubSource{fakeItemSource: &fakeItemSource{}, itemErr: errors.New("projection down")}, AllowInsecureNoAuth: true})
 
 	if w := getItems(s, "/v1/items/FixtureBloom-1/media"); w.Code != 503 || !strings.Contains(w.Body.String(), "SOURCE_UNAVAILABLE") {
 		t.Fatalf("item media source error: %d %s", w.Code, w.Body.String())
@@ -245,7 +245,7 @@ func TestMediaHandlersSourceErrorIs503(t *testing.T) {
 
 func TestMediaResolveDeduplicatesRepeatedSlugs(t *testing.T) {
 	stub := &mediaStubSource{fakeItemSource: &fakeItemSource{}}
-	s := New(Options{Items: stub})
+	s := New(Options{Items: stub, AllowInsecureNoAuth: true})
 
 	w := postMedia(s, "/v1/media:resolve", `{"slugs":["FixtureBloom-1","FixtureBloom-1","Nope-9","Nope-9","not a slug","not a slug"]}`)
 	if w.Code != 200 {
@@ -268,5 +268,55 @@ func TestMediaResolveDeduplicatesRepeatedSlugs(t *testing.T) {
 	// never reach the source (see TestMediaResolveWithFakeSource).
 	if stub.itemCalls != 2 {
 		t.Fatalf("source Item calls: got %d, want 2 (FixtureBloom-1 and Nope-9)", stub.itemCalls)
+	}
+}
+
+// mediaBatchStub implements the optional slugBatchSource interface, like
+// DBItemSource: existence resolves in one call and Item is never loaded.
+type mediaBatchStub struct {
+	*fakeItemSource
+	existingCalls int
+	lastSlugs     []string
+	itemCalls     int
+}
+
+func (m *mediaBatchStub) ExistingSlugs(_ context.Context, slugs []string) (map[string]string, error) {
+	m.existingCalls++
+	m.lastSlugs = append([]string(nil), slugs...)
+	out := map[string]string{}
+	for _, slug := range slugs {
+		if slug == "FixtureBloom-1" {
+			out[slug] = slug
+		}
+	}
+	return out, nil
+}
+
+func (m *mediaBatchStub) Item(ctx context.Context, slug string) (ItemDetail, error) {
+	m.itemCalls++
+	return m.fakeItemSource.Item(ctx, slug)
+}
+
+func TestMediaResolveUsesBatchExistenceWhenAvailable(t *testing.T) {
+	stub := &mediaBatchStub{fakeItemSource: &fakeItemSource{}}
+	s := New(Options{Items: stub, AllowInsecureNoAuth: true})
+
+	w := postMedia(s, "/v1/media:resolve", `{"slugs":["FixtureBloom-1","FixtureBloom-1","Nope-9","not a slug"]}`)
+	if w.Code != 200 {
+		t.Fatalf("media resolve batch: %d %s", w.Code, w.Body.String())
+	}
+	var result MediaResolveResult
+	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if result.Requested != 4 || result.Found != 2 || len(result.Entries) != 4 {
+		t.Fatalf("resolve counts: %+v", result)
+	}
+	if stub.existingCalls != 1 || stub.itemCalls != 0 {
+		t.Fatalf("batch calls=%d item calls=%d, want 1/0", stub.existingCalls, stub.itemCalls)
+	}
+	// One batched query over distinct valid-format slugs only.
+	if len(stub.lastSlugs) != 2 || stub.lastSlugs[0] != "FixtureBloom-1" || stub.lastSlugs[1] != "Nope-9" {
+		t.Fatalf("batched slugs: %v", stub.lastSlugs)
 	}
 }

@@ -1,17 +1,52 @@
 // Package projector applies canonical events from the durable log to the
 // current-state tables (plan section 8.2 M2). One transaction per batch:
-// event application and the checkpoint advance commit together, so replay
-// after a crash re-applies safely and checkpoints never claim unapplied
-// work. Event families this version does not project are skipped but still
+// event application, quarantine/abstention recording and the checkpoint
+// advance commit together, so replay after a crash re-applies safely and
+// checkpoints never claim unapplied work.
+//
+// Poison-pill handling (HIGH-2): the durable log's ingress check
+// (events.ValidatePayload) accepts any JSON object, so a sequenced event
+// such as item.minted={} can exist. Each projected family's typed payload
+// is therefore re-validated here (per-family Validate) before application;
+// a failure quarantines that one event (projection_quarantine, event_id +
+// seq + reason class only, never payload contents), the checkpoint still
+// advances past it, and the rest of the batch applies. Application runs
+// under a per-event SAVEPOINT so a permanent apply error (for example the
+// items slug-prefix trigger rejecting a mint) rolls back only that event,
+// which is then quarantined the same way, instead of aborting the batch
+// and wedging the checkpoint forever. Transient database errors (deadlock,
+// serialization failure, connection loss, context cancellation) still
+// abort the batch so the caller retries the whole batch unchanged.
+//
+// Pending vs final ownership (HIGH-5, plan sections 6.3.6, 6.8, 7.7,
+// 12.2): item.owner_changed carries envelope finality. A pending event
+// writes only items.pending_owner_* (never owner_wallet/owner_kind/
+// checked_at); a final event writes owner_* and clears pending_*. Both
+// are guarded by items.last_seq, and pending advances last_seq as guard
+// bookkeeping so an older-seq pending replay cannot overwrite a newer
+// pending. A final superseding its pending is sequenced after it
+// (append_event requires the superseded event to exist first), so its
+// seq always passes that guard and final always wins over pending.
+//
+// Event families this version does not project are skipped but still
 // advance the checkpoint (processed and deliberately not projected).
+// That skip is now explicit and counted in Result (Unprojected for the
+// 17 known-but-unprojected families, UnknownType for types absent from
+// events.KnownType) instead of silent; see
+// docs/verification/2026-12-12-phase1-projector.md for why checkpoint
+// semantics for those types are intentionally unchanged.
 package projector
 
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"encoding/json"
 	"errors"
 	"strconv"
+	"strings"
+
+	"github.com/lib/pq"
 
 	"github.com/lochin-app/lochin/libs/events"
 	"github.com/lochin-app/lochin/libs/ids"
@@ -19,11 +54,91 @@ import (
 
 var ErrInvalid = errors.New("invalid event for projection")
 
+// Quarantine reason classes. These are fixed strings only: they never
+// embed payload contents, slugs, wallets or driver error text, so a
+// quarantine row cannot leak event payload data (plan section 8.8).
+const (
+	reasonInvalidPayload     = "invalid_payload"
+	reasonPayloadUnmarshal   = "payload_unmarshal"
+	reasonSlugPrefixMismatch = "slug_prefix_mismatch"
+	reasonInvalidFinality    = "invalid_finality"
+	reasonApplyError         = "apply_error"
+)
+
+func sanitizeReason(reason string) string {
+	switch reason {
+	case reasonInvalidPayload, reasonPayloadUnmarshal, reasonSlugPrefixMismatch,
+		reasonInvalidFinality, reasonApplyError:
+		return reason
+	}
+	return reasonApplyError
+}
+
+// quarantineError marks a permanent per-event failure: the event is
+// quarantined and the batch continues. It unwraps to ErrInvalid for
+// callers that distinguished invalid events before this handling existed.
+type quarantineError struct{ reason string }
+
+func (e *quarantineError) Error() string { return "projector: " + sanitizeReason(e.reason) }
+func (e *quarantineError) Unwrap() error { return ErrInvalid }
+
+func reasonForError(err error) string {
+	var qe *quarantineError
+	if errors.As(err, &qe) {
+		return sanitizeReason(qe.reason)
+	}
+	if errors.Is(err, ErrInvalid) {
+		return reasonInvalidPayload
+	}
+	return reasonApplyError
+}
+
+// isTransientApplyError reports failures that may succeed on retry of the
+// whole batch (serialization failure, deadlock, lock timeout, connection
+// classes, context cancellation). Everything else from application is
+// treated as permanent for that event and quarantined under a savepoint.
+func isTransientApplyError(err error) bool {
+	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) ||
+		errors.Is(err, sql.ErrConnDone) || errors.Is(err, driver.ErrBadConn) {
+		return true
+	}
+	var perr *pq.Error
+	if errors.As(err, &perr) {
+		switch string(perr.Code) {
+		case "40001", "40P01", "55P03", "57P03", "53300":
+			return true
+		}
+		if strings.HasPrefix(string(perr.Code), "08") {
+			return true
+		}
+	}
+	return false
+}
+
 const (
 	projectionName    = "catalog-items"
 	projectionVersion = 1
 	partitionKey      = "all"
 )
+
+// Result breaks down one ApplyDetailed batch. Invariant for a successful
+// call: Applied + Skipped + Quarantined == number of events in the batch.
+// Skipped is the non-quarantined, non-applied total (Unprojected +
+// UnknownType + UnknownItem + no-op projected events, the last of which
+// has no dedicated field). The legacy Apply signature reports
+// Skipped+Quarantined as its skipped count, preserving its historical
+// applied+skipped == batch invariant.
+type Result struct {
+	Applied     int
+	Skipped     int
+	Quarantined int
+	Unprojected int // subset of Skipped: known families this version does not project
+	UnknownType int // subset of Skipped: types not in events.KnownType
+	UnknownItem int // subset of Skipped: projected event whose item/collection is not known yet
+}
+
+// LegacySkipped is the skipped count the pre-Result Apply signature returns.
+func (r Result) LegacySkipped() int { return r.Skipped + r.Quarantined }
 
 // Projector applies events to collections/attributes/items.
 type Projector struct {
@@ -41,20 +156,194 @@ type pendingEvent struct {
 	seq        uint64
 	eventID    string
 	typ        string
+	finality   string
 	eventTime  interface{} // time.Time from pq
 	ingestedAt interface{}
 	payload    []byte
 }
 
-// Apply processes up to limit events after the checkpoint in one transaction
-// and returns how many changed state vs were skipped.
+type ownerMode int
+
+const (
+	ownerModeFinal ownerMode = iota
+	ownerModePending
+)
+
+func ownerModeForFinality(finality string) (ownerMode, bool) {
+	switch finality {
+	case string(events.Final):
+		return ownerModeFinal, true
+	case string(events.Pending):
+		return ownerModePending, true
+	}
+	return ownerModeFinal, false
+}
+
+type outcomeKind int
+
+const (
+	outcomeApplied outcomeKind = iota
+	outcomeNoop
+	outcomeUnknownItem
+	outcomeUnprojected
+	outcomeUnknownType
+)
+
+type applyResult struct{ kind outcomeKind }
+
+func (r *Result) record(res applyResult) {
+	switch res.kind {
+	case outcomeApplied:
+		r.Applied++
+	case outcomeUnknownItem:
+		r.Skipped++
+		r.UnknownItem++
+	case outcomeUnprojected:
+		r.Skipped++
+		r.Unprojected++
+	case outcomeUnknownType:
+		r.Skipped++
+		r.UnknownType++
+	default: // outcomeNoop
+		r.Skipped++
+	}
+}
+
+func isProjectedType(typ string) bool {
+	switch typ {
+	case "catalog.collection_added", "catalog.supply_changed", "item.minted",
+		"item.owner_changed", "listing.created", "listing.price_changed",
+		"listing.removed", "name.state_changed":
+		return true
+	}
+	return false
+}
+
+// validateProjectedPayload runs the per-family typed Validate for one
+// projected type and returns a quarantine reason class, or "" when valid.
+func validateProjectedPayload(typ string, payload []byte) string {
+	unmarshal := func(v any) string {
+		if err := json.Unmarshal(payload, v); err != nil {
+			return reasonPayloadUnmarshal
+		}
+		return ""
+	}
+	var reason string
+	var validErr error
+	switch typ {
+	case "catalog.collection_added":
+		var p events.CollectionAddedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "catalog.supply_changed":
+		var p events.SupplyChangedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "item.minted":
+		var p events.ItemMintedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "item.owner_changed":
+		var p events.OwnerChangedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "listing.created":
+		var p events.ListingCreatedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "listing.price_changed":
+		var p events.ListingPriceChangedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "listing.removed":
+		var p events.ListingRemovedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "name.state_changed":
+		var p events.NameStateChangedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	default:
+		return reasonInvalidPayload
+	}
+	if reason != "" {
+		return reason
+	}
+	if validErr != nil {
+		return reasonInvalidPayload
+	}
+	return ""
+}
+
+type decisionKind int
+
+const (
+	decisionApply decisionKind = iota
+	decisionQuarantine
+	decisionSkipUnprojected
+	decisionSkipUnknownType
+)
+
+type eventDecision struct {
+	kind   decisionKind
+	reason string // quarantine class when kind == decisionQuarantine
+	mode   ownerMode
+}
+
+// decideEvent is the pure (DB-free) pre-validation split for one sequenced
+// event: projected payloads are validated before any statement runs, the
+// 17 known-but-unprojected families and unknown types are explicit skips,
+// and owner_changed carries its pending/final mode (invalid finality on
+// an owner event is quarantined, never guessed final).
+func decideEvent(typ string, payload []byte, finality string) eventDecision {
+	if !isProjectedType(typ) {
+		if events.KnownType(typ) {
+			return eventDecision{kind: decisionSkipUnprojected}
+		}
+		return eventDecision{kind: decisionSkipUnknownType}
+	}
+	if reason := validateProjectedPayload(typ, payload); reason != "" {
+		return eventDecision{kind: decisionQuarantine, reason: reason}
+	}
+	dec := eventDecision{kind: decisionApply}
+	if typ == "item.owner_changed" {
+		mode, ok := ownerModeForFinality(finality)
+		if !ok {
+			return eventDecision{kind: decisionQuarantine, reason: reasonInvalidFinality}
+		}
+		dec.mode = mode
+	}
+	return dec
+}
+
+func quarantineEvent(ctx context.Context, tx *sql.Tx, r pendingEvent, reason string) error {
+	_, err := tx.ExecContext(ctx, `
+		INSERT INTO projection_quarantine (event_id, seq, reason) VALUES ($1,$2,$3)
+		ON CONFLICT (event_id) DO NOTHING`, r.eventID, r.seq, sanitizeReason(reason))
+	return err
+}
+
+// Apply processes up to limit events after the checkpoint in one
+// transaction and returns how many changed state vs were skipped
+// (quarantined events count as skipped here; see Result).
 func (p *Projector) Apply(ctx context.Context, limit int) (applied, skipped int, err error) {
+	res, err := p.ApplyDetailed(ctx, limit)
+	if err != nil {
+		return 0, 0, err
+	}
+	return res.Applied, res.LegacySkipped(), nil
+}
+
+// ApplyDetailed is Apply with the full breakdown. On error the batch
+// transaction rolls back and the returned Result is zero.
+func (p *Projector) ApplyDetailed(ctx context.Context, limit int) (Result, error) {
+	var result Result
 	if p == nil || p.db == nil || limit <= 0 {
-		return 0, 0, ErrInvalid
+		return result, ErrInvalid
 	}
 	tx, err := p.db.BeginTx(ctx, nil)
 	if err != nil {
-		return 0, 0, err
+		return Result{}, err
 	}
 	defer tx.Rollback() //nolint:errcheck // no-op after commit
 
@@ -62,46 +351,72 @@ func (p *Projector) Apply(ctx context.Context, limit int) (applied, skipped int,
 		INSERT INTO projection_checkpoints (projection, version, partition_key, last_seq)
 		VALUES ($1,$2,$3,0) ON CONFLICT (projection,version,partition_key) DO NOTHING`,
 		projectionName, projectionVersion, partitionKey); err != nil {
-		return 0, 0, err
+		return Result{}, err
 	}
 	var lastSeq uint64
 	if err := tx.QueryRowContext(ctx, `
 		SELECT last_seq FROM projection_checkpoints
 		WHERE projection=$1 AND version=$2 AND partition_key=$3 FOR UPDATE`,
 		projectionName, projectionVersion, partitionKey).Scan(&lastSeq); err != nil {
-		return 0, 0, err
+		return Result{}, err
 	}
 
 	rows, err := tx.QueryContext(ctx, `
-		SELECT seq, event_id, event_type, event_time, ingested_at, payload
+		SELECT seq, event_id, event_type, finality, event_time, ingested_at, payload
 		FROM events WHERE seq > $1 ORDER BY seq LIMIT $2`, lastSeq, limit)
 	if err != nil {
-		return 0, 0, err
+		return Result{}, err
 	}
 	var batch []pendingEvent
 	for rows.Next() {
 		var r pendingEvent
-		if err := rows.Scan(&r.seq, &r.eventID, &r.typ, &r.eventTime, &r.ingestedAt, &r.payload); err != nil {
+		if err := rows.Scan(&r.seq, &r.eventID, &r.typ, &r.finality, &r.eventTime, &r.ingestedAt, &r.payload); err != nil {
 			rows.Close()
-			return 0, 0, err
+			return Result{}, err
 		}
 		batch = append(batch, r)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		return 0, 0, err
+		return Result{}, err
 	}
 	rows.Close()
 
 	for _, r := range batch {
-		handled, err := p.applyOne(ctx, tx, r)
-		if err != nil {
-			return 0, 0, err
-		}
-		if handled {
-			applied++
-		} else {
-			skipped++
+		dec := decideEvent(r.typ, r.payload, r.finality)
+		switch dec.kind {
+		case decisionSkipUnprojected:
+			result.record(applyResult{kind: outcomeUnprojected})
+		case decisionSkipUnknownType:
+			result.record(applyResult{kind: outcomeUnknownType})
+		case decisionQuarantine:
+			if err := quarantineEvent(ctx, tx, r, dec.reason); err != nil {
+				return Result{}, err
+			}
+			result.Quarantined++
+		default: // decisionApply
+			if _, err := tx.ExecContext(ctx, `SAVEPOINT projector_event`); err != nil {
+				return Result{}, err
+			}
+			res, err := p.applyOne(ctx, tx, r, dec.mode)
+			if err != nil {
+				if _, rbErr := tx.ExecContext(ctx, `ROLLBACK TO SAVEPOINT projector_event`); rbErr == nil {
+					_, _ = tx.ExecContext(ctx, `RELEASE SAVEPOINT projector_event`)
+				}
+				if isTransientApplyError(err) {
+					return Result{}, err
+				}
+				if qerr := quarantineEvent(ctx, tx, r, reasonForError(err)); qerr != nil {
+					return Result{}, qerr
+				}
+				result.Quarantined++
+				lastSeq = r.seq
+				continue
+			}
+			if _, err := tx.ExecContext(ctx, `RELEASE SAVEPOINT projector_event`); err != nil {
+				return Result{}, err
+			}
+			result.record(res)
 		}
 		lastSeq = r.seq
 	}
@@ -110,48 +425,60 @@ func (p *Projector) Apply(ctx context.Context, limit int) (applied, skipped int,
 			UPDATE projection_checkpoints SET last_seq=$4, updated_at=now()
 			WHERE projection=$1 AND version=$2 AND partition_key=$3`,
 			projectionName, projectionVersion, partitionKey, lastSeq); err != nil {
-			return 0, 0, err
+			return Result{}, err
 		}
 	}
 	if err := tx.Commit(); err != nil {
-		return 0, 0, err
+		return Result{}, err
 	}
-	return applied, skipped, nil
+	return result, nil
 }
 
-func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent, mode ownerMode) (applyResult, error) {
 	switch r.typ {
 	case "catalog.collection_added":
 		var payload events.CollectionAddedPayload
-		if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-			return false, ErrInvalid
+		if err := json.Unmarshal(r.payload, &payload); err != nil {
+			return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+		}
+		if payload.Validate() != nil {
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		giftID, err := strconv.ParseInt(payload.GiftID, 10, 64)
 		if err != nil {
-			return false, ErrInvalid
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO collections (gift_id, id, title) VALUES ($1, $2, $3)
 			ON CONFLICT (gift_id) DO NOTHING`, giftID, "gift-"+payload.GiftID, nullableString(payload.Title))
-		return err == nil, err
+		if err != nil {
+			return applyResult{}, err
+		}
+		return applyResult{kind: outcomeApplied}, nil
 	case "catalog.supply_changed":
 		var payload events.SupplyChangedPayload
-		if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-			return false, ErrInvalid
+		if err := json.Unmarshal(r.payload, &payload); err != nil {
+			return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+		}
+		if payload.Validate() != nil {
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		giftID, err := strconv.ParseInt(payload.GiftID, 10, 64)
 		if err != nil {
-			return false, ErrInvalid
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO collections (gift_id, id, issued, total) VALUES ($1, $2, $3, $4)
 			ON CONFLICT (gift_id) DO UPDATE SET issued=EXCLUDED.issued, total=EXCLUDED.total`,
 			giftID, "gift-"+payload.GiftID, nullableUint32(payload.NewIssued), nullableUint32(payload.NewTotal))
-		return err == nil, err
+		if err != nil {
+			return applyResult{}, err
+		}
+		return applyResult{kind: outcomeApplied}, nil
 	case "item.minted":
 		return p.applyMinted(ctx, tx, r)
 	case "item.owner_changed":
-		return p.applyOwnerChanged(ctx, tx, r)
+		return p.applyOwnerChanged(ctx, tx, r, mode)
 	case "listing.created":
 		return p.applyListingCreated(ctx, tx, r)
 	case "listing.price_changed":
@@ -161,40 +488,48 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent) (b
 	case "name.state_changed":
 		return p.applyNameState(ctx, tx, r)
 	default:
-		return false, nil
+		// Unreachable via ApplyDetailed (decideEvent filters first); kept
+		// explicit so a future internal caller cannot silently skip.
+		if events.KnownType(r.typ) {
+			return applyResult{kind: outcomeUnprojected}, nil
+		}
+		return applyResult{kind: outcomeUnknownType}, nil
 	}
 }
 
-func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.ItemMintedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+	}
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	giftID, err := strconv.ParseInt(payload.GiftID, 10, 64)
 	if err != nil {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	slug, err := ids.ParseGiftSlug(payload.Slug)
 	if err != nil {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	if _, err := tx.ExecContext(ctx, `
 		INSERT INTO collections (gift_id, id, slug_prefix) VALUES ($1, $2, $3)
 		ON CONFLICT (gift_id) DO UPDATE SET slug_prefix=COALESCE(collections.slug_prefix, EXCLUDED.slug_prefix)`,
 		giftID, "gift-"+payload.GiftID, slug.Prefix); err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	modelID, err := p.upsertAttribute(ctx, tx, giftID, 1, payload.Attributes.Model)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	patternID, err := p.upsertAttribute(ctx, tx, giftID, 2, payload.Attributes.Pattern)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	backdropID, err := p.upsertAttribute(ctx, tx, giftID, 3, payload.Attributes.Backdrop)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	crafted := payload.Origin == events.OriginCraft
 	_, err = tx.ExecContext(ctx, `
@@ -205,9 +540,9 @@ func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent)
 		giftID, payload.Num, payload.Slug, modelID, patternID, backdropID,
 		nullableString(payload.NFTAddress), crafted, r.seq, r.eventTime)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
-	return true, nil
+	return applyResult{kind: outcomeApplied}, nil
 }
 
 func (p *Projector) upsertAttribute(ctx context.Context, tx *sql.Tx, giftID int64, kind int, a events.MintedAttribute) (int64, error) {
@@ -215,7 +550,7 @@ func (p *Projector) upsertAttribute(ctx context.Context, tx *sql.Tx, giftID int6
 	if a.DocumentID != "" {
 		parsed, err := strconv.ParseInt(a.DocumentID, 10, 64)
 		if err != nil {
-			return 0, ErrInvalid
+			return 0, &quarantineError{reason: reasonInvalidPayload}
 		}
 		docID = parsed
 	}
@@ -223,7 +558,7 @@ func (p *Projector) upsertAttribute(ctx context.Context, tx *sql.Tx, giftID int6
 	if a.Colors != nil {
 		data, err := json.Marshal(a.Colors)
 		if err != nil {
-			return 0, ErrInvalid
+			return 0, &quarantineError{reason: reasonInvalidPayload}
 		}
 		colors = data
 	}
@@ -271,38 +606,73 @@ func currencyID(currency string) (int, bool) {
 	return 0, false
 }
 
-func (p *Projector) listingItemID(ctx context.Context, tx *sql.Tx, giftID string, num uint32) (int64, bool, error) {
-	parsedGiftID, err := strconv.ParseInt(giftID, 10, 64)
+// slugPrefixMismatch reports whether the payload slug's observed,
+// case-sensitive prefix differs from the stored item slug's prefix. An
+// absent payload slug carries no prefix evidence and cannot mismatch;
+// an unparseable slug on either side is treated as a mismatch (the
+// caller quarantines rather than attaching on guessing).
+func slugPrefixMismatch(itemSlug, payloadSlug string) bool {
+	if payloadSlug == "" {
+		return false
+	}
+	payload, err := ids.ParseGiftSlug(payloadSlug)
 	if err != nil {
-		return 0, false, ErrInvalid
+		return true
 	}
-	var itemID int64
-	err = tx.QueryRowContext(ctx, `SELECT item_id FROM items WHERE gift_id=$1 AND num=$2`, parsedGiftID, num).Scan(&itemID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return 0, false, nil
+	item, err := ids.ParseGiftSlug(itemSlug)
+	if err != nil {
+		return true
 	}
-	return itemID, err == nil, err
+	return payload.Prefix != item.Prefix
 }
 
-func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
-	var payload events.ListingCreatedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
-	}
-	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+// listingItemID resolves (gift_id,num) and verifies the slug prefix. The
+// previous code matched (gift_id,num) only, so a wrong-case prefix
+// attached silently; the DB trigger backstops mints only, never listings.
+func (p *Projector) listingItemID(ctx context.Context, tx *sql.Tx, giftID, slug string, num uint32) (itemID int64, found, mismatch bool, err error) {
+	parsedGiftID, err := strconv.ParseInt(giftID, 10, 64)
 	if err != nil {
-		return false, err
+		return 0, false, false, &quarantineError{reason: reasonInvalidPayload}
+	}
+	var itemSlug string
+	err = tx.QueryRowContext(ctx, `SELECT item_id, slug FROM items WHERE gift_id=$1 AND num=$2`, parsedGiftID, num).Scan(&itemID, &itemSlug)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, false, false, nil
+	}
+	if err != nil {
+		return 0, false, false, err
+	}
+	if slugPrefixMismatch(itemSlug, slug) {
+		return 0, true, true, nil
+	}
+	return itemID, true, false, nil
+}
+
+func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
+	var payload events.ListingCreatedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+	}
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
+	}
+	itemID, found, mismatch, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Slug, payload.Num)
+	if err != nil {
+		return applyResult{}, err
+	}
+	if mismatch {
+		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return false, nil
+		return applyResult{kind: outcomeUnknownItem}, nil
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	currency, ok := currencyID(payload.Currency)
 	if !ok {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO listings (item_id, market, currency, price_native, status,
@@ -311,31 +681,43 @@ func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendi
 		ON CONFLICT (item_id, market) WHERE status=1 DO NOTHING`,
 		itemID, market, currency, payload.PriceNative, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	affected, err := res.RowsAffected()
-	return affected > 0, err
+	if err != nil {
+		return applyResult{}, err
+	}
+	if affected > 0 {
+		return applyResult{kind: outcomeApplied}, nil
+	}
+	return applyResult{kind: outcomeNoop}, nil
 }
 
-func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.ListingPriceChangedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
 	}
-	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
+	}
+	itemID, found, mismatch, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Slug, payload.Num)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
+	}
+	if mismatch {
+		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return false, nil
+		return applyResult{kind: outcomeUnknownItem}, nil
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	currency, ok := currencyID(payload.Currency)
 	if !ok {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE listings SET price_native=$3, currency=$4, price_changed_at=$5,
@@ -343,27 +725,39 @@ func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r 
 		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $7`,
 		itemID, market, payload.NewPriceNative, currency, payload.PriceChangedAt, r.ingestedAt, r.seq)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	affected, err := res.RowsAffected()
-	return affected > 0, err
+	if err != nil {
+		return applyResult{}, err
+	}
+	if affected > 0 {
+		return applyResult{kind: outcomeApplied}, nil
+	}
+	return applyResult{kind: outcomeNoop}, nil
 }
 
-func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.ListingRemovedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
 	}
-	itemID, found, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Num)
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
+	}
+	itemID, found, mismatch, err := p.listingItemID(ctx, tx, payload.GiftID, payload.Slug, payload.Num)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
+	}
+	if mismatch {
+		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return false, nil
+		return applyResult{kind: outcomeUnknownItem}, nil
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {
-		return false, ErrInvalid
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	status := 3 // cancelled (also delisted)
 	switch payload.Reason {
@@ -377,10 +771,16 @@ func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendi
 		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $4`,
 		itemID, market, status, r.seq)
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	affected, err := res.RowsAffected()
-	return affected > 0, err
+	if err != nil {
+		return applyResult{}, err
+	}
+	if affected > 0 {
+		return applyResult{kind: outcomeApplied}, nil
+	}
+	return applyResult{kind: outcomeNoop}, nil
 }
 
 func nameStateID(state string) int {
@@ -398,10 +798,13 @@ func nameStateID(state string) int {
 	}
 }
 
-func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.NameStateChangedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+	}
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	kind := 1
 	if payload.Kind == events.NameNumber {
@@ -411,7 +814,7 @@ func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEve
 	if payload.Currency != nil {
 		id, ok := currencyID(*payload.Currency)
 		if !ok {
-			return false, ErrInvalid
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		currencyValue = id
 	}
@@ -435,7 +838,10 @@ func (p *Projector) applyNameState(ctx context.Context, tx *sql.Tx, r pendingEve
 		WHERE EXCLUDED.last_seq > names.last_seq`,
 		kind, payload.Value, nullableString(payload.NFTAddress), nameStateID(payload.ToState),
 		nullableString(payload.OwnerWallet), price, currencyValue, endsAt, r.seq, r.eventTime)
-	return err == nil, err
+	if err != nil {
+		return applyResult{}, err
+	}
+	return applyResult{kind: outcomeApplied}, nil
 }
 
 func tierNumber(tier string) int {
@@ -452,54 +858,80 @@ func tierNumber(tier string) int {
 	return 1
 }
 
-func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pendingEvent) (bool, error) {
+func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pendingEvent, mode ownerMode) (applyResult, error) {
 	var payload events.OwnerChangedPayload
-	if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
-		return false, ErrInvalid
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+	}
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
 	if payload.ToWallet == nil {
-		return false, nil
+		// Unchanged from the previous projector: a payload with no
+		// destination wallet is validly typed but records no owner for
+		// either finality, so it is an explicit no-op skip.
+		return applyResult{kind: outcomeNoop}, nil
 	}
 	var giftID int64
 	var num uint32
 	if payload.Slug != nil {
 		slug, err := ids.ParseGiftSlug(*payload.Slug)
 		if err != nil {
-			return false, ErrInvalid
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 		}
 		err = tx.QueryRowContext(ctx, `SELECT gift_id FROM collections WHERE slug_prefix=$1`, slug.Prefix).Scan(&giftID)
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
+			return applyResult{kind: outcomeUnknownItem}, nil
 		}
 		if err != nil {
-			return false, err
+			return applyResult{}, err
 		}
 		num = slug.Num
 	} else {
 		// Transfer-only observations resolve through the item's NFT address
 		// (recorded at mint). No index-based mapping is guessed: unknown
-		// addresses skip.
+		// addresses are an explicit counted skip, never fabricated state.
 		err := tx.QueryRowContext(ctx, `SELECT gift_id, num FROM items WHERE nft_address=$1`, payload.NFTAddress).Scan(&giftID, &num)
 		if errors.Is(err, sql.ErrNoRows) {
-			return false, nil
+			return applyResult{kind: outcomeUnknownItem}, nil
 		}
 		if err != nil {
-			return false, err
+			return applyResult{}, err
 		}
 	}
-	res, err := tx.ExecContext(ctx, `
-		UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
-			last_seq=$4, checked_at=$5, updated_at=$5
-		WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
-		giftID, num, *payload.ToWallet, r.seq, r.eventTime)
+	var res sql.Result
+	var err error
+	switch mode {
+	case ownerModePending:
+		// Pending writes ONLY pending_owner_* (plus last_seq guard
+		// bookkeeping below): current owner_wallet/owner_kind/checked_at
+		// are untouched, so pending chain state is never presented as
+		// current ownership (plan 6.3.6/6.8). The shared last_seq guard
+		// makes a replayed older-seq pending a no-op against a newer one.
+		res, err = tx.ExecContext(ctx, `
+			UPDATE items SET pending_owner_kind=2, pending_owner_wallet=$3,
+				pending_owner_checked_at=$5, last_seq=$4
+			WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
+			giftID, num, *payload.ToWallet, r.seq, r.eventTime)
+	default: // final: current owner wins, pending projection clears
+		res, err = tx.ExecContext(ctx, `
+			UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
+				pending_owner_kind=NULL, pending_owner_wallet=NULL, pending_owner_checked_at=NULL,
+				last_seq=$4, checked_at=$5, updated_at=$5
+			WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
+			giftID, num, *payload.ToWallet, r.seq, r.eventTime)
+	}
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
 	affected, err := res.RowsAffected()
 	if err != nil {
-		return false, err
+		return applyResult{}, err
 	}
-	return affected > 0, nil
+	if affected > 0 {
+		return applyResult{kind: outcomeApplied}, nil
+	}
+	return applyResult{kind: outcomeNoop}, nil
 }
 
 func nullableString(v *string) any {

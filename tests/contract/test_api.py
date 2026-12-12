@@ -38,6 +38,7 @@ class APIContract(unittest.TestCase):
         cls.base = f"http://127.0.0.1:{port}"
         cls.process = subprocess.Popen(
             [str(binary), "-addr", f"127.0.0.1:{port}"], cwd=ROOT,
+            env={**os.environ, "LOCHIN_ALLOW_INSECURE_NO_AUTH": "1"},
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
             creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )

@@ -5,9 +5,13 @@
 package eventstore
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"time"
 
 	"github.com/lib/pq"
@@ -19,6 +23,10 @@ var (
 	ErrConflict   = errors.New("event id redelivered with different facts")
 	ErrSupersedes = errors.New("invalid supersedes link")
 	ErrInvalid    = errors.New("invalid event for durable append")
+	// ErrInvalidPayload matches (via wrapping) ErrInvalid and
+	// events.ErrInvalidPayload: the payload failed the per-family typed
+	// validation in validateTypedPayload before any database write.
+	ErrInvalidPayload = errors.New("invalid typed event payload")
 )
 
 // Store appends canonical events through append_event in one transaction
@@ -86,6 +94,13 @@ func (s *Store) Append(ctx context.Context, e events.Event, now time.Time) (even
 	if stored.Validate(now) != nil {
 		return events.Event{}, false, ErrInvalid
 	}
+	// Defence in depth: re-check the persisted row against the typed
+	// contract. Rows appended through this store already passed precheck
+	// (and an exact redelivery is identical by construction), so this
+	// only fires for rows inserted by bypassing the Go boundary.
+	if err := validateTypedPayload(stored.EventType, stored.Payload); err != nil {
+		return events.Event{}, false, err
+	}
 	if err := tx.Commit(); err != nil {
 		return events.Event{}, false, err
 	}
@@ -138,9 +153,12 @@ func scanEvent(row rowScanner) (events.Event, error) {
 	return e, nil
 }
 
+// precheck is the pure (no database) validation Append runs before any
+// write. Keep it side-effect free so unit tests can exercise the exact
+// persistence-boundary rules without PostgreSQL.
 func precheck(e events.Event, now time.Time) error {
 	if !events.KnownType(e.EventType) {
-		return ErrInvalid
+		return fmt.Errorf("%w: unknown event type %q", ErrInvalid, e.EventType)
 	}
 	switch e.AssetType {
 	case events.Gift, events.Username, events.Number:
@@ -157,7 +175,72 @@ func precheck(e events.Event, now time.Time) error {
 	if e.Supersedes != "" && e.Finality != events.Final {
 		return ErrInvalid
 	}
-	return events.ValidatePayload(e.Payload)
+	return validateTypedPayload(e.EventType, e.Payload)
+}
+
+// validateTypedPayload enforces the per-family payload contract at the
+// persistence boundary (security H2): bounded JSON object first, then a
+// strict decode (unknown fields rejected, so unmodeled facts -- for
+// example a sender identity -- are never persisted) and the payload's own
+// Validate method. Event families with no typed payload struct in
+// libs/events yet fall back to the bounded-JSON check; an adapter for such
+// a family must add its struct and a case here before live ingestion.
+func validateTypedPayload(eventType string, payload json.RawMessage) error {
+	if err := events.ValidatePayload(payload); err != nil {
+		return invalidPayloadError(eventType, err)
+	}
+	var err error
+	switch eventType {
+	case "catalog.collection_added":
+		err = decodeTyped[events.CollectionAddedPayload](payload)
+	case "catalog.supply_changed":
+		err = decodeTyped[events.SupplyChangedPayload](payload)
+	case "item.minted":
+		err = decodeTyped[events.ItemMintedPayload](payload)
+	case "item.owner_changed":
+		err = decodeTyped[events.OwnerChangedPayload](payload)
+	case "listing.created":
+		err = decodeTyped[events.ListingCreatedPayload](payload)
+	case "listing.price_changed":
+		err = decodeTyped[events.ListingPriceChangedPayload](payload)
+	case "listing.removed":
+		err = decodeTyped[events.ListingRemovedPayload](payload)
+	case "name.state_changed":
+		err = decodeTyped[events.NameStateChangedPayload](payload)
+	default:
+		return nil // known type, no typed contract yet: bounded JSON only
+	}
+	if err != nil {
+		return invalidPayloadError(eventType, err)
+	}
+	return nil
+}
+
+func invalidPayloadError(eventType string, cause error) error {
+	return fmt.Errorf("%w: %w: %w: event type %q: %w",
+		ErrInvalid, ErrInvalidPayload, events.ErrInvalidPayload, eventType, cause)
+}
+
+// decodeTyped strictly decodes payload into T and runs T.Validate.
+// DisallowUnknownFields is the point: a payload carrying fields the typed
+// contract does not model must be rejected, not silently persisted.
+func decodeTyped[T interface{ Validate() error }](payload json.RawMessage) error {
+	var decoded T
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&decoded); err != nil {
+		return err
+	}
+	// Exactly one JSON value: ValidatePayload already requires json.Valid,
+	// but keep the trailing-data check local to the strict decode.
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		if err == nil {
+			return errors.New("trailing data after payload object")
+		}
+		return err
+	}
+	return decoded.Validate()
 }
 
 func mapError(err error) error {

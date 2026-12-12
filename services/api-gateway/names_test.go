@@ -30,7 +30,7 @@ func (fakeNameSource) Names(context.Context, string, *string, *string, int) (Nam
 }
 
 func TestNameHandlersWithFakeSource(t *testing.T) {
-	s := New(Options{Names: fakeNameSource{}})
+	s := New(Options{Names: fakeNameSource{}, AllowInsecureNoAuth: true})
 	w := getItems(s, "/v1/usernames/Alice_1")
 	if w.Code != 200 {
 		t.Fatalf("normalized username: %d %s", w.Code, w.Body.String())
@@ -48,7 +48,7 @@ func TestNameHandlersWithFakeSource(t *testing.T) {
 	if w := getItems(s, "/v1/usernames?state=bogus"); w.Code != 400 {
 		t.Fatalf("bad state filter: %d", w.Code)
 	}
-	plain := New(Options{})
+	plain := New(Options{AllowInsecureNoAuth: true})
 	if w := getItems(plain, "/v1/usernames/alice_1"); w.Code != 503 {
 		t.Fatalf("no source: %d", w.Code)
 	}

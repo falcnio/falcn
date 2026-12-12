@@ -161,6 +161,7 @@ func NewDBNameSource(db *sql.DB) (*DBNameSource, error) {
 	if db == nil {
 		return nil, errors.New("name source requires a database")
 	}
+	configurePool(db)
 	return &DBNameSource{db: db}, nil
 }
 
@@ -168,10 +169,17 @@ func (s *DBNameSource) Ready(ctx context.Context) error {
 	if s == nil || s.db == nil {
 		return errors.New("name projection unavailable")
 	}
-	return s.db.PingContext(ctx)
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	if err := s.db.PingContext(ctx); err != nil {
+		return err
+	}
+	return checkpointReady(ctx, s.db)
 }
 
 func (s *DBNameSource) IndexSeq(ctx context.Context) (uint64, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	var seq uint64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT last_seq FROM projection_checkpoints
@@ -267,6 +275,8 @@ func scanName(scan func(...any) error) (NameDetail, error) {
 }
 
 func (s *DBNameSource) Name(ctx context.Context, kind, value string) (NameDetail, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	row := s.db.QueryRowContext(ctx, `SELECT `+nameColumns+` FROM names WHERE kind=$1 AND value=$2`, kindID(kind), value)
 	detail, err := scanName(row.Scan)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -276,6 +286,8 @@ func (s *DBNameSource) Name(ctx context.Context, kind, value string) (NameDetail
 }
 
 func (s *DBNameSource) Names(ctx context.Context, kind string, state, cursor *string, limit int) (NamePage, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	var stateID any
 	if state != nil {
 		stateID = nameStateNumber(*state)

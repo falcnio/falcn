@@ -56,7 +56,7 @@ async def main_async(args):
         if slug not in seen:
             seen.add(slug)
             slugs.append(slug)
-    slugs = slugs[: args.max_items]
+    slugs = slugs[args.offset : args.offset + args.max_items]
     if not slugs:
         print("ERROR: no slugs in pages file")
         return 2
@@ -151,10 +151,13 @@ def main():
     parser.add_argument("--broker-url", default="http://127.0.0.1:8091")
     parser.add_argument("--pages-file", required=True)
     parser.add_argument("--max-items", type=int, default=20)
+    parser.add_argument("--offset", type=int, default=0)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
     if args.max_items < 1 or args.max_items > 500:
         parser.error("--max-items must be between 1 and 500")
+    if args.offset < 0:
+        parser.error("--offset must be >= 0")
     return asyncio.run(main_async(args))
 
 

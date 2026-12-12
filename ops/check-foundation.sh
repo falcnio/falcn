@@ -16,13 +16,19 @@ compose=(docker compose -p "$project")
 "${compose[@]}" --profile platform config --quiet
 curl -fsS http://127.0.0.1:8080/health/live
 curl -fsS --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8108/health
-for endpoint in health/ready v1/coverage; do
-  status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/$endpoint")"
-  if [[ "$status" != 503 ]]; then
-    printf 'Unexpected foundation status for %s: %s\n' "$endpoint" "$status" >&2
-    exit 1
-  fi
-done
+ready_status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/health/ready")"
+if [[ "$ready_status" != 503 ]]; then
+  printf 'Unexpected foundation status for health/ready: %s\n' "$ready_status" >&2
+  exit 1
+fi
+# No API keys are configured in the Compose stack and the insecure
+# no-auth opt-out is not set, so data routes fail closed with 401
+# before any database check.
+coverage_status="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080/v1/coverage")"
+if [[ "$coverage_status" != 401 ]]; then
+  printf 'Unexpected foundation status for v1/coverage: %s (want 401 unauthenticated)\n' "$coverage_status" >&2
+  exit 1
+fi
 "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin < tests/integration/postgres_constraints.sql
 
 # Create a separate empty database to test the full migration sequence as well

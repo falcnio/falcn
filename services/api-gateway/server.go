@@ -37,6 +37,9 @@ type Options struct {
 	EnableCoverage bool
 	Items          ItemSource
 	Names          NameSource
+	// Fx, when nil, makes GET /v1/fx return an honest 503 (no tick
+	// projection connected), mirroring Items/Names without a database.
+	Fx FxSource
 	// APIKeys, when non-empty, requires X-API-Key on data routes with
 	// per-key in-memory rate limiting (burst/rate below; defaults 20/10s).
 	// When empty, data routes DENY every request unless
@@ -96,6 +99,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /health/ready", s.ready)
 	s.mux.HandleFunc("GET /v1/status", s.status)
 	s.mux.HandleFunc("GET /v1/coverage", s.coverage)
+	s.mux.HandleFunc("GET /v1/fx", s.fx)
 	s.mux.HandleFunc("GET /v1/collections", s.collectionsList)
 	s.mux.HandleFunc("GET /v1/collections/{id}", s.collectionDetail)
 	s.mux.HandleFunc("GET /v1/collections/{id}/attributes", s.collectionAttributes)
@@ -125,7 +129,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
+	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/usernames/") || strings.HasPrefix(path, "/v1/numbers/") {

@@ -20,14 +20,15 @@ import (
 // process", not "no paged endpoint exists". Price-bearing resale
 // sweeps through such a configured source fail with
 // ErrResalePriceUnavailable instead (see ton_live.go): the TonAPI
-// collection-items shape evidences no sale/price field in any
-// in-repo recorded fixture, so no price can be populated honestly.
+// sale shape documents prices but carries no slug/num, so no
+// slug-bearing listing can be populated honestly from it; priced
+// observations surface through enriched enumeration (ton_sale.go).
 // No unofficial venue tokens/APIs and no HTML scraping are used
 // anywhere in this package.
 var ErrLiveEndpointMissing = errors.New("live TON collection enumeration not configured (no TonAPI fetcher)")
 
 // LiveEndpointMissingDetail is the operator-facing statement of the gap.
-const LiveEndpointMissingDetail = "live TON enumeration requires a configured TonAPI collection-items fetcher (external credentials) — none configured in this process; resale prices remain unavailable from the TonAPI enumeration shape (see ErrResalePriceUnavailable)"
+const LiveEndpointMissingDetail = "live TON enumeration requires a configured TonAPI collection-items fetcher (external credentials) — none configured in this process; slug-bearing TON listings remain unavailable (see ErrResalePriceUnavailable)"
 
 // TONSource is the paged TON resale boundary a live adapter must fill.
 // Pages carry validated sources.Listing values (source "ton", market
@@ -43,17 +44,29 @@ type TONSource interface {
 // makes no network call, preserving the historical placeholder
 // behavior. With a Fetcher and an explicit gift_id ->
 // collection-address mapping it enumerates real collection
-// membership through libs/tonapi (TONEnumerationPage, ton_live.go),
-// while price-bearing TONPage calls fail closed with
-// ErrResalePriceUnavailable for mapped gifts and
-// ErrCollectionUnmapped for unmapped ones: the TonAPI enumeration
-// shape carries no price, so a price-bearing sweep can never be
-// satisfied honestly from it.
+// membership through libs/tonapi (TONEnumerationPage, ton_live.go).
+// With a SaleFetcher also configured, enumeration pages are
+// enriched per item with priced sale observations (ton_sale.go) and
+// SaleChecked reports true; price-bearing TONPage calls still fail
+// closed with ErrResalePriceUnavailable for mapped gifts and
+// ErrCollectionUnmapped for unmapped ones, because neither the
+// enumeration shape nor the documented sale shape carries a
+// slug/num from which a sources.Listing could be built honestly
+// (TONSaleToListing takes caller-observed slug/num instead).
 type LiveTONSource struct {
 	// Fetcher is the bounded paged collection-items reader
 	// (*tonapi.Client satisfies it). Nil means enumeration is not
 	// configured in this process.
 	Fetcher TONCollectionItemsFetcher
+	// SaleFetcher is the bounded per-item sale reader
+	// (*tonapi.Client satisfies it). Nil means enumeration runs
+	// unenriched: SaleChecked stays false and no price is reported.
+	SaleFetcher TONSaleFetcher
+	// SaleLimiter, when non-nil, spaces sale-fetch starts (the
+	// sweep injects its shared limiter into a copy of this source).
+	SaleLimiter *Limiter
+	// SaleTimeout, when > 0, bounds each sale fetch.
+	SaleTimeout time.Duration
 	// Mapping is the explicit configured gift_id -> TON collection
 	// mapping. The zero value maps nothing: every gift is unmapped
 	// and skipped, never guessed from an address.
@@ -67,7 +80,9 @@ var _ TONSource = LiveTONSource{}
 // ErrLiveEndpointMissing, unmapped gifts with
 // ErrCollectionUnmapped, and mapped gifts with
 // ErrResalePriceUnavailable (statically, without a network call —
-// the enumeration shape evidences no price to return).
+// the documented TonAPI sale shape evidences prices but carries no
+// slug/num, so no slug-bearing listing can be built from it; priced
+// observations surface through enriched enumeration instead).
 func (s LiveTONSource) TONPage(ctx context.Context, giftID, offset string, limit int) (resalepoll.Page, error) {
 	if err := ctx.Err(); err != nil {
 		return resalepoll.Page{}, err

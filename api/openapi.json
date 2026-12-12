@@ -545,6 +545,22 @@
         }
       }
     },
+    "/v1/fx": {
+      "get": {
+        "operationId": "getFx",
+        "summary": "Latest FX tick per currency (GRAM, STARS) with usd_stale at the 5-minute freshness bound (plan 6.7/6.11).",
+        "description": "Requires X-API-Key like other data routes. currency takes a comma-separated and/or repeated list (TON alias for GRAM; USD rejected as it needs no tick); absent returns every currency present in fx_ticks. Ticks observed more than 60s in the future are excluded from latest selection. No admissible ticks is 200 with an empty ticks list; a disconnected or unavailable tick source is 503.",
+        "parameters": [
+          {"name": "currency", "in": "query", "description": "Comma-separated and/or repeated currency list, at most 16 tokens (e.g. GRAM,STARS); case-insensitive, TON canonicalizes to GRAM. Unknown values, USD, and empty tokens are 400.", "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "Latest tick per currency; empty when no admissible tick exists.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FxResponse"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/collections": {
       "get": {
         "operationId": "listCollections",
@@ -1539,6 +1555,27 @@
           "entries": {"type": "array", "items": {"$ref": "#/components/schemas/MediaResolveEntry"}}
         },
         "required": ["requested", "found", "entries"]
+      },
+      "FxTick": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "currency": {"type": "string", "enum": ["GRAM", "STARS"]},
+          "usd_micro_per_major_unit": {"type": "string", "pattern": "^[1-9][0-9]{0,37}$", "description": "Integer USD micro-dollars (10^-6 USD) per one major unit of currency, as a decimal string (never a JSON number)."},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "source": {"type": "string", "minLength": 1},
+          "usd_stale": {"type": "boolean", "description": "True when the tick is older than money.FxFreshnessTTL (5m) at generated_at; exactly TTL old is still fresh."}
+        },
+        "required": ["currency", "usd_micro_per_major_unit", "observed_at", "source", "usd_stale"]
+      },
+      "FxResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ticks": {"type": "array", "items": {"$ref": "#/components/schemas/FxTick"}},
+          "generated_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["ticks", "generated_at"]
       },
       "Problem": {
         "type": "object",

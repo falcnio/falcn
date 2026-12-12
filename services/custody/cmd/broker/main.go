@@ -1,9 +1,12 @@
 // Command broker is the authenticated custody sidecar (ADR 0038): the only
-// process that holds key material. It binds loopback only, stores wrapped
-// per-subject DEKs on disk, and exposes typed protect/project/forget
-// operations for the owner-identity boundary. Workers never see keys.
-// Startup fails closed without a LOCHIN_CUSTODY_TOKEN of at least 32
-// characters; every endpoint, including session reveal, requires it.
+// process that holds key material. It binds loopback by default, stores
+// wrapped per-subject DEKs on disk, and exposes typed protect/project/
+// forget operations for the owner-identity boundary. Workers never see
+// keys. Startup fails closed without a LOCHIN_CUSTODY_TOKEN of at least
+// 32 characters; every endpoint, including session reveal, requires it.
+// A non-loopback bind is refused unless the operator explicitly opts in
+// with LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1 on top of the token gate
+// (see validateBindAddr); loopback binds are unchanged.
 package main
 
 import (
@@ -18,6 +21,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -208,7 +212,7 @@ func (s *server) sessionProject(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, 503, "UNAVAILABLE")
 		return
 	}
-	// The session string crosses only this loopback, token-checked
+	// The session string crosses only this token-checked broker
 	// boundary into the worker's memory. Never log it.
 	writeJSON(w, 200, map[string]string{"session_string": secret.Reveal()})
 }
@@ -252,11 +256,71 @@ func isLoopback(addr string) bool {
 	if err != nil {
 		return false
 	}
-	if host == "localhost" {
+	if strings.EqualFold(host, "localhost") {
 		return true
 	}
 	ip := net.ParseIP(host)
 	return ip != nil && ip.IsLoopback()
+}
+
+// allowNonLoopbackBindEnv is the explicit operator opt-in for a
+// non-loopback bind. Only the exact value "1" enables it; anything
+// else (unset, "0", "true") leaves the default refusal in place.
+const allowNonLoopbackBindEnv = "LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND"
+
+// validateBindAddr is the pure broker bind policy. It returns whether
+// addr is a loopback bind. Checks run in startup order:
+//
+//  1. Token gate first (existing startup order): token must satisfy
+//     tokenDigest (>=32 chars, no surrounding whitespace), whether or
+//     not the bind is loopback or the opt-in is set.
+//  2. Unambiguous parse: addr must split into host:port with a decimal
+//     port in 1-65535, and the host must be an IP literal, "localhost",
+//     or empty (wildcard). A DNS hostname is refused even with the
+//     opt-in: resolution could make it loopback or not, so it never
+//     parses unambiguously.
+//  3. Loopback binds (127.0.0.0/8, ::1, localhost) are always allowed.
+//     Non-loopback binds — including wildcards ("", 0.0.0.0, ::) —
+//     are refused by default and allowed only with allowNonLoopback.
+func validateBindAddr(addr, token string, allowNonLoopback bool) (loopback bool, err error) {
+	if _, err := tokenDigest(token); err != nil {
+		return false, errors.New("custody broker requires a valid LOCHIN_CUSTODY_TOKEN (>=32 characters, no surrounding whitespace)")
+	}
+	host, portStr, err := net.SplitHostPort(addr)
+	if err != nil || portStr == "" {
+		return false, fmt.Errorf("malformed bind address %q", addr)
+	}
+	for _, r := range portStr {
+		if r < '0' || r > '9' {
+			return false, fmt.Errorf("malformed bind address %q: port must be decimal", addr)
+		}
+	}
+	port, err := strconv.Atoi(portStr)
+	if err != nil || port < 1 || port > 65535 {
+		return false, fmt.Errorf("malformed bind address %q: port out of range", addr)
+	}
+	if strings.EqualFold(host, "localhost") {
+		return true, nil
+	}
+	if host == "" {
+		// Wildcard bind (":port"): listens on every interface, so it
+		// is non-loopback. It parses unambiguously and needs opt-in.
+		if !allowNonLoopback {
+			return false, errors.New("non-loopback bind refused without LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1")
+		}
+		return false, nil
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false, fmt.Errorf("ambiguous bind address %q: host must be an IP literal or localhost", addr)
+	}
+	if ip.IsLoopback() {
+		return true, nil
+	}
+	if !allowNonLoopback {
+		return false, errors.New("non-loopback bind refused without LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1")
+	}
+	return false, nil
 }
 
 func main() {
@@ -267,14 +331,24 @@ func main() {
 	if addr == "" {
 		addr = "127.0.0.1:8091"
 	}
-	token, err := tokenDigest(os.Getenv("LOCHIN_CUSTODY_TOKEN"))
+	// Token gate first (unchanged startup order): a missing or weak
+	// token exits 2 before any bind validation runs.
+	tokenValue := os.Getenv("LOCHIN_CUSTODY_TOKEN")
+	token, err := tokenDigest(tokenValue)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "custody broker requires LOCHIN_CUSTODY_TOKEN set to at least 32 characters (no surrounding whitespace)")
 		os.Exit(2)
 	}
-	if keyFile == "" || dir == "" || !isLoopback(addr) {
-		fmt.Fprintln(os.Stderr, "custody broker requires LOCHIN_CUSTODY_KEY_FILE, LOCHIN_CUSTODY_DIR and a loopback LOCHIN_HTTP_ADDR")
+	// Bind policy second: loopback by default; non-loopback only with
+	// the explicit LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1 opt-in on
+	// top of the token gate above.
+	loopback, err := validateBindAddr(addr, tokenValue, os.Getenv(allowNonLoopbackBindEnv) == "1")
+	if keyFile == "" || dir == "" || err != nil {
+		fmt.Fprintln(os.Stderr, "custody broker requires LOCHIN_CUSTODY_KEY_FILE, LOCHIN_CUSTODY_DIR and a valid LOCHIN_HTTP_ADDR (loopback unless LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1)")
 		os.Exit(2)
+	}
+	if !loopback {
+		logger.Warn("custody broker binding non-loopback address", "addr", addr, "opt_in_env", allowNonLoopbackBindEnv)
 	}
 	master, err := loadMasterKey(keyFile)
 	if err != nil {

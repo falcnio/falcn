@@ -16,7 +16,9 @@ until its output has been recorded on the server.
 Invariants that must hold throughout:
 
 - Service ports stay bound to loopback; the workers publish **no** host
-  ports at all (custody-broker is internal-network only).
+  ports at all except custody-broker's loopback-only
+  `127.0.0.1:8091:8091` mapping (it otherwise lives only on the
+  `internal: true` custody-internal network).
 - Secrets (server `.env`, custody token, master-key file, SSH key) live
   **outside** the repo, outside the source archive, and outside version
   control. Never print them into logs or transcripts.
@@ -84,8 +86,10 @@ sudo docker compose -p lochin-testing --profile workers build migrate projector-
 Notes: `config` is client-side validation only. The build stage runs
 `go test ./...` (existing Dockerfile pattern) before compiling the
 worker binaries, so first builds take minutes. Confirm in the rendered
-config (`... --profile workers config`) that `custody-broker` has no
-`ports:` mapping before starting anything.
+config (`... --profile workers config`) that `custody-broker`'s only
+`ports:` mapping is `127.0.0.1:8091:8091` (loopback-only host publish)
+and that `LOCHIN_HTTP_ADDR=0.0.0.0:8091` is paired with
+`LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1` before starting anything.
 
 ## 3. SERVER: migrate (one-shot)
 
@@ -165,7 +169,7 @@ errors. Honest baseline: on a freshly migrated DB with no events the
 table may be empty or `last_seq = 0` — that is "not yet advancing", not
 a pass. Record both samples.
 
-## 7. SERVER: verify custody-broker (startup wiring only)
+## 7. SERVER: verify custody-broker (host loopback + cross-container)
 
 **SERVER**:
 
@@ -174,26 +178,58 @@ sudo docker compose -p lochin-testing --profile workers logs --tail=20 custody-b
 sudo docker compose -p lochin-testing --profile workers ps custody-broker
 ```
 
-Expected: log line `custody broker starting` with
-`addr=127.0.0.1:8091` and `auth=true` (token/key values are never
-logged), container `Up`, and **no published ports** in `ps`.
+Expected: a loud `WARN custody broker binding non-loopback address`
+line (the `LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1` opt-in Compose
+sets), then `custody broker starting` with `addr=0.0.0.0:8091` and
+`auth=true` (token/key values are never logged), container `Up`, and
+`ps` showing exactly one published port: `127.0.0.1:8091->8091/tcp`.
 
-Known limitation — do not paper over it: the broker binary refuses
-non-loopback binds (`isLoopback` gate in
-`services/custody/cmd/broker/main.go`), so it listens only on its own
-container loopback. Other containers and the host cannot reach it in
-this phase, and the scratch image has no shell/HTTP client for an
-in-container probe. Startup-log verification is therefore the maximum
-honest check here; cross-container custody calls require a future code
-change (out of scope for this composition). Do **not** add a published
-port or a `0.0.0.0` bind to "fix" reachability — the broker would still
-refuse to start.
+Why this is still loopback-protected: the broker is only on
+`custody-internal` (`internal: true`, no external route) **and** its
+only host publish is `127.0.0.1:8091` (never reachable off-host). The
+`0.0.0.0` bind exists only inside that boundary so containers sharing
+`custody-internal` can reach it as `custody-broker:8091`. Honest limit:
+today the broker is the sole member of `custody-internal` (gateway /
+projector / scheduler are not attached to it), so cross-container
+calls need a future client container joined to that network; from the
+host, use the loopback publish below.
+
+Reachability + auth probe from the host (**SERVER**, token read into a
+shell variable, never printed; `<subject_id>` is a synthetic
+runbook-probe UUID, never a real subject):
+
+```sh
+cd /home/ubuntu/lochin-testing
+TOKEN=$(sed -n 's/^LOCHIN_CUSTODY_TOKEN=//p' .env)
+# No token -> 401 UNAUTHORIZED proves the listener and the auth gate.
+curl -s -i -X POST http://127.0.0.1:8091/v1/forget \
+  -H 'Content-Type: application/json' \
+  -d '{"binding":{"scope":"runbook-probe","subject_id":"00000000-0000-0000-0000-000000000001"}}'
+# With the token -> {"forgotten":true} for the synthetic probe subject.
+curl -s -i -X POST http://127.0.0.1:8091/v1/forget \
+  -H 'Content-Type: application/json' \
+  -H "X-Custody-Token: $TOKEN" \
+  -d '{"binding":{"scope":"runbook-probe","subject_id":"00000000-0000-0000-0000-000000000001"}}'
+unset TOKEN
+```
+
+Placeholder form of the authenticated header (do not paste a real
+token into transcripts):
+
+```sh
+curl -s -X POST http://127.0.0.1:8091/v1/forget \
+  -H 'Content-Type: application/json' \
+  -H 'X-Custody-Token: <LOCHIN_CUSTODY_TOKEN from server .env>' \
+  -d '{"binding":{"scope":"runbook-probe","subject_id":"00000000-0000-0000-0000-000000000001"}}'
+```
 
 Troubleshooting: exit 2 = token missing/<32 chars/surrounding
-whitespace, or empty key-file/dir env, or non-loopback addr. Exit 1
+whitespace (checked first, before any bind decision), or empty
+key-file/dir env, or a non-loopback addr without
+`LOCHIN_CUSTODY_ALLOW_NONLOOPBACK_BIND=1`, or a malformed addr. Exit 1
 `custody master key unavailable` = host key file missing, unreadable,
-or not 32 raw bytes / 64 hex chars. If the broker starts but a future
-client gets `503 UNAVAILABLE` on first protect, check volume ownership
+or not 32 raw bytes / 64 hex chars. If the broker starts but a client
+gets `503 UNAVAILABLE` on first protect, check volume ownership
 first (`sudo docker volume ls | grep custody`), and only then fix it
 server-side with
 `sudo docker run --rm -v lochin-testing_custody-data:/data alpine chown -R 65532:65532 /data`
@@ -214,8 +250,11 @@ No `-v`: containers and networks are removed, `postgres-data`,
 
 - No live Telegram/TON ingestion (fixture replay only; live pieces
   remain fail-closed), no TLS/domain/production deployment.
-- Custody-broker HTTP operations are not yet reachable from other
-  containers (loopback bind, above) — startup wiring only.
+- Custody-broker is reachable from the host via `127.0.0.1:8091` and
+  from future containers joined to `custody-internal` as
+  `custody-broker:8091`; no existing worker is attached to that
+  network yet, and a server-side HTTP probe (above) is still required
+  evidence — the bind change itself is unit-tested only in this lane.
 - Scheduler smoke appends **synthetic fixture** events to the test DB;
   it is wiring evidence, not market data.
 - Nothing here was executed locally; server outputs must be recorded

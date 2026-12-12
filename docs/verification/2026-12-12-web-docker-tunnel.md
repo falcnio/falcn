@@ -1,0 +1,63 @@
+# Web v0 — Docker + Cloudflare Tunnel server run (2026-12-12)
+
+Scope: `web/` slice from PR #32 (`b55a683`) deployed on the dedicated
+test server (`ubuntu@18.192.122.16`, `ops/server-testing.md`) and
+exposed via a Cloudflare remote-managed tunnel. **No tunnel token,
+key, or secret appears in this document or in git.**
+
+## Local Docker note
+
+This workstation has no Docker installation, so the image was built
+with Docker on the test server (same `web/Dockerfile`). The earlier
+`next start` fixture smoke remains the local runtime evidence.
+
+## Server evidence (executed, 2026-12-12 ~08:13–08:14 UTC)
+
+- Preflight: gateway/postgres/redis/clickhouse/redpanda/typesense/
+  custody-broker containers healthy; compose network
+  `lochin-testing_default` present; host port 3000 free.
+- Source sync: `git archive HEAD` zip (tracked files only — verified
+  no `.env`, no `node_modules`) extracted over
+  `/home/ubuntu/lochin-testing`; server `.env` and all volumes
+  untouched.
+- Build: `docker build --build-arg LOCHIN_API_URL=http://gateway:8080
+  -t lochin-web:v0 web/` — succeeded (Next 16.5.1 production build,
+  standalone runner, non-root `lochin` user).
+- Run: `lochin-web` container on `lochin-testing_default`,
+  `-p 127.0.0.1:3000:3000`, `LOCHIN_API_URL=http://gateway:8080`,
+  `--restart unless-stopped`. Logs: Next Ready on 0.0.0.0:3000.
+- HTTP checks on server loopback: `GET /` → 200 (title
+  `Lochin — Telegram collectibles`), `GET /coverage` → 200.
+- Container→gateway probe: `GET http://gateway:8080/v1/status` from
+  inside `lochin-web` → 200, but the long-running server gateway is
+  still in foundation mode (`features.coverage/search: false`,
+  `live_ingestion: false`) — it was started before DB env wiring, so
+  data routes honestly render the unavailable state until the
+  gateway is (re)started with `LOCHIN_DATABASE_URL` per
+  `ops/runbooks/phase1-workers.md`. Recorded, not papered over.
+
+## Cloudflare Tunnel evidence
+
+- `cloudflare/cloudflared:latest` pulled and started as container
+  `cloudflared` with `--restart unless-stopped`, token supplied via
+  `TUNNEL_TOKEN` env from a 600 server-side file (file deleted after
+  start; local copy deleted; token never committed or logged here).
+- Logs: 4 tunnel connections registered (fra03/fra07/fra10/fra19,
+  QUIC), connectivity pre-checks all PASS (DNS, UDP, TCP, API
+  reachable), "Environment is healthy".
+- Public hostname behaviour depends on the ingress configured in the
+  Cloudflare dashboard for this tunnel (remote-managed). The UI
+  listens on server `127.0.0.1:3000`; the dashboard origin must point
+  there (`http://127.0.0.1:3000`) for the public URL to serve it.
+  Public-URL verification from here was not possible without the
+  hostname; tunnel health itself is evidenced above.
+- **Owner action:** the tunnel token was shared in chat — rotate it
+  in the Cloudflare dashboard and update the container env
+  (`docker rm -f cloudflared` + rerun with the new token) when
+  convenient. Until rotation, treat the old token as exposed.
+
+## Not claimed
+
+No production deployment, no TLS/domain ownership claim, no data
+backfill, no SLO. Server gateway DB wiring, remaining §19.1 pages,
+and token rotation remain follow-ups.

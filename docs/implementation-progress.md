@@ -2311,3 +2311,26 @@ See the [decision records](decisions/0001-foundation.md).
   untouched by this slice (concurrent `ops/dump_catalog_mints.py`
   preserved as-is). Next: review/commit this branch, then build the
   remaining pages against the same API client.
+
+## Web Docker + tunnel server checkpoint — 2026-12-12
+
+- Owner sequence executed: Docker run → commit/push/PR → server UI →
+  Cloudflare Tunnel. Local workstation has no Docker, so the image
+  was built/run on the test server with the same `web/Dockerfile`
+  (deviation recorded in the evidence doc). Committed `b55a683`,
+  pushed `web-app-v0`, PR #32 opened against `phase1-round4`.
+- Server (`18.192.122.16`): allow-listed `git archive` sync (no
+  `.env`/`node_modules`), `lochin-web:v0` built, container running
+  on `lochin-testing_default` at loopback `127.0.0.1:3000`
+  (`--restart unless-stopped`); `GET /` and `/coverage` → 200.
+  Server gateway still runs foundation mode (no DB env), so data
+  routes show the honest unavailable state until gateway DB wiring
+  per the workers runbook — recorded, not hidden.
+- Tunnel: `cloudflared` container (`--restart unless-stopped`,
+  token via env from a 600 file, both copies deleted after start,
+  **token never in git/logs/PR**) registered 4 QUIC connections
+  (fra03/07/10/19) with all pre-checks PASS. Public hostname follows
+  the dashboard ingress (must target `http://127.0.0.1:3000`);
+  owner action recorded: rotate the chat-exposed token in Cloudflare
+  and update the container env. Evidence:
+  [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).

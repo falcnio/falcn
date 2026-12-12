@@ -254,13 +254,23 @@ func (c Config) validate() error {
 // source means sweeps of that kind are not requested for planned
 // collections; a collection with previous active listings but no
 // configured source still fails its task closed (ErrSourceMissing).
+//
+// TONEnumeration, when configured, replaces the price-bearing TON
+// sweep for in-plan or previously-active collections: the task
+// enumerates collection membership (bounded, counts only, no
+// events, PriceAvailable=false) instead of fetching resale pages.
+// That is the live TON mode: prices are unavailable from the
+// enumeration shape, so no listing event is ever fabricated from
+// membership. Configure TON (price-bearing) instead only when a
+// source can serve real priced pages.
 type Deps struct {
-	Snapshots SnapshotSource
-	Telegram  resalepoll.Source // telegram-market resale pages
-	TON       TONSource         // TON-market resale pages (adapters below)
-	Sink      EventSink
-	Limiter   *Limiter // nil: built from Config.MaxRPS
-	Now       func() time.Time
+	Snapshots      SnapshotSource
+	Telegram       resalepoll.Source // telegram-market resale pages
+	TON            TONSource         // TON-market resale pages (adapters below)
+	TONEnumeration TONEnumerationSource
+	Sink           EventSink
+	Limiter        *Limiter // nil: built from Config.MaxRPS
+	Now            func() time.Time
 }
 
 func (d Deps) now() time.Time {
@@ -272,24 +282,34 @@ func (d Deps) now() time.Time {
 
 // TaskReport is the honest outcome of one collection sweep. Status is
 // "ok" only when the sweep ran and its events (possibly none, for an
-// unchanged complete set) were emitted; "failed" carries a safe error.
+// unchanged complete set) were emitted; "failed" carries a safe error;
+// "skipped" is reserved for enumeration tasks whose collection has no
+// explicit mapping (Error carries the reason kind, no fetch ran).
 // Events counts successful emits including sink-side deduplications;
 // Deduped is that subset. SinkRejected/SinkErrors account per-event
 // sink rejections by type and safe kind — a task with any rejection is
 // failed even though its remaining events were still emitted.
+//
+// Enumeration tasks (Kind "ton", Enumeration true) never emit events:
+// Observed/EnumerationObserved count membership facts (NFT addresses
+// with provider indexes), PriceAvailable is an explicit false, and
+// Complete reports source exhaustion within the bounds.
 type TaskReport struct {
-	GiftID       string           `json:"gift_id"`
-	Kind         string           `json:"kind"` // telegram | ton
-	Priority     string           `json:"priority"`
-	Status       string           `json:"status"` // ok | failed
-	Complete     bool             `json:"complete"`
-	Pages        int              `json:"pages"`
-	Observed     int              `json:"observed"`
-	Events       int              `json:"events"`
-	Deduped      int              `json:"deduped,omitempty"`
-	SinkRejected int              `json:"sink_rejected,omitempty"`
-	SinkErrors   []SinkErrorCount `json:"sink_errors,omitempty"`
-	Error        string           `json:"error,omitempty"`
+	GiftID              string           `json:"gift_id"`
+	Kind                string           `json:"kind"` // telegram | ton
+	Priority            string           `json:"priority"`
+	Status              string           `json:"status"` // ok | failed | skipped
+	Complete            bool             `json:"complete"`
+	Pages               int              `json:"pages"`
+	Observed            int              `json:"observed"`
+	Enumeration         bool             `json:"enumeration,omitempty"`
+	EnumerationObserved int              `json:"enumeration_observed,omitempty"`
+	PriceAvailable      *bool            `json:"price_available,omitempty"`
+	Events              int              `json:"events"`
+	Deduped             int              `json:"deduped,omitempty"`
+	SinkRejected        int              `json:"sink_rejected,omitempty"`
+	SinkErrors          []SinkErrorCount `json:"sink_errors,omitempty"`
+	Error               string           `json:"error,omitempty"`
 }
 
 // Report summarizes one planning+sweep pass. Skipped collections
@@ -312,6 +332,12 @@ type Report struct {
 	SinkDeduped  int              `json:"sink_deduped,omitempty"`
 	SinkRejected int              `json:"sink_rejected,omitempty"`
 	SinkErrors   []SinkErrorCount `json:"sink_errors,omitempty"`
+	// EnumerationObserved is the total membership facts observed by
+	// enumeration tasks in this pass; EnumerationSkipped counts
+	// enumeration tasks skipped for a missing collection mapping.
+	// Both are counts only and never accompany listing events.
+	EnumerationObserved int `json:"enumeration_observed,omitempty"`
+	EnumerationSkipped  int `json:"enumeration_skipped,omitempty"`
 }
 
 // limitedTelegramSource applies limiter spacing, per-call timeouts and
@@ -374,6 +400,38 @@ func (s *limitedTONSource) TONPage(ctx context.Context, giftID, offset string, l
 	s.total += len(page.Listings)
 	if s.total > s.maxItems {
 		return resalepoll.Page{}, ErrTooManyItems
+	}
+	return page, nil
+}
+
+// limitedTONEnumerationSource applies the same limiter spacing,
+// per-call timeout and limit protocol check around an enumeration
+// source as limitedTONSource does around price-bearing pages.
+type limitedTONEnumerationSource struct {
+	inner   TONEnumerationSource
+	lim     *Limiter
+	timeout time.Duration
+}
+
+func (s *limitedTONEnumerationSource) TONEnumerationPage(ctx context.Context, giftID string, offset, limit int) (TONEnumerationPage, error) {
+	if err := s.lim.Wait(ctx); err != nil {
+		return TONEnumerationPage{}, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	page, err := s.inner.TONEnumerationPage(cctx, giftID, offset, limit)
+	if err != nil {
+		// Configuration outcomes are not fetch failures: an
+		// unmapped gift (skipped) or a missing fetcher must not
+		// park the shared limiter for later mapped fetches.
+		if !errors.Is(err, ErrCollectionUnmapped) && !errors.Is(err, ErrLiveEndpointMissing) {
+			s.lim.RecordFailure(err)
+		}
+		return TONEnumerationPage{}, err
+	}
+	s.lim.RecordSuccess()
+	if len(page.Items) > limit {
+		return TONEnumerationPage{}, fmt.Errorf("%w: page exceeds requested limit", ErrSourceProtocol)
 	}
 	return page, nil
 }
@@ -475,7 +533,16 @@ func SweepOnce(ctx context.Context, cfg Config, deps Deps) (Report, error) {
 			report.SinkErrors = mergeSinkErrorCounts(report.SinkErrors, task.SinkErrors)
 		}
 		previousTON, hasTON := snap.PreviousTON[giftID]
-		if (inPlan && deps.TON != nil) || hasTON {
+		if deps.TONEnumeration != nil && (inPlan || hasTON) {
+			// Live enumeration replaces the price-bearing sweep:
+			// membership counts surface, no events are emitted.
+			task := sweepTONEnumeration(ctx, cfg, deps, lim, giftID, priority)
+			report.Tasks = append(report.Tasks, task)
+			report.EnumerationObserved += task.EnumerationObserved
+			if task.Status == "skipped" {
+				report.EnumerationSkipped++
+			}
+		} else if (inPlan && deps.TON != nil) || hasTON {
 			task := sweepTON(ctx, cfg, deps, lim, giftID, priority, previousTON)
 			report.Tasks = append(report.Tasks, task)
 			report.EventsEmitted += task.Events
@@ -598,38 +665,55 @@ func sweepTON(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, 
 	return task
 }
 
+// sweepTONEnumeration runs one bounded membership enumeration. It
+// never emits events: Observed/EnumerationObserved count the
+// membership facts fetched (including partial counts on failure),
+// PriceAvailable is an explicit false, and an unmapped collection
+// is skipped with ErrCollectionUnmapped as the reason after no
+// fetch. Other failures (endpoint missing, transport, protocol)
+// fail the task closed with the sentinel-safe error text.
+func sweepTONEnumeration(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, priority string) TaskReport {
+	priceAvailable := false
+	task := TaskReport{
+		GiftID: giftID, Kind: "ton", Priority: priority, Status: "failed",
+		Enumeration: true, PriceAvailable: &priceAvailable,
+	}
+	if deps.TONEnumeration == nil {
+		task.Error = ErrSourceMissing.Error()
+		return task
+	}
+	wrapped := &limitedTONEnumerationSource{inner: deps.TONEnumeration, lim: lim, timeout: cfg.CallTimeout}
+	result, err := TONEnumerate(ctx, wrapped, giftID, cfg.PageSize, cfg.MaxPagesPerSweep, cfg.MaxItemsPerSweep)
+	task.Pages = result.Pages
+	task.Observed = len(result.Items)
+	task.EnumerationObserved = len(result.Items)
+	task.Complete = result.Complete
+	if err != nil {
+		if errors.Is(err, ErrCollectionUnmapped) {
+			task.Status = "skipped"
+			task.Error = ErrCollectionUnmapped.Error()
+			return task
+		}
+		task.Error = err.Error()
+		return task
+	}
+	task.Status = "ok"
+	return task
+}
+
 // Run ticks SweepOnce every cfg.LoopInterval until ctx is cancelled.
-// Per-pass errors are reported through onReport (with the partial
-// Report) and the loop continues: one bad pass must not kill the
-// scheduler, and no state accumulates across passes here (durability
-// is the sink/pipeline's job). Cancellation returns ctx.Err().
+// It delegates to RunLoop (RunLoop with the legacy callback shape):
+// per-pass errors are reported through onReport (with the partial
+// Report), failed passes back off exponentially instead of spinning,
+// and one bad pass must not kill the scheduler. No state accumulates
+// across passes here (durability is the sink/pipeline's job).
+// Cancellation returns ctx.Err().
 func Run(ctx context.Context, cfg Config, deps Deps, onReport func(Report)) error {
-	cfg = cfg.withDefaults()
-	if err := cfg.validate(); err != nil {
-		return err
-	}
-	pass := func() error {
-		report, err := SweepOnce(ctx, cfg, deps)
-		if onReport != nil {
-			onReport(report)
-		}
-		return err
-	}
-	if err := pass(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-	}
-	ticker := time.NewTicker(cfg.LoopInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-			if err := pass(); err != nil && ctx.Err() != nil {
-				return ctx.Err()
+	return RunLoop(ctx, cfg, deps, LoopOptions{
+		OnPass: func(report Report, _ error) {
+			if onReport != nil {
+				onReport(report)
 			}
-		}
-	}
+		},
+	})
 }

@@ -5,6 +5,13 @@ services:
     build: .
     ports:
       - "127.0.0.1:${LOCHIN_HTTP_PORT:-8080}:8080"
+    environment:
+      # Optional wiring, empty by default: empty LOCHIN_DATABASE_URL keeps
+      # foundation mode (coverage 503) and empty LOCHIN_ALLOW_INSECURE_NO_AUTH
+      # keeps data routes fail-closed without API keys. Set them in .env
+      # only for the workers-profile setup (ops/runbooks/phase1-workers.md).
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
+      LOCHIN_ALLOW_INSECURE_NO_AUTH: "${LOCHIN_ALLOW_INSECURE_NO_AUTH:-}"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
@@ -123,9 +130,108 @@ services:
       retries: 30
     mem_limit: 1536m
 
+  # --- Phase 1 workers (profile: workers) ---------------------------------
+  # Not started by default `docker compose up` or by the CI platform job
+  # (--profile platform --profile fixtures). See
+  # ops/runbooks/phase1-workers.md. These services publish no host ports.
+
+  migrate:
+    profiles: [workers]
+    build:
+      context: .
+      target: migrate
+    # One-shot: idempotently applies /ops/postgres migrations (checksum
+    # recorded, drift refused), then exits. Never drops or resets data.
+    command: [-dir, /ops/postgres]
+    environment:
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
+    volumes:
+      # Migrations bind-mounted read-only from the checkout: the
+      # .dockerignore allow-list excludes ops/ from the build context,
+      # so they cannot be baked into the image (see Dockerfile).
+      - ./ops/postgres:/ops/postgres:ro
+    depends_on:
+      postgres: {condition: service_healthy}
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+
+  projector-runner:
+    profiles: [workers]
+    build:
+      context: .
+      target: projector-runner
+    # Default command is the checkpointed loop until SIGINT/SIGTERM.
+    # Empty LOCHIN_DATABASE_URL fails loud (exit 2) instead of pretending.
+    environment:
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+
+  scheduler:
+    profiles: [workers]
+    build:
+      context: .
+      target: scheduler
+    # Offline-safe single pass: synthetic recorded-fixture replay with
+    # DB snapshot + DB sink. NOT a live source (telegram-live is refused
+    # by the binary; live-ton stays fail-closed). Exits when the pass
+    # completes; override command for looped runs (-interval).
+    command: [-mode, replay, -fixture, /fixtures/telegram-listings.json, -db-snapshot, -db-sink]
+    environment:
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
+    depends_on:
+      postgres: {condition: service_healthy}
+      migrate: {condition: service_completed_successfully}
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+
+  custody-broker:
+    profiles: [workers]
+    build:
+      context: .
+      target: custody-broker
+    # No published host port; internal network only. The broker binary
+    # additionally refuses non-loopback binds, so it listens on its own
+    # container loopback 127.0.0.1:8091 (see runbook limitations: other
+    # containers cannot reach it until a future code change). Empty
+    # LOCHIN_CUSTODY_TOKEN (< 32 chars) fails closed at startup (exit 2).
+    environment:
+      LOCHIN_CUSTODY_TOKEN: "${LOCHIN_CUSTODY_TOKEN:-}"
+      LOCHIN_CUSTODY_KEY_FILE: /run/secrets/custody-master.hex
+      LOCHIN_CUSTODY_DIR: /var/lib/lochin/custody
+      LOCHIN_HTTP_ADDR: 127.0.0.1:8091
+    volumes:
+      # Operator-supplied master-key file from OUTSIDE the repo (server
+      # path in LOCHIN_CUSTODY_KEY_FILE_HOST), mounted read-only. The
+      # file must exist before starting (see runbook); never commit it.
+      - "${LOCHIN_CUSTODY_KEY_FILE_HOST:-/home/ubuntu/lochin-secrets/custody-master.hex}:/run/secrets/custody-master.hex:ro"
+      - custody-data:/var/lib/lochin/custody
+    networks: [custody-internal]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+
 volumes:
   postgres-data:
   redis-data:
   typesense-data:
   clickhouse-data:
   redpanda-data:
+  custody-data:
+
+networks:
+  # Custody broker only: internal (no external access), no published ports.
+  custody-internal:
+    internal: true

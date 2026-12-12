@@ -20,8 +20,15 @@ PR #24 branch): scheduler DB sink + Postgres snapshot loader, TonAPI
 paged collection reader, Telegram resale adapter (offline-tested,
 broker/memory sessions), guarded projection rebuild tool, and FX
 groundwork (migration 006, exact USD conversion, 5-min TTL per §6.7,
-USD price-sort basis). Live ingestion, production pollers/backfill and
-full Phase 0 exit remain open.**
+USD price-sort basis). Web framework research recorded in
+[ADR 0041](decisions/0041-web-app-framework.md) (Next.js App Router
+direction, spike pending; no web code changed). Round 3 (2026-12-12,
+stacked on the PR #24 branch): `workers` Compose deployment profile,
+scheduler continuous loop + TON live enumeration (prices unavailable),
+Telegram live-trial runner (dry-run default, aggregates only), FX
+ingest service (median-of-feeds writer), and Typesense search adapter
+(stopgap, unsupported constructs rejected). Live ingestion, production
+pollers/backfill and full Phase 0 exit remain open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
 Spike A baseline for current planning. Use one dedicated account/session and a
 shared configured 1-rps development cap; additional accounts are not a blocker.
@@ -2102,3 +2109,81 @@ See the [decision records](decisions/0001-foundation.md).
   sign-off, trademark clearance, partner agreements, Telegram P2P
   authoritative source, deployment proof, 500–5,000 rps load
   certification on sized hardware, KMS custody + restore drill.
+
+## Web app framework research checkpoint — 2026-12-12
+
+- Owner direction: build a full professional web app from now on;
+  research current frameworks/approaches on the internet and record
+  the decision. Reread §5.2/§5.4/§5.5, §11.1, §19.1, §20.2 Phase 1 and
+  Appendix D. The plan named no frontend framework (only SSR +
+  API-first constraints); it is unchanged by this slice.
+- Research (2026-12-12): official Next.js, React Router, SvelteKit and
+  Astro docs plus 2026 production comparisons and large-catalogue SEO
+  guidance. Warm SSR parity between Next.js and React Router v7 makes
+  framework speed a non-decider; caching model, ecosystem/hiring
+  (1 frontend FTE, §20.3) and workload fit decide it.
+- Recorded [ADR 0041](decisions/0041-web-app-framework.md): Next.js
+  App Router + TypeScript, standalone Node Docker (not
+  Vercel-dependent), RSC-default with client islands, public-API-only
+  (no BFF/DB), on-demand ISR with per-slug tags (never prerender 12M
+  items; facet URLs dynamic + `noindex`/canonical, segmented
+  sitemaps), generated OpenAPI types, and a two-route spike gate
+  (collection + item, measured on the test server) before page
+  migration retires the embedded gateway shell.
+- No code, route, migration or plan change; the embedded static shell
+  remains the only served web until the spike passes. Next: run the
+  ADR 0041 spike when the owner schedules the web build.
+
+## Phase 1 round 3 checkpoint — 2026-12-12
+
+- Five lanes, disjoint ownership, stacked on PR #24's branch; main agent
+  integrated (light verification only per owner directive: no local DB
+  clusters, load, or live network — heavy proof belongs to CI/server).
+  This commit also carries the parallel web-framework research above
+  (ADR 0041 + its checkpoint section) as-recorded, docs only.
+- **Deployment** (`Dockerfile`, `compose.yaml`, `.env.example`,
+  `ops/runbooks/phase1-workers.md`): new `workers` profile with
+  migrate (one-shot), projector-runner, scheduler, custody-broker
+  (internal network, no published ports, read-only/cap_drop); gateway
+  env passthrough with empty defaults (default disconnect + fail-closed
+  unchanged). Findings: `.dockerignore` blocks baking migrations into
+  images (bind-mounted instead; negation approval is a follow-up), and
+  the broker's loopback-only bind makes it unreachable cross-container
+  this phase (future code change). All execution steps are SERVER-side
+  in the runbook; nothing was built/run locally.
+- **Scheduler loop + TON live** (`services/scheduler`, `libs/tonapi`):
+  `-loop` fixed-delay passes with exponential backoff and counts-only
+  summaries; TON enumeration via the paged reader is real when
+  configured (explicit collection map only), resale prices remain
+  unavailable (no evidenced field; `ErrResalePriceUnavailable` path),
+  unconfigured live-ton still exit 3 with zero network.
+- **Telegram trial runner** (`ops/run_telegram_trial.py`): dry-run by
+  default (zero client construction); `--live` requires confirm env,
+  explicit bounds, and broker (token ≥32) or memory session; report is
+  aggregates only with `denominator_unavailable` preserved; flood-wait
+  stops the trial. No live auth performed.
+- **FX ingest** (`services/fx-ingest`): file + HTTP tick feeds (env
+  URLs only, no hardcoded provider), exact-timestamp bucketing,
+  lower-median with §6.7 5% outlier drop and provisional 1%
+  disagreement guard, idempotent writer to `fx_ticks` (migration 006),
+  `-once`/`-loop`/`-dry-run` modes. DB writer test env-gated (CI).
+- **Typesense adapter** (`services/api-gateway`): env-selected search
+  backend (`LOCHIN_SEARCH_BACKEND=typesense`) composing over the DB
+  source; supported constructs translated exactly, everything else
+  (NOT/mixed-OR, cursors, native-price sorts, market/listing leaves)
+  rejected with existing 400 semantics; floors never derived from USD;
+  key from external file only. Stopgap per ADR 0030 — 12M gate numbers
+  unchanged; live Typesense behaviour unverified (httptest fakes only).
+- **Verification (main agent, light)**: `gofmt` clean, `go vet ./...`
+  clean, `go test -count=1 ./...` exit 0 (all packages), targeted
+  Python contracts (live-trial + resale-adapter + session-store +
+  test_api) 54 OK (1 skipped). DB-gated round-3 tests (fx writer,
+  scheduler DB integration additions) pending CI `postgres-integration`
+  (package list now includes `./services/fx-ingest`,
+  `./services/projector`, `./services/scheduler`). No live Telegram/TON/
+  FX/Typesense calls were made.
+- Next in plan order: merge stacked PRs (#24 → #26 → this round); CI DB
+  proof; server-side workers run per runbook (migrate → projector →
+  scheduler smoke); operator decisions — TON resale endpoint/source,
+  FX provider + Stars table, `.dockerignore` migration baking, broker
+  cross-container access. No live-ingestion or Phase 1 exit claim.

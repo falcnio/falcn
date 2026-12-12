@@ -31,7 +31,7 @@ func (c *Client) CaptureCollectionItemsPage(ctx context.Context, collectionAddre
 		return CollectionPage{}, call, err
 	}
 	query := url.Values{"limit": {strconv.Itoa(limit)}, "offset": {strconv.Itoa(offset)}}
-	target := "https://tonapi.io/v2/nfts/collections/" + collectionAddress + "/items?" + query.Encode()
+	target := c.base() + "/v2/nfts/collections/" + collectionAddress + "/items?" + query.Encode()
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
 	if err != nil {
 		return CollectionPage{}, call, ErrInvalid

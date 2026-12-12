@@ -30,7 +30,10 @@ ingest service (median-of-feeds writer), and Typesense search adapter
 (stopgap, unsupported constructs rejected). Round 4 (2026-12-12):
 broker cross-container bind (opt-in, token-gated), TON sale-price
 client + scheduler enrichment (slug binding still missing), `/v1/fx`
-endpoint, Typesense indexer, and server workers smoke script. Live
+endpoint, Typesense indexer, and server workers smoke script. Web
+app v0 slice built on branch `web-app-v0` (Next.js per ADR 0041:
+home/collection/item/coverage SSR, facets in URL, virtualized grid;
+embedded gateway shell retained until page parity). Live
 ingestion, production pollers/backfill and full Phase 0 exit remain
 open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
@@ -2265,3 +2268,46 @@ See the [decision records](decisions/0001-foundation.md).
   chain → this round); server workers smoke run; operator decisions
   (TON slug binding + live sale verification, FX provider, broker
   deployment on host). No live-ingestion or Phase 1 exit claim.
+
+## Web app v0 slice checkpoint — 2026-12-12
+
+- Owner direction: start building the professional web app per plan
+  §19.1/§20.2 and ADR 0041. Reread §5.2/§11.1/§19.1 + ADR 0041 spike
+  gate; plan unchanged. New branch `web-app-v0` (from
+  `phase1-round4` HEAD `65e61e2`); all changes are new files under
+  `web/` plus this log and the ADR spike-outcome note — the gateway's
+  embedded shell is retained until page parity.
+- Built: Next.js 16.5.1 (App Router) + React 19 + TypeScript strict +
+  Tailwind v4, standalone output + Dockerfile. Routes `/` (collections
+  + coverage summary, ISR 60 s), `/collections/[id]` (SSR facet
+  sidebar with counts/floors, URL-driven model/pattern/backdrop/listed
+  filters, TanStack Virtual grid with cursor pages over the
+  same-origin `/backend` rewrite), `/items/[slug]` (poster-first
+  MediaViewer with lazy dynamic Lottie + reduced-motion guard,
+  attributes/rarity/backdrop colors, owner, listings, exact-money
+  formatting, freshness seq/checked/updated), `/coverage`, and
+  `POST /api/revalidate` (tag ISR webhook, fail-closed without
+  secret). Types generated from `../api/openapi.json`
+  (`npm run types`); server fetches use runtime `LOCHIN_API_URL`
+  (+ optional server-only key), browser never sees a key.
+  UI strings centralized in `lib/i18n.ts` (EN active; RU/UZ partial
+  with explicit EN fallback — locale routing is follow-up).
+- Verification (light, local): `npm run typecheck` clean after fixing
+  4 real API-shape mismatches (embedded collection object,
+  `offer_min_stars` string, Next 16 `revalidateTag` signature, i18n
+  literal types); `npm run build` succeeds (home/coverage
+  ISR-prerendered; collection/item dynamic on-demand); fixture-gateway
+  smoke (throwaway loopback API, not committed) passed all checks:
+  SSR content on all four pages, `140,000 STARS` exact formatting,
+  `/backend` rewrite, revalidate 503 without secret. Home/coverage
+  prerendered while the API was down correctly served the honest
+  unavailable state until revalidation (rebuild with API up served
+  data) — ISR behaviour, not a silent-stale bug.
+- Not proven / deferred: Docker image build+run, real-data
+  LCP/INP/JS budgets on the test server, remaining §19.1 pages
+  (owner/portfolio, usernames/numbers, auctions, history/time-travel,
+  API docs), locale routing, compare tool, dark-mode toggle (system
+  scheme only). No gateway/API/plan behaviour changed; Go tree
+  untouched by this slice (concurrent `ops/dump_catalog_mints.py`
+  preserved as-is). Next: review/commit this branch, then build the
+  remaining pages against the same API client.

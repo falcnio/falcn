@@ -1,0 +1,101 @@
+import type { components } from "./api-types";
+
+// Server-side public-API client (ADR 0041): RSC fetches hit the Go
+// gateway directly; browser islands use the same-origin /backend
+// rewrite. No DB access, no web-only fields, no key in the browser —
+// an optional server-only API key stays in LOCHIN_API_KEY (never
+// NEXT_PUBLIC_*).
+const base = (process.env.LOCHIN_API_URL ?? "http://127.0.0.1:8080").replace(/\/$/, "");
+
+export type CollectionDetail = components["schemas"]["CollectionDetail"];
+export type CollectionPage = components["schemas"]["CollectionPage"];
+export type ItemDetail = components["schemas"]["ItemDetail"];
+export type ItemPage = components["schemas"]["ItemPage"];
+export type ItemSummary = components["schemas"]["ItemSummary"];
+export type CollectionAttributes = components["schemas"]["CollectionAttributes"];
+export type Coverage = components["schemas"]["Coverage"];
+export type MediaHotlink = components["schemas"]["MediaHotlink"];
+
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | { ok: false; status: number }; // 404 = not found; 503/0 = unavailable
+
+async function getJSON<T>(path: string, tags: string[]): Promise<ApiResult<T>> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  const key = process.env.LOCHIN_API_KEY;
+  if (key) headers["X-API-Key"] = key;
+  try {
+    const res = await fetch(`${base}${path}`, {
+      headers,
+      next: { tags, revalidate: 60 },
+    });
+    if (res.status === 404) return { ok: false, status: 404 };
+    if (!res.ok) return { ok: false, status: res.status };
+    return { ok: true, data: (await res.json()) as T };
+  } catch {
+    return { ok: false, status: 0 };
+  }
+}
+
+export function getCollections(limit = 50): Promise<ApiResult<CollectionPage>> {
+  return getJSON<CollectionPage>(`/v1/collections?limit=${limit}`, ["collections"]);
+}
+
+export function getCollection(id: string): Promise<ApiResult<CollectionDetail>> {
+  return getJSON<CollectionDetail>(
+    `/v1/collections/${encodeURIComponent(id)}`,
+    [`collection:${id}`],
+  );
+}
+
+export function getCollectionAttributes(
+  id: string,
+): Promise<ApiResult<CollectionAttributes>> {
+  return getJSON<CollectionAttributes>(
+    `/v1/collections/${encodeURIComponent(id)}/attributes`,
+    [`collection:${id}:attributes`],
+  );
+}
+
+export type ItemFilters = {
+  model?: string[];
+  pattern?: string[];
+  backdrop?: string[];
+  listed?: boolean;
+};
+
+export function parseListParam(raw: string | string[] | undefined): string[] {
+  if (!raw) return [];
+  const value = Array.isArray(raw) ? raw.join(",") : raw;
+  return value
+    .split(",")
+    .map((v) => v.trim())
+    .filter((v) => v.length > 0);
+}
+
+export function itemsQuery(collectionId: string, filters: ItemFilters, limit = 100): string {
+  const q = new URLSearchParams({ collection: collectionId, limit: String(limit) });
+  if (filters.model?.length) q.set("model", filters.model.join(","));
+  if (filters.pattern?.length) q.set("pattern", filters.pattern.join(","));
+  if (filters.backdrop?.length) q.set("backdrop", filters.backdrop.join(","));
+  if (filters.listed !== undefined) q.set("listed", String(filters.listed));
+  return q.toString();
+}
+
+export function getItems(
+  collectionId: string,
+  filters: ItemFilters,
+  limit = 100,
+): Promise<ApiResult<ItemPage>> {
+  return getJSON<ItemPage>(`/v1/items?${itemsQuery(collectionId, filters, limit)}`, [
+    `collection:${collectionId}:items`,
+  ]);
+}
+
+export function getItem(slug: string): Promise<ApiResult<ItemDetail>> {
+  return getJSON<ItemDetail>(`/v1/items/${encodeURIComponent(slug)}`, [`item:${slug}`]);
+}
+
+export function getCoverage(): Promise<ApiResult<Coverage>> {
+  return getJSON<Coverage>("/v1/coverage", ["coverage"]);
+}

@@ -77,6 +77,29 @@ tunnel/server fault (authoritative DNS via 1.1.1.1 returns only
 Cloudflare anycast addresses; a browser DNS-cache flush or
 1.1.1.1 DNS resolves it).
 
+## Data enablement on the test server (same day, owner-approved)
+
+Root cause of the earlier "unavailable" UI state: the long-running
+gateway container predated its `LOCHIN_DATABASE_URL` env (foundation
+mode, `features.coverage/search: false`, data routes 404). The
+server `.env` already carried the DSN and the DB already held
+migrations 001–006 plus a projected catalog. Applied, in order:
+added `LOCHIN_ALLOW_INSECURE_NO_AUTH=1` to the server `.env`
+(documented dev opt-out; gateway stays loopback-only), rebuilt the
+gateway image from synced source (cached layers), recreated the
+gateway container, ran the idempotent migrate service (all skip),
+scheduler fixture pass (0 new events — already projected), and
+projector drain (0 applied — checkpoint current). Result:
+`/v1/status` → `features.coverage/search: true`; DB holds
+151 collections / 20 items / 20 listings / 2171 events (recorded
+catalog sample; `issued` denominators null, shown as unavailable —
+never fabricated). Public verification: home page contains real
+collection titles (e.g. Sakura Flower) with no unavailable text;
+item `ChillFlame-28811` et al. resolve via the API; `/coverage`
+renders the per-collection table. This is recorded-sample data, not
+live ingestion — `live_ingestion` remains false and live backfill
+stays gated on operator/server steps.
+
 ## Not claimed
 
 No production deployment, no TLS/domain ownership claim, no data

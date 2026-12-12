@@ -2334,3 +2334,23 @@ See the [decision records](decisions/0001-foundation.md).
   owner action recorded: rotate the chat-exposed token in Cloudflare
   and update the container env. Evidence:
   [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).
+
+## Web data enablement checkpoint — 2026-12-12
+
+- Owner chose "enable real data" after the tunnel fix. Root cause
+  was server-side only: the running gateway container predated its
+  DB env (foundation mode, data routes 404) while `.env` and the DB
+  (migrations 001–006, 151 projected collections from the recorded
+  catalog sample) were already correct.
+- Applied on the test server: `LOCHIN_ALLOW_INSECURE_NO_AUTH=1`
+  added to server `.env` (documented dev opt-out; gateway remains
+  loopback-only), gateway image rebuilt + container recreated
+  (`/v1/status` → coverage/search `true`), migrate idempotent,
+  scheduler fixture pass + projector drain (0 new — already
+  projected). DB now serving: 151 collections, 20 items,
+  20 listings, 2171 events; `issued` denominators null and shown
+  unavailable. Public site (`/`, `/coverage`, item pages) verified
+  serving this recorded-sample data with valid TLS via the tunnel.
+  Live ingestion remains false; live backfill stays operator-gated.
+  Evidence appended to
+  [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).

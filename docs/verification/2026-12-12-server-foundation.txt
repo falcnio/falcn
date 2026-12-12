@@ -1,0 +1,28 @@
+{"status":"ok"}
+{"ok":true}BEGIN
+DO
+ROLLBACK
+apply 001_foundation checksum=9e4e2d81c1013476b1c879c9f8d5e6c34b0bf992391e3f27c8ca30852bac6d09
+apply 002_name_identifier_shape checksum=f237dc595fc31b572d10c19c8a68f4e8c94ee5b2df74c61c0a7f6c8bc8cf8a49
+apply 003_events checksum=0a5c513db3ee5dd07a484a5e1e764c831c6a8ca380a4a165dd6dc6a111c1ad77
+apply 004_collections_nullable_facts checksum=75ec4c66bb597a870ca6024716b05c08aa221cedd95cb407a23c17dfabfbff94
+apply 005_projector_pending_quarantine checksum=71ed58fb7e23a1d9e728cfd9b9a1bc49ae31ad3028f01d3ddf3bdb25b9b889ab
+skip 001_foundation checksum=9e4e2d81c1013476b1c879c9f8d5e6c34b0bf992391e3f27c8ca30852bac6d09
+skip 002_name_identifier_shape checksum=f237dc595fc31b572d10c19c8a68f4e8c94ee5b2df74c61c0a7f6c8bc8cf8a49
+skip 003_events checksum=0a5c513db3ee5dd07a484a5e1e764c831c6a8ca380a4a165dd6dc6a111c1ad77
+skip 004_collections_nullable_facts checksum=75ec4c66bb597a870ca6024716b05c08aa221cedd95cb407a23c17dfabfbff94
+skip 005_projector_pending_quarantine checksum=71ed58fb7e23a1d9e728cfd9b9a1bc49ae31ad3028f01d3ddf3bdb25b9b889ab
+BEGIN
+DO
+ROLLBACK
+             version              |          applied_at           
+----------------------------------+-------------------------------
+ 001_foundation                   | 2026-12-11 15:15:12.726493+00
+ 002_name_identifier_shape        | 2026-12-11 15:15:13.608665+00
+ 003_events                       | 2026-12-11 15:33:53.729119+00
+ 004_collections_nullable_facts   | 2026-12-11 16:06:46.20939+00
+ 005_projector_pending_quarantine | 2026-12-12 05:30:05.380079+00
+(5 rows)
+
+Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.
+[foundation] exit=0

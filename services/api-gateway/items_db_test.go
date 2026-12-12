@@ -383,6 +383,29 @@ func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
 		t.Fatalf("gram sort total=%d slugs=%v", gram.Total, slugsOf(gram.Items))
 	}
 
+	// USD basis sorts by projected price_usd_micro across native
+	// currencies. Seed projected USD values directly (the projector FX
+	// population is covered in libs/projector): item 3 cheapest USD,
+	// item 4 has no USD price and must be excluded from page and total.
+	for slug, usd := range map[string]int64{"PriceBloom-1": 300, "PriceBloom-2": 200, "PriceBloom-3": 100} {
+		if _, err := db.ExecContext(ctx, `
+			UPDATE listings SET price_usd_micro=$2 WHERE item_id=(SELECT item_id FROM items WHERE slug=$1)`, slug, usd); err != nil {
+			t.Fatal(err)
+		}
+	}
+	usdPage1 := searchPrice("USD", false, 2, nil)
+	if usdPage1.Total != 3 || !equal(slugsOf(usdPage1.Items), []string{"PriceBloom-3", "PriceBloom-2"}) {
+		t.Fatalf("usd asc page1 total=%d slugs=%v", usdPage1.Total, slugsOf(usdPage1.Items))
+	}
+	usdPage2 := searchPrice("USD", false, 2, nextCursor(usdPage1))
+	if usdPage2.Total != 3 || !equal(slugsOf(usdPage2.Items), []string{"PriceBloom-1"}) || usdPage2.NextCursor != nil {
+		t.Fatalf("usd asc page2 total=%d slugs=%v cursor=%v", usdPage2.Total, slugsOf(usdPage2.Items), usdPage2.NextCursor)
+	}
+	usdDesc := searchPrice("USD", true, 10, nil)
+	if usdDesc.Total != 3 || !equal(slugsOf(usdDesc.Items), []string{"PriceBloom-1", "PriceBloom-2", "PriceBloom-3"}) {
+		t.Fatalf("usd desc total=%d slugs=%v", usdDesc.Total, slugsOf(usdDesc.Items))
+	}
+
 	// No currency anywhere: validation error, not a cross-currency order.
 	if _, err := source.Search(ctx, SearchQuery{SortField: "price", Limit: 10}); !errors.Is(err, errSearchValidation) {
 		t.Fatalf("price sort without currency: err=%v", err)

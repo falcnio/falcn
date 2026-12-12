@@ -51,10 +51,9 @@ var (
 
 // Snapshot is one planning input: catalog state for the completeness
 // planner plus the previous active listing sets sweeps diff against.
-// A database-backed loader is a documented follow-up: it needs Lane 4's
-// runner/migrations to read issued supply, known nums and active
-// listings transactionally. This package does not invent that schema;
-// StaticSnapshot and LoadFileSnapshot supply the same shape in memory.
+// StaticSnapshot and LoadFileSnapshot supply the shape in memory;
+// PostgresSnapshotSource (db_snapshot.go) supplies the same shape from
+// projected PostgreSQL state in one read-only snapshot.
 type Snapshot struct {
 	Collections      []completeness.Collection
 	Attempts         []completeness.AbsentAttempt
@@ -159,9 +158,13 @@ func LoadFileSnapshot(data []byte) (StaticSnapshot, error) {
 }
 
 // EventSink receives normalized listing events. Events arrive
-// unsequenced (Seq zero); the Lane 1 pipeline owns sequence assignment
-// and durable append. MemorySink is the in-memory sink for tests and
-// offline runs.
+// unsequenced (Seq zero); the sink owns sequence assignment and durable
+// append (DBEventSink via eventstore.Append, db_sink.go). MemorySink is
+// the in-memory sink for tests and offline runs. A sink may also
+// implement BatchEventSink to receive a task's events in bounded groups
+// with per-event rejection accounting; either way a rejected event is
+// counted in the report and does not abort the task's remaining events
+// (context cancellation excepted).
 type EventSink interface {
 	Emit(ctx context.Context, event events.Event) error
 }
@@ -270,16 +273,23 @@ func (d Deps) now() time.Time {
 // TaskReport is the honest outcome of one collection sweep. Status is
 // "ok" only when the sweep ran and its events (possibly none, for an
 // unchanged complete set) were emitted; "failed" carries a safe error.
+// Events counts successful emits including sink-side deduplications;
+// Deduped is that subset. SinkRejected/SinkErrors account per-event
+// sink rejections by type and safe kind — a task with any rejection is
+// failed even though its remaining events were still emitted.
 type TaskReport struct {
-	GiftID   string `json:"gift_id"`
-	Kind     string `json:"kind"` // telegram | ton
-	Priority string `json:"priority"`
-	Status   string `json:"status"` // ok | failed
-	Complete bool   `json:"complete"`
-	Pages    int    `json:"pages"`
-	Observed int    `json:"observed"`
-	Events   int    `json:"events"`
-	Error    string `json:"error,omitempty"`
+	GiftID       string           `json:"gift_id"`
+	Kind         string           `json:"kind"` // telegram | ton
+	Priority     string           `json:"priority"`
+	Status       string           `json:"status"` // ok | failed
+	Complete     bool             `json:"complete"`
+	Pages        int              `json:"pages"`
+	Observed     int              `json:"observed"`
+	Events       int              `json:"events"`
+	Deduped      int              `json:"deduped,omitempty"`
+	SinkRejected int              `json:"sink_rejected,omitempty"`
+	SinkErrors   []SinkErrorCount `json:"sink_errors,omitempty"`
+	Error        string           `json:"error,omitempty"`
 }
 
 // Report summarizes one planning+sweep pass. Skipped collections
@@ -295,6 +305,13 @@ type Report struct {
 	Skipped       []completeness.SkippedCollection `json:"skipped"`
 	Tasks         []TaskReport                     `json:"tasks"`
 	EventsEmitted int                              `json:"events_emitted"`
+	// SinkDeduped is the subset of EventsEmitted the sink recognised as
+	// exact re-deliveries. SinkRejected and SinkErrors aggregate the
+	// per-event sink rejections (by event type and safe kind) across
+	// tasks; rejected events are never silently dropped.
+	SinkDeduped  int              `json:"sink_deduped,omitempty"`
+	SinkRejected int              `json:"sink_rejected,omitempty"`
+	SinkErrors   []SinkErrorCount `json:"sink_errors,omitempty"`
 }
 
 // limitedTelegramSource applies limiter spacing, per-call timeouts and
@@ -453,15 +470,88 @@ func SweepOnce(ctx context.Context, cfg Config, deps Deps) (Report, error) {
 			task := sweepTelegram(ctx, cfg, deps, lim, giftID, priority, previousTG)
 			report.Tasks = append(report.Tasks, task)
 			report.EventsEmitted += task.Events
+			report.SinkDeduped += task.Deduped
+			report.SinkRejected += task.SinkRejected
+			report.SinkErrors = mergeSinkErrorCounts(report.SinkErrors, task.SinkErrors)
 		}
 		previousTON, hasTON := snap.PreviousTON[giftID]
 		if (inPlan && deps.TON != nil) || hasTON {
 			task := sweepTON(ctx, cfg, deps, lim, giftID, priority, previousTON)
 			report.Tasks = append(report.Tasks, task)
 			report.EventsEmitted += task.Events
+			report.SinkDeduped += task.Deduped
+			report.SinkRejected += task.SinkRejected
+			report.SinkErrors = mergeSinkErrorCounts(report.SinkErrors, task.SinkErrors)
+		}
+		if err := ctx.Err(); err != nil {
+			return finish(), err
 		}
 	}
 	return finish(), nil
+}
+
+// emitTaskEvents delivers one task's events to the sink. Batch sinks
+// (BatchEventSink, e.g. DBEventSink) process bounded groups; plain sinks
+// are called per event. Either way a per-event rejection is counted with
+// its event type and safe kind and the remaining events are still
+// attempted — a rejected event never aborts the sweep's other events. The
+// returned error is reserved for aborts (context cancellation or a broken
+// sink configuration): counts then cover only attempted events and the
+// unattempted remainder is not counted as rejected.
+func emitTaskEvents(ctx context.Context, sink EventSink, evs []events.Event) (SinkBatchResult, error) {
+	if batchSink, ok := sink.(BatchEventSink); ok {
+		return batchSink.EmitBatch(ctx, evs)
+	}
+	var result SinkBatchResult
+	errCounts := map[[2]string]int{}
+	for _, ev := range evs {
+		if err := ctx.Err(); err != nil {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, err
+		}
+		err := sink.Emit(ctx, ev)
+		if err == nil {
+			result.Emitted++
+			continue
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, ctxErr
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, err
+		}
+		kind := SinkErrorKind(err)
+		result.Rejected++
+		errCounts[[2]string{ev.EventType, kind}]++
+		result.Rejections = append(result.Rejections, SinkRejection{
+			EventType: ev.EventType, EventID: ev.EventID, Kind: kind,
+		})
+	}
+	result.Errors = flattenErrorCounts(errCounts)
+	return result, nil
+}
+
+// applySinkOutcome folds one task's sink result into its report. Any
+// rejection (or an abort) fails the task: it must not claim ok while
+// events were lost. The error string carries counts only, never payloads
+// or raw sink error text.
+func applySinkOutcome(task *TaskReport, outcome SinkBatchResult, abortErr error, total int) {
+	task.Events = outcome.Emitted
+	task.Deduped = outcome.Deduped
+	task.SinkRejected = outcome.Rejected
+	task.SinkErrors = outcome.Errors
+	switch {
+	case abortErr != nil:
+		task.Status = "failed"
+		task.Error = SinkErrorKind(abortErr)
+	case outcome.Rejected > 0:
+		task.Status = "failed"
+		task.Error = fmt.Sprintf("sink rejected %d of %d events", outcome.Rejected, total)
+	default:
+		task.Status = "ok"
+	}
 }
 
 func sweepTelegram(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, priority string, previous []sources.Listing) TaskReport {
@@ -482,14 +572,8 @@ func sweepTelegram(ctx context.Context, cfg Config, deps Deps, lim *Limiter, gif
 	task.Complete = result.Complete
 	task.Pages = result.Pages
 	task.Observed = len(result.Observed)
-	for _, ev := range result.Events {
-		if err := deps.Sink.Emit(ctx, ev); err != nil {
-			task.Status = "failed"
-			task.Error = err.Error()
-			return task
-		}
-		task.Events++
-	}
+	outcome, abortErr := emitTaskEvents(ctx, deps.Sink, result.Events)
+	applySinkOutcome(&task, outcome, abortErr, len(result.Events))
 	return task
 }
 
@@ -509,14 +593,8 @@ func sweepTON(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, 
 	task.Complete = result.Complete
 	task.Pages = result.Pages
 	task.Observed = len(result.Observed)
-	for _, ev := range result.Events {
-		if err := deps.Sink.Emit(ctx, ev); err != nil {
-			task.Status = "failed"
-			task.Error = err.Error()
-			return task
-		}
-		task.Events++
-	}
+	outcome, abortErr := emitTaskEvents(ctx, deps.Sink, result.Events)
+	applySinkOutcome(&task, outcome, abortErr, len(result.Events))
 	return task
 }
 

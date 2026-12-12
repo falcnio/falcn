@@ -15,8 +15,13 @@ quarantine/pending-owner correctness, gateway search fixes (cursor,
 currency-coherent price sort, market filter, SQL coverage, batching,
 fail-closed auth), migration 005 + migration runner + typed-payload
 enforcement + CI Postgres job, and a scheduler service wiring the pure
-cores to replay/fixture adapters. Live ingestion, production
-pollers/backfill and full Phase 0 exit remain open.**
+cores to replay/fixture adapters. Round 2 (2026-12-12, stacked on the
+PR #24 branch): scheduler DB sink + Postgres snapshot loader, TonAPI
+paged collection reader, Telegram resale adapter (offline-tested,
+broker/memory sessions), guarded projection rebuild tool, and FX
+groundwork (migration 006, exact USD conversion, 5-min TTL per §6.7,
+USD price-sort basis). Live ingestion, production pollers/backfill and
+full Phase 0 exit remain open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
 Spike A baseline for current planning. Use one dedicated account/session and a
 shared configured 1-rps development cap; additional accounts are not a blocker.
@@ -1992,3 +1997,108 @@ See the [decision records](decisions/0001-foundation.md).
   eventstore/projector runner in production; live backfill only after
   session custody deployment + owner/counsel gates. No live-ingestion,
   SLO, or Phase 1 exit claim is made.
+
+## Phase 1 continuation round 2 checkpoint — 2026-12-12
+
+- Five lanes, disjoint ownership, stacked on the PR #24 branch
+  (`phase0-engineering-completion` head incl. merge `7b54594`); main
+  agent integrated. Owner directive recorded: **no heavy local runs** —
+  DB/load verification belongs on CI/server; local reruns of the DB
+  suite were stopped at owner direction and are not claimed.
+- **Scheduler DB wiring** (`services/scheduler`): Postgres snapshot
+  loader (one RR tx, 4 queries, intervals + bounded expansion, null
+  denominators preserved) and eventstore-backed sink with per-event
+  rejection accounting; `-db-snapshot`/`-db-sink` modes compose with
+  fixture sources. DB integration proof pending CI job (lane's own
+  throwaway-DB run reported pass; main agent did not re-run locally).
+  CI package list extended with `./services/projector` and
+  `./services/scheduler` at integration.
+- **TonAPI paged reader** (`libs/tonapi`): collection-items paging from
+  in-repo live evidence (offset/limit ≤100, index string-or-null,
+  owner never decoded, duplicates/foreign pages rejected). Resale
+  prices remain unavailable — no evidenced endpoint, none invented.
+- **Telegram resale adapter** (`services/tg-ingest`): paged source
+  matching the Go scheduler shape exactly (cross-language checked),
+  memory-only default or broker session (token ≥32 mandatory), shared
+  1 rps bucket hard cap, flood-wait surfaced once, sanitization proven
+  with poisoned sentinel fields. No live auth run.
+- **Projection rebuild** (`services/projector`): guarded single-DB
+  rebuild (env opt-in + exact dbname confirm + reason + dry-run),
+  atomic clear of projected tables (never `events`/`private_subjects`)
+  + replay. Lane-verified on a throwaway DB; in-place path only, not
+  §8.6 shadow blue/green.
+- **FX groundwork**: migration 006 `fx_ticks`; exact big-int USD micro
+  conversion (round-half-even, per-major-unit rate, GRAM scale 9
+  provisional); **TTL 5 min** per plan §6.7 freeze rule (supersedes an
+  earlier 24h assumption); projector populates `price_usd_micro` as-of
+  event time (pre-006 DBs degrade to NULL); gateway USD price-sort
+  basis via `price_usd_micro`. No live feed: `FxSource` interface only,
+  provider approval + 1s writer remain future work; `/v1/fx` not built.
+- **Verification (main agent, light/local only)**: `gofmt` clean,
+  `go vet ./...` clean, `go test -count=1 ./...` all pass, pinned-venv
+  Python contracts **252 OK (1 skipped)**. DB-gated tests (FX projector
+  population, gateway USD section, scheduler DB round-trip, migration
+  006 replay) are **pending the CI `postgres-integration` job** on this
+  PR — deliberately not re-run on the laptop. Disk note: local C: free
+  space fell to ~0.2 GB during the round (Go cache cleaned to ~0.9 GB);
+  heavy work must stay on CI/server.
+- Next in plan order: merge stacked PRs #22 → #24 → this round; CI DB
+  job proves the gated paths; then live-wiring follow-ups (deployed
+  custody broker + authorized session trial, TON resale endpoint
+  decision, FX provider + tick writer, scheduler→runner production
+  sink in Compose). No live-ingestion or Phase 1 exit claim.
+
+## Phase 0 server completions checkpoint — 2026-12-12 (second session)
+
+- Owner directive applied throughout: no high-load work on the local
+  laptop; all benchmarks ran on the dedicated server
+  (`ubuntu@18.192.122.16`, key `Downloads\lochin-test.pem`, host-verified).
+  Three subagents used with disjoint scopes (60-round provider series,
+  fixprice storage decoding, 50M prep — the last stopped locally per
+  directive and superseded by the parallel session's completed 50M run).
+- **Typesense 12M completed**: import 12,000,000 docs in 1,594.2 s, 0
+  failures (chunked upserts, `--ulimit nofile=65535`, iterated caps
+  1.5 GiB stall → 5 GiB OOM at 88% → 6 GiB completion; a server reboot
+  also interrupted one attempt). Sequential p95s: facet browse 571.8 ms,
+  floors 1977.1 ms, cross-attribute 2197.9 ms vs 60 ms NFR-01; owner
+  p95 5.8 ms; Q4 token hits 4 vs true prefix 489,543. The 20-worker probe
+  OOM-killed the bench container (0/1000 completions, recorded). ADR 0030
+  gate confirmed at scale. Evidence:
+  [typesense](verification/2026-12-12-typesense-12m.md) + raw JSON.
+- **ClickHouse 12M reference completed**: 12M docs verified, 50 reps/query
+  0 errors, p50s 738–1839 ms incl. docker-exec overhead
+  ([evidence](verification/2026-12-12-clickhouse-12m.md)).
+- **Spike B**: Getgems auction V3R3/V4R1 getters decoded + V3R3 live
+  capture ([ADR 0040](decisions/0040-getgems-auction-getter.md));
+  fixprice V4R1 storage decoding live-verified field-for-field vs getter
+  (Tolk inline optional addresses + HashmapE bit resolved empirically;
+  raw account BOC not retained); on-chain share measured 58,188/450,477
+  = 12.92% for Chill Flame ([evidence](verification/2026-12-11-onchain-share.md));
+  catalog HEAD rechecked — still no Telegram P2P contracts; sustained
+  provider series 60 rounds/120 requests, 0 errors (p50 364.6/333.2 ms).
+- **Spike E engineering**: typed session custody end-to-end (broker
+  `telegram-session` scope, sidecar endpoints, Python envelope-only
+  store, live smoke + crypto-shredding on forget); privacy/ToS/impact
+  drafts in `docs/legal/`. Counsel/trademark/media-rights remain
+  owner/counsel gates (Phase 4 per plan §20.1 phase table).
+- Assessment synthesis updated (§9.6 row + item 8 correction + second
+  addendum) preserving the Lane 5 closeout; spike register B/D addenda
+  appended. Phase 0 verdict structure unchanged: engineering-complete
+  with evidence at every §20.1 measurable item; external gates listed,
+  not papered over.
+- Verification: local `go vet` + `go test -count=1 ./...` pass (one
+  transient failure during parallel edits, stable on reruns), Python
+  contracts 219 OK. Server: `go vet` + `go test -race -count=1 ./...`
+  exit 0 on the synced tree (544→584 files; first archive filter bug
+  excluded session/credentials sources — caught and re-synced, recorded
+  in the log), and `ops/check-foundation.sh lochin-testing` exit 0
+  (HTTP probes, existing-DB constraints after applying migration 005,
+  fresh-DB 001–005 replay ×2 idempotent). Logs:
+  [race](verification/2026-12-12-server-race.txt),
+  [foundation](verification/2026-12-12-server-foundation.txt).
+  Bench containers/volume removed; Redpanda/ClickHouse restarted;
+  no shared-stack volume was reset.
+- Still open (owner/counsel/operator, Phase 3/4 gates): counsel
+  sign-off, trademark clearance, partner agreements, Telegram P2P
+  authoritative source, deployment proof, 500–5,000 rps load
+  certification on sized hardware, KMS custody + restore drill.

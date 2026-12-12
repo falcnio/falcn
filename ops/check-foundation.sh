@@ -38,7 +38,7 @@ test_db="lochin_check_$$"
 "${compose[@]}" exec -T postgres createdb -U lochin "$test_db"
 cleanup() { "${compose[@]}" exec -T postgres dropdb -U lochin --if-exists "$test_db"; }
 trap cleanup EXIT
-# Apply 001-005 with the migration runner, from the host over the loopback
+# Apply 001-006 with the migration runner, from the host over the loopback
 # published port. POSTGRES_PASSWORD falls back to the Compose default for
 # isolated local tests (see .env.example); override it to match a custom
 # .env. The DSN is never printed. A second runner pass proves idempotency:

@@ -17,17 +17,28 @@
 // attempts, previous active listings). Without it the pass plans from
 // an empty snapshot (no gaps claimed) and sweeps nothing.
 // -interval > 0 loops passes until interrupted (SIGINT/SIGTERM).
+//
+// DB mode (opt-in, off by default): -db-snapshot loads planning state
+// from projected PostgreSQL and -db-sink appends events durably through
+// eventstore. Either flag requires LOCHIN_DATABASE_URL and fails loud
+// without it; the DSN value is never printed. DB mode composes with the
+// offline fixture sources above (replay/ton-fixture) and does not change
+// the fail-closed live pieces: telegram-live is still refused outright
+// and live-ton still fails per-task with exit 3 and no events.
 package main
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"time"
+
+	_ "github.com/lib/pq" // PostgreSQL driver for DB mode.
 
 	"github.com/lochin-app/lochin/libs/sources"
 	"github.com/lochin-app/lochin/services/scheduler"
@@ -66,8 +77,20 @@ func run(args []string) (map[string]any, int, error) {
 	maxItems := flags.Int("max-items", 0, "Max items per sweep (0 = page-size*max-pages)")
 	callTimeout := flags.Duration("call-timeout", 20*time.Second, "Per-fetch timeout")
 	interval := flags.Duration("interval", 0, "Loop interval; 0 runs a single pass")
+	dbSnapshot := flags.Bool("db-snapshot", false, "Load the planning snapshot from projected PostgreSQL (requires LOCHIN_DATABASE_URL)")
+	dbSinkFlag := flags.Bool("db-sink", false, "Append events durably via eventstore (requires LOCHIN_DATABASE_URL)")
+	dbBatchSize := flags.Int("db-batch-size", scheduler.DefaultSinkBatchSize, "DB sink batch group bound (-db-sink only)")
 	if err := flags.Parse(args); err != nil || flags.NArg() != 0 {
 		return nil, exitUsage, scheduler.ErrInvalid
+	}
+	if *dbSnapshot && *snapshotPath != "" {
+		return nil, exitUsage, scheduler.ErrInvalid
+	}
+	sinkCfg := scheduler.DBSinkConfig{BatchSize: *dbBatchSize}
+	if *dbSinkFlag {
+		if err := sinkCfg.Validate(); err != nil {
+			return nil, exitUsage, err
+		}
 	}
 
 	var snapshots scheduler.SnapshotSource = scheduler.StaticSnapshot{}
@@ -120,6 +143,38 @@ func run(args []string) (map[string]any, int, error) {
 		return nil, exitUsage, scheduler.ErrInvalid
 	}
 
+	// DB mode wiring happens only after the mode has been accepted, so a
+	// refused mode never touches the database. Both pieces share one
+	// bounded pool. A missing DSN is a usage error; an unreachable one a
+	// pass error — neither message carries the DSN value.
+	var dbSinkInst *scheduler.DBEventSink
+	var dbSnapshotInst *scheduler.PostgresSnapshotSource
+	if *dbSnapshot || *dbSinkFlag {
+		dsn, err := scheduler.DSNFromEnv(os.Getenv)
+		if err != nil {
+			return nil, exitUsage, err
+		}
+		db, err := scheduler.OpenDB(context.Background(), dsn)
+		if err != nil {
+			return nil, exitPassError, err
+		}
+		defer db.Close()
+		if *dbSinkFlag {
+			dbSinkInst, err = scheduler.NewDBEventSinkForDB(db, sinkCfg)
+			if err != nil {
+				return nil, exitUsage, err
+			}
+			deps.Sink = dbSinkInst
+		}
+		if *dbSnapshot {
+			dbSnapshotInst, err = scheduler.NewPostgresSnapshotSource(db, scheduler.DBSnapshotConfig{})
+			if err != nil {
+				return nil, exitUsage, err
+			}
+			deps.Snapshots = dbSnapshotInst
+		}
+	}
+
 	cfg := scheduler.Config{
 		MaxWorkPerPass:   *maxWork,
 		PageSize:         *pageSize,
@@ -149,15 +204,37 @@ func run(args []string) (map[string]any, int, error) {
 		lastReport, lastErr = scheduler.SweepOnce(ctx, cfg, deps)
 	}
 
+	// Memory mode keeps its historical per-event type list. DB mode
+	// reports payload-free cumulative sink tallies instead (counts and
+	// event types only); events_emitted is the sink's cumulative count,
+	// which matches the single-pass report count in the default mode.
 	eventTypes := make([]string, 0)
-	for _, ev := range sink.Events() {
-		eventTypes = append(eventTypes, ev.EventType)
+	eventsEmitted := 0
+	if dbSinkInst != nil {
+		stats := dbSinkInst.Stats()
+		eventsEmitted = stats.Emitted
+		for _, row := range stats.ByType {
+			if row.Emitted > 0 {
+				eventTypes = append(eventTypes, row.EventType)
+			}
+		}
+	} else {
+		for _, ev := range sink.Events() {
+			eventTypes = append(eventTypes, ev.EventType)
+		}
+		eventsEmitted = len(eventTypes)
 	}
 	out := map[string]any{
 		"mode":           *mode,
 		"report":         lastReport,
-		"events_emitted": len(eventTypes),
+		"events_emitted": eventsEmitted,
 		"event_types":    eventTypes,
+	}
+	if dbSinkInst != nil {
+		out["sink"] = dbSinkInst.Stats()
+	}
+	if dbSnapshotInst != nil {
+		out["db_snapshot"] = dbSnapshotInst.LastInfo()
 	}
 	code := exitOK
 	if lastErr != nil {
@@ -181,7 +258,16 @@ func main() {
 		fmt.Println(string(data))
 	}
 	if err != nil && code == exitUsage {
-		fmt.Fprintln(os.Stderr, "scheduler: invalid arguments or input; no source contacted")
+		// DB configuration errors are safe to print verbatim: they name
+		// LOCHIN_DATABASE_URL but never carry its value or any payload.
+		if errors.Is(err, scheduler.ErrDatabaseConfig) {
+			fmt.Fprintln(os.Stderr, "scheduler:", err.Error())
+		} else {
+			fmt.Fprintln(os.Stderr, "scheduler: invalid arguments or input; no source contacted")
+		}
+	}
+	if err != nil && errors.Is(err, scheduler.ErrDatabaseUnreachable) {
+		fmt.Fprintln(os.Stderr, "scheduler:", err.Error())
 	}
 	os.Exit(code)
 }

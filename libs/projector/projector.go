@@ -143,6 +143,7 @@ func (r Result) LegacySkipped() int { return r.Skipped + r.Quarantined }
 // Projector applies events to collections/attributes/items.
 type Projector struct {
 	db *sql.DB
+	fx FxLookup // nil means DBFxLookup (see fx.go)
 }
 
 func New(db *sql.DB) (*Projector, error) {
@@ -150,6 +151,17 @@ func New(db *sql.DB) (*Projector, error) {
 		return nil, ErrInvalid
 	}
 	return &Projector{db: db}, nil
+}
+
+// NewWithFxLookup is New with an explicit FX tick lookup for listing USD
+// population (fx.go). A nil lookup keeps the default Postgres lookup.
+func NewWithFxLookup(db *sql.DB, lookup FxLookup) (*Projector, error) {
+	p, err := New(db)
+	if err != nil {
+		return nil, err
+	}
+	p.fx = lookup
+	return p, nil
 }
 
 type pendingEvent struct {
@@ -674,12 +686,16 @@ func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendi
 	if !ok {
 		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
+	priceUSD, err := p.listingPriceUSD(ctx, tx, payload.Currency, payload.PriceNative, r.eventTime)
+	if err != nil {
+		return applyResult{}, err
+	}
 	res, err := tx.ExecContext(ctx, `
-		INSERT INTO listings (item_id, market, currency, price_native, status,
+		INSERT INTO listings (item_id, market, currency, price_native, price_usd_micro, status,
 			listed_at, price_changed_at, confirmed_at, source_event_id, last_seq)
-		VALUES ($1,$2,$3,$4,1,$5,$6,$7,$8,$9)
+		VALUES ($1,$2,$3,$4,$5,1,$6,$7,$8,$9,$10)
 		ON CONFLICT (item_id, market) WHERE status=1 DO NOTHING`,
-		itemID, market, currency, payload.PriceNative, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq)
+		itemID, market, currency, payload.PriceNative, priceUSD, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq)
 	if err != nil {
 		return applyResult{}, err
 	}
@@ -719,11 +735,15 @@ func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r 
 	if !ok {
 		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
+	priceUSD, err := p.listingPriceUSD(ctx, tx, payload.Currency, payload.NewPriceNative, r.eventTime)
+	if err != nil {
+		return applyResult{}, err
+	}
 	res, err := tx.ExecContext(ctx, `
-		UPDATE listings SET price_native=$3, currency=$4, price_changed_at=$5,
-			confirmed_at=$6, last_seq=$7
-		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $7`,
-		itemID, market, payload.NewPriceNative, currency, payload.PriceChangedAt, r.ingestedAt, r.seq)
+		UPDATE listings SET price_native=$3, currency=$4, price_usd_micro=$5, price_changed_at=$6,
+			confirmed_at=$7, last_seq=$8
+		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $8`,
+		itemID, market, payload.NewPriceNative, currency, priceUSD, payload.PriceChangedAt, r.ingestedAt, r.seq)
 	if err != nil {
 		return applyResult{}, err
 	}

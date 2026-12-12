@@ -56,6 +56,27 @@ with Docker on the test server (same `web/Dockerfile`). The earlier
   (`docker rm -f cloudflared` + rerun with the new token) when
   convenient. Until rotation, treat the old token as exposed.
 
+## Tunnel origin fix — `localhost` inside the cloudflared container (2026-12-12)
+
+First public test returned Cloudflare 502: cloudflared (own
+container netns) dialed `[::1]:3000` — itself, not the host — while
+`lochin-web` publishes on the host's `127.0.0.1:3000`. Dashboard
+ingress was already correct (`lochin.trqsh.uz → http://localhost:3000`,
+seen in cloudflared's applied config). Fix applied server-side with
+no dashboard change: `cloudflared` recreated with `--network host`
+(token recovered from the existing container's env on-server, value
+never printed; only its length, 184, was reported). After restart:
+4 connections re-registered (fra08/10/16/23), and
+`curl https://lochin.trqsh.uz/` **from the server** and **from the
+workstation with Cloudflare IP forced** both return **200** with a
+valid certificate and the Lochin title. The workstation's default
+resolver (router DNS) intermittently returns a non-Cloudflare IPv4
+for this name, which bypasses the tunnel and produces
+`ERR_SSL_PROTOCOL_ERROR` in that browser — a local-DNS issue, not a
+tunnel/server fault (authoritative DNS via 1.1.1.1 returns only
+Cloudflare anycast addresses; a browser DNS-cache flush or
+1.1.1.1 DNS resolves it).
+
 ## Not claimed
 
 No production deployment, no TLS/domain ownership claim, no data

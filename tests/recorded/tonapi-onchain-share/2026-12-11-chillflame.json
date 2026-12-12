@@ -1,0 +1,552 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-tonapi-onchain-share-v1",
+  "privacy": "collection-count-only-v1",
+  "snapshot": {
+    "collection": "0:65049e27d35a6661ecf954f77c5a8e7df2cf1a81b402c953a3b9c5cac4b0c08b",
+    "page_size": 1000,
+    "max_pages": 500,
+    "pages": [
+      {
+        "offset": 0,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 988.98,
+        "observed_at": "2026-12-11T18:52:54.211245Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 1000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1881.39,
+        "observed_at": "2026-12-11T18:52:56.464636Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 2000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1118.98,
+        "observed_at": "2026-12-11T18:52:57.980531Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 3000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1838.06,
+        "observed_at": "2026-12-11T18:53:00.206950Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 4000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1616.04,
+        "observed_at": "2026-12-11T18:53:02.312218Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 5000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1652.07,
+        "observed_at": "2026-12-11T18:53:04.383991Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 6000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1616.65,
+        "observed_at": "2026-12-11T18:53:06.445006Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 7000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2405.22,
+        "observed_at": "2026-12-11T18:53:09.252047Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 8000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1536.58,
+        "observed_at": "2026-12-11T18:53:11.217723Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 9000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1585.79,
+        "observed_at": "2026-12-11T18:53:13.244311Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 10000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1672.33,
+        "observed_at": "2026-12-11T18:53:15.324492Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 11000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1700.25,
+        "observed_at": "2026-12-11T18:53:17.465839Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 12000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1715.91,
+        "observed_at": "2026-12-11T18:53:19.579981Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 13000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1639.54,
+        "observed_at": "2026-12-11T18:53:21.615665Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 14000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2051.32,
+        "observed_at": "2026-12-11T18:53:24.083757Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 15000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2633.78,
+        "observed_at": "2026-12-11T18:53:27.204855Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 16000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1629.55,
+        "observed_at": "2026-12-11T18:53:29.253195Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 17000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1551.89,
+        "observed_at": "2026-12-11T18:53:31.241807Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 18000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1552.14,
+        "observed_at": "2026-12-11T18:53:33.200970Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 19000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1822.83,
+        "observed_at": "2026-12-11T18:53:35.472927Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 20000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1568.26,
+        "observed_at": "2026-12-11T18:53:37.493197Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 21000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1732.85,
+        "observed_at": "2026-12-11T18:53:39.637338Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 22000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2122.16,
+        "observed_at": "2026-12-11T18:53:42.186969Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 23000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1759.79,
+        "observed_at": "2026-12-11T18:53:44.372246Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 24000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1620.34,
+        "observed_at": "2026-12-11T18:53:46.407912Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 25000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1874.55,
+        "observed_at": "2026-12-11T18:53:48.697585Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 26000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2087.0,
+        "observed_at": "2026-12-11T18:53:51.231036Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 27000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1565.98,
+        "observed_at": "2026-12-11T18:53:53.250300Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 28000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1726.44,
+        "observed_at": "2026-12-11T18:53:55.424454Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 29000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1550.53,
+        "observed_at": "2026-12-11T18:53:57.405723Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 30000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1893.01,
+        "observed_at": "2026-12-11T18:53:59.714163Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 31000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1701.43,
+        "observed_at": "2026-12-11T18:54:01.857301Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 32000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1561.69,
+        "observed_at": "2026-12-11T18:54:03.829475Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 33000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1577.78,
+        "observed_at": "2026-12-11T18:54:05.814549Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 34000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1634.37,
+        "observed_at": "2026-12-11T18:54:07.859209Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 35000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1553.25,
+        "observed_at": "2026-12-11T18:54:09.847644Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 36000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1683.76,
+        "observed_at": "2026-12-11T18:54:11.969037Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 37000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1643.49,
+        "observed_at": "2026-12-11T18:54:14.041526Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 38000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1550.43,
+        "observed_at": "2026-12-11T18:54:16.009696Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 39000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1949.81,
+        "observed_at": "2026-12-11T18:54:18.400008Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 40000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1707.51,
+        "observed_at": "2026-12-11T18:54:20.545790Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 41000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1493.32,
+        "observed_at": "2026-12-11T18:54:22.438020Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 42000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1549.57,
+        "observed_at": "2026-12-11T18:54:24.456187Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 43000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1846.57,
+        "observed_at": "2026-12-11T18:54:26.736284Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 44000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2093.99,
+        "observed_at": "2026-12-11T18:54:29.247518Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 45000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1900.88,
+        "observed_at": "2026-12-11T18:54:31.572848Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 46000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1700.86,
+        "observed_at": "2026-12-11T18:54:33.693325Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 47000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1629.47,
+        "observed_at": "2026-12-11T18:54:35.713702Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 48000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1963.76,
+        "observed_at": "2026-12-11T18:54:38.104324Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 49000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1581.83,
+        "observed_at": "2026-12-11T18:54:40.151218Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 50000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1667.35,
+        "observed_at": "2026-12-11T18:54:42.230573Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 51000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1668.99,
+        "observed_at": "2026-12-11T18:54:44.342139Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 52000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2988.97,
+        "observed_at": "2026-12-11T18:54:47.780957Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 53000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1868.72,
+        "observed_at": "2026-12-11T18:54:50.062116Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 54000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1681.99,
+        "observed_at": "2026-12-11T18:54:52.191628Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 55000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1846.34,
+        "observed_at": "2026-12-11T18:54:54.446409Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 56000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 2009.59,
+        "observed_at": "2026-12-11T18:54:56.935024Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 57000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 1656.85,
+        "observed_at": "2026-12-11T18:54:59.058710Z",
+        "count": 1000,
+        "total": null
+      },
+      {
+        "offset": 58000,
+        "http_status": 200,
+        "error": null,
+        "elapsed_ms": 834.39,
+        "observed_at": "2026-12-11T18:55:00.334171Z",
+        "count": 188,
+        "total": null
+      }
+    ]
+  },
+  "snapshot_sha256": "211fbba7e930a13b530831b1e8c299ae943b445db18996e972ef2442ca0aa46e",
+  "facts": {
+    "pages_attempted": 59,
+    "items_counted": 58188,
+    "exhausted": true,
+    "provider_totals": [],
+    "first_error": null,
+    "rate_limited_count": 0
+  }
+}

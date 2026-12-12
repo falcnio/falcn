@@ -16,7 +16,8 @@ except ModuleNotFoundError:
     import compare_ton_providers as provider
 
 ROOT = Path(__file__).resolve().parents[1]
-MAX_ROUNDS = 12
+MAX_ROUNDS = 60
+DEFAULT_ROUNDS = 12
 PACE_SECONDS = 4.2
 SeriesError = provider.ComparisonError
 
@@ -62,7 +63,7 @@ def facts_for(snapshot):
         raise SeriesError()
     if not 1 <= len(calls) <= rounds * 2: raise SeriesError()
     started, finished = instant(snapshot['started_at']), instant(snapshot['finished_at'])
-    if finished < started or (finished - started).total_seconds() > 600: raise SeriesError()
+    if finished < started or (finished - started).total_seconds() > 1800: raise SeriesError()
     previous = None
     for index, call in enumerate(calls):
         if call['operation'] != operation_at(index) or call['requested_seqno'] is not None: raise SeriesError()
@@ -112,7 +113,7 @@ def make_bundle(snapshot, dataset):
                             'facts': facts_for(snapshot)})
 
 
-def measure(keys, rounds=MAX_ROUNDS, *, request=None, sleep=None, now=None, progress=None):
+def measure(keys, rounds=DEFAULT_ROUNDS, *, request=None, sleep=None, now=None, progress=None):
     if type(rounds) is not int or not 2 <= rounds <= MAX_ROUNDS or set(keys) != {'toncenter','tonapi'} or any(not isinstance(v,str) or not re.fullmatch('[A-Za-z0-9_-]{16,256}',v) for v in keys.values()): raise SeriesError()
     request, sleep, now = request or provider.request_block, sleep or time.sleep, now or utc_now
     snapshot = {'planned_rounds': rounds, 'pace_seconds': PACE_SECONDS, 'started_at': now(), 'finished_at': None, 'calls': []}
@@ -132,7 +133,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--capture', action='store_true'); mode.add_argument('--replay', type=Path)
-    parser.add_argument('--rounds', type=int, default=MAX_ROUNDS)
+    parser.add_argument('--rounds', type=int, default=DEFAULT_ROUNDS)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--toncenter-credentials', type=Path, default=provider.default_key_path('dev-credentials.json'))
     parser.add_argument('--tonapi-credentials', type=Path, default=provider.default_key_path('tonapi-credentials.json'))

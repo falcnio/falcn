@@ -18,6 +18,8 @@ FILES = {
     "info.toml": "data/getgems/info.toml",
     "LICENSE.txt": "LICENSE",
     "getgems_nft_fixprice_sale_v4r1.types.tolk": "data/getgems/getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk",
+    "getgems_nft_auction_v3r3.types.tolk": "data/getgems/getgems_nft_auction_v3r3/types/getgems_nft_auction_v3r3.types.tolk",
+    "getgems_nft_auction_v4r1.types.tolk": "data/getgems/getgems_nft_auction_v4r1/types/getgems_nft_auction_v4r1.types.tolk",
 }
 # name -> family. Types paths and hashes must match info.toml exactly.
 CONTRACTS = {
@@ -115,6 +117,52 @@ def verify(root=ROOT):
         "jettonPriceDict: map<uint256, GetgemsNftFixpriceSaleV4R1JettonPrice>",
     ])
     require(re.search(r"^get fun get_fix_price_data_v4\(\): GetgemsNftFixpriceSaleV4R1FixPriceDataReply \{", types_text, re.M))
+    # Auction getter layouts (V3R3 get_auction_data 22 slots, V4R1
+    # get_auction_data_v4 26 slots). Field order here is the TVM stack
+    # order the Go decoder selects numeric slots from; any upstream
+    # drift fails this verifier closed.
+    auction_layouts = {
+        "getgems_nft_auction_v3r3.types.tolk": (
+            "GetgemsNftAuctionV3R3AuctionDataReply",
+            "get_auction_data(): GetgemsNftAuctionV3R3AuctionDataReply",
+            [
+                "isActivated: bool", "isEnded: bool", "endTime: uint32",
+                "marketplaceAddress: address", "nftAddress: address",
+                "nftOwnerAddress: any_address", "lastBid: coins",
+                "lastMemberAddress: any_address", "minStep: uint7",
+                "marketplaceFeeAddress: any_address",
+                "marketplaceFeeFactor: uint32", "marketplaceFeeBase: uint32",
+                "royaltyAddress: any_address", "royaltyFeeFactor: uint32",
+                "royaltyFeeBase: uint32", "maxBid: coins", "minBid: coins",
+                "createdAt: uint32", "lastBidAt: uint32", "isCanceled: bool",
+                "stepTime: uint17", "lastQueryId: uint64",
+            ],
+        ),
+        "getgems_nft_auction_v4r1.types.tolk": (
+            "GetgemsNftAuctionV4R1AuctionDataReply",
+            "get_auction_data_v4(): GetgemsNftAuctionV4R1AuctionDataReply",
+            [
+                "activated: bool", "end: bool", "endTime: uint32",
+                "marketplace: address", "nft: address", "owner: any_address",
+                "lastBid: int", "lastMember: any_address", "minStep: uint32",
+                "marketFeeAddress: address", "mpFeeFactor: uint32",
+                "mpFeeBase: uint32", "royaltyAddress: address",
+                "royaltyFeeFactor: uint32", "royaltyFeeBase: uint32",
+                "maxBid: int", "minBid: int", "createdAt: uint32",
+                "lastBidAt: uint32", "isCanceled: bool", "stepTime: uint32",
+                "lastQueryId: uint64", "jettonWallet: any_address",
+                "jettonMaster: any_address", "isBrokenState: bool",
+                "publicKey: int",
+            ],
+        ),
+    }
+    for name, (reply, getter, expected_fields) in auction_layouts.items():
+        text = bodies[name].decode()
+        match = re.search(r"^struct " + reply + r" \{\r?\n(.*?)^\}", text, re.M | re.S)
+        require(match is not None, )
+        fields = [line.strip() for line in match.group(1).splitlines() if line.strip() and not line.strip().startswith("//")]
+        require(fields == expected_fields)
+        require(re.search(r"^get fun " + re.escape(getter) + r" \{", text, re.M))
     return {"status": "verified", "revision": pin["revision"], "file_count": len(bodies),
             "contract_count": len(seen), "code_hash_count": len(hashes), "deployment_verified": False}
 

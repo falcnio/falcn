@@ -56,3 +56,19 @@ Dataset regenerated streaming (generator fixed after an OOM from buffering
   test box/compose limits, not a production Typesense measurement; the
   1M gate signal in ADR 0030 stands and 12M certification remains open on
   appropriately sized hardware.
+
+## Completion addendum — 2026-12-12
+
+Bitmap side completed and run on the same test server (rebuilt compact
+prototype): 12M build 18.4 s / 1,139 MB heap, facet p50 27.5 / p99 86.4 ms,
+floors p50 3.1 ms, cross-attribute p50 6.7 ms; 50M (slug index skipped)
+build 27.6 s, facet p50 112.7 / p99 254.3 ms, floors p50 12.8 ms,
+cross-attribute p50 26.4 ms; mutation batches and 4-worker concurrency
+measured (prototype rates, not sustained-stream or load certification).
+See [local completion](2026-12-11-spike-d-local-completion.md). External
+side: Typesense/ClickHouse harnesses fixed (streaming import,
+nearest-rank, Q4 dual reporting); the 12M Typesense retry aborted
+pre-start against a parallel session's stalled `ts-bench-12m` container
+holding the host — see [external completion](2026-12-11-spike-d-external-completion.md).
+ADR 0030's gate decision is unchanged; 12M Typesense and load
+certification remain open on sized hardware.

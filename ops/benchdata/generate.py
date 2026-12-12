@@ -80,7 +80,7 @@ def main():
     parser.add_argument("--seed", type=int, default=20261211)
     parser.add_argument("--output", required=True)
     args = parser.parse_args()
-    if not 1_000 <= args.count <= 12_000_000:
+    if not 1_000 <= args.count <= 50_000_000:
         return 2
     out = Path(args.output)
     out.parent.mkdir(parents=True, exist_ok=True)

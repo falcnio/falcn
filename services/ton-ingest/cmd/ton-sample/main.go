@@ -148,6 +148,18 @@ func auctionCaptureResult(status string, bundle toncenter.AuctionCaptureBundle) 
 		"identities_retained": false, "scope": "provider_block_bound_auction_getter_only"}
 }
 
+func getgemsAuctionCaptureResult(status string, bundle toncenter.GetgemsAuctionCaptureBundle) map[string]any {
+	count := 2 + len(bundle.Snapshot.Calls)
+	requests := 0
+	if status == "captured" {
+		requests = count
+	}
+	return map[string]any{"status": status, "source_requests": requests, "recorded_request_count": count,
+		"code_status": bundle.Snapshot.Code.Facts.Status, "getter_status": bundle.Facts.Status,
+		"reason": bundle.Facts.Reason, "deployment_verified": false, "outcome": bundle.Facts.Outcome,
+		"identities_retained": false, "scope": "provider_block_bound_getgems_auction_getter_only"}
+}
+
 func fixPriceCaptureResult(status string, bundle toncenter.FixPriceCaptureBundle) map[string]any {
 	count := 2 + len(bundle.Snapshot.Calls)
 	requests := 0
@@ -188,6 +200,8 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 	replayAuctionCapture := flags.String("replay-auction-capture", "", "Replay a sanitized block-bound auction getter bundle offline")
 	captureFixPriceGetter := flags.String("capture-fixprice-getter", "", "One canonical raw sale contract for a block-bound fix-price getter")
 	replayFixPriceCapture := flags.String("replay-fixprice-capture", "", "Replay a sanitized block-bound fixprice getter bundle offline")
+	captureGetgemsAuction := flags.String("capture-getgems-auction-getter", "", "One canonical raw Getgems auction contract for a block-bound auction getter")
+	replayGetgemsAuction := flags.String("replay-getgems-auction-capture", "", "Replay a sanitized block-bound Getgems auction getter bundle offline")
 	telemintNFT := flags.String("telemint-nft", "", "Exact canonical NFT/auction address for a telemint read")
 	telemintKind := flags.String("telemint-kind", "", "Independent expected asset type: username or number")
 	telemintValue := flags.String("telemint-value", "", "Independent expected canonical public collectible name")
@@ -198,7 +212,7 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 		return nil, toncenter.ErrInvalid
 	}
 	modes := 0
-	for _, value := range []string{*replay, *replayDiscovery, *replayMembership, *replaySale, *saleContract, *replayAuction, *auctionContract, *replayTelemint, *replayAuctionGetter, *replayCode, *captureCode, *captureAuctionGetter, *replayAuctionCapture, *captureFixPriceGetter, *replayFixPriceCapture, *telemintNFT, *giftReference, *verifyMembership, *nftAddress} {
+	for _, value := range []string{*replay, *replayDiscovery, *replayMembership, *replaySale, *saleContract, *replayAuction, *auctionContract, *replayTelemint, *replayAuctionGetter, *replayCode, *captureCode, *captureAuctionGetter, *replayAuctionCapture, *captureFixPriceGetter, *replayFixPriceCapture, *captureGetgemsAuction, *replayGetgemsAuction, *telemintNFT, *giftReference, *verifyMembership, *nftAddress} {
 		if value != "" {
 			modes++
 		}
@@ -206,7 +220,7 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 	if modes > 1 || *nftAddress != "" && !canonicalNFTAddress(*nftAddress) {
 		return nil, toncenter.ErrInvalid
 	}
-	if *captureCode != "" && !canonicalNFTAddress(*captureCode) || *captureAuctionGetter != "" && !canonicalNFTAddress(*captureAuctionGetter) || *captureFixPriceGetter != "" && !canonicalNFTAddress(*captureFixPriceGetter) {
+	if *captureCode != "" && !canonicalNFTAddress(*captureCode) || *captureAuctionGetter != "" && !canonicalNFTAddress(*captureAuctionGetter) || *captureFixPriceGetter != "" && !canonicalNFTAddress(*captureFixPriceGetter) || *captureGetgemsAuction != "" && !canonicalNFTAddress(*captureGetgemsAuction) {
 		return nil, toncenter.ErrInvalid
 	}
 	saleBinding := toncenter.SaleBinding{ContractAddress: *saleContract, NFTAddress: *saleNFT}
@@ -221,7 +235,7 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 	if (*telemintNFT != "" || *telemintKind != "" || *telemintValue != "") && telemintBinding.Validate() != nil {
 		return nil, toncenter.ErrInvalid
 	}
-	if *replay != "" || *replayDiscovery != "" || *replayMembership != "" || *replaySale != "" || *replayAuction != "" || *replayTelemint != "" || *replayAuctionGetter != "" || *replayCode != "" || *replayAuctionCapture != "" || *replayFixPriceCapture != "" {
+	if *replay != "" || *replayDiscovery != "" || *replayMembership != "" || *replaySale != "" || *replayAuction != "" || *replayTelemint != "" || *replayAuctionGetter != "" || *replayCode != "" || *replayAuctionCapture != "" || *replayFixPriceCapture != "" || *replayGetgemsAuction != "" {
 		input := *replay
 		if *replayDiscovery != "" {
 			input = *replayDiscovery
@@ -250,6 +264,9 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 		if *replayFixPriceCapture != "" {
 			input = *replayFixPriceCapture
 		}
+		if *replayGetgemsAuction != "" {
+			input = *replayGetgemsAuction
+		}
 		data, err := readBounded(input, sources.MaxObservationBytes)
 		if err != nil {
 			return nil, toncenter.ErrInvalid
@@ -267,6 +284,13 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 				return nil, toncenter.ErrInvalid
 			}
 			return fixPriceCaptureResult("replayed", bundle), nil
+		}
+		if *replayGetgemsAuction != "" {
+			var bundle toncenter.GetgemsAuctionCaptureBundle
+			if json.Unmarshal(data, &bundle) != nil {
+				return nil, toncenter.ErrInvalid
+			}
+			return getgemsAuctionCaptureResult("replayed", bundle), nil
 		}
 		if *replayCode != "" {
 			var bundle toncenter.CodeBundle
@@ -356,7 +380,13 @@ func runArgsWithClientFactory(args []string, newClient func(string) (*toncenter.
 	}
 	var captured any
 	var summary map[string]any
-	if *captureFixPriceGetter != "" {
+	if *captureGetgemsAuction != "" {
+		bundle, err := client.CaptureGetgemsAuctionGetter(context.Background(), *captureGetgemsAuction)
+		if err != nil {
+			return nil, err
+		}
+		captured, summary = bundle, getgemsAuctionCaptureResult("captured", bundle)
+	} else if *captureFixPriceGetter != "" {
 		bundle, err := client.CaptureFixPriceGetter(context.Background(), *captureFixPriceGetter)
 		if err != nil {
 			return nil, err

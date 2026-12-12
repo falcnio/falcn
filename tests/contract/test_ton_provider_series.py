@@ -68,7 +68,7 @@ class ProviderSeriesTests(unittest.TestCase):
 
     def test_invalid_budgets_and_credentials_do_not_start_requests(self):
         request=MagicMock(side_effect=AssertionError('network request'))
-        for rounds in [True,1,13,0,2.0,-1]:
+        for rounds in [True,1,61,0,2.0,-1]:
             with self.assertRaises(m.SeriesError):m.measure(KEYS,rounds,request=request)
         for keys in [{}, {'tonapi':'invalid'}, {'tonapi':'bad','toncenter':'bad'}]:
             with self.assertRaises(m.SeriesError):m.measure(keys,2,request=request)
@@ -105,9 +105,23 @@ class ProviderSeriesTests(unittest.TestCase):
         with patch.object(p,'load_key',side_effect=AssertionError('credential read')),patch.object(m,'measure',side_effect=AssertionError('source capture')),contextlib.redirect_stdout(io.StringIO()) as out:
             self.assertEqual(m.main(['--replay',str(path),'--tonapi-credentials','PRIVATE_SECRET']),0)
             self.assertEqual(m.main(['--capture','--output',str(path)]),2)
-            self.assertEqual(m.main(['--capture','--rounds','13','--output','unused-provider-series.json']),2)
+            self.assertEqual(m.main(['--capture','--rounds','61','--output','unused-provider-series.json']),2)
         result=out.getvalue();self.assertIn('"source_requests": 0',result)
         for forbidden in ['PRIVATE_SECRET','root_hash','api_key','Authorization']:self.assertNotIn(forbidden,result)
+
+    def test_recorded_sixty_round_series_validates_with_sixty_successes_per_provider(self):
+        path=ROOT/'tests/recorded/ton-provider-series/2026-12-11-provider-series-60.json'
+        value=m.validate_bundle(json.loads(path.read_text()))
+        self.assertEqual(value['facts']['request_count'],120)
+        self.assertEqual(value['facts']['completed_rounds'],60)
+        self.assertFalse(value['facts']['chain_verified'])
+        for name in ['toncenter_head','tonapi_head']:
+            summary=value['facts'][name]
+            self.assertEqual(summary['success_count'],60)
+            self.assertEqual(summary['error_count'],0)
+            self.assertEqual(summary['rate_limited_count'],0)
+            self.assertEqual(summary['head_regressions'],0)
+            self.assertLess(summary['p95_ms'],summary['max_ms'])
 
     def test_recorded_series_has_twelve_successes_per_provider_and_unverified_chain(self):
         path=ROOT/'tests/recorded/ton-provider-series/2026-12-05-head-baseline.json'

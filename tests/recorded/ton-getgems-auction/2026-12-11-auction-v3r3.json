@@ -1,0 +1,103 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-getgems-auction-capture-v1",
+  "privacy": "block-bound-getgems-auction-numeric-facts-only-v1",
+  "snapshot": {
+    "code": {
+      "schema_version": 1,
+      "dataset": "recorded-toncenter-code-v1",
+      "privacy": "account-code-facts-only-v1",
+      "snapshot": {
+        "account": "0:c3e075bbfe00c74aa582596767a817b55bd619fd2fdfa5bda585a0dbd33bea8a",
+        "head": {
+          "workchain": -1,
+          "seqno": 111188342,
+          "root_hash": "23ef2e8298d90ff251ebc007b2e4bb1aa273ad30053ae40fcdbf790f37487cbf"
+        },
+        "account_code": {
+          "block": {
+            "workchain": -1,
+            "shard": "-9223372036854775808",
+            "seqno": 111188342,
+            "root_hash": "23ef2e8298d90ff251ebc007b2e4bb1aa273ad30053ae40fcdbf790f37487cbf",
+            "file_hash": "6799794891fe12c138680c9c54e625a997586aa7090fdfb5073b1bce44e2139f"
+          },
+          "state": "active",
+          "suspended": false,
+          "code": {
+            "code_hash": "bb6f62ade0feb2d79fab3b8aebf0930af98553df60093b2027f0a8bf169bfcec",
+            "cell_count": 37,
+            "byte_length": 1783,
+            "depth": 13,
+            "library_references": 0,
+            "root_library_hash": null
+          },
+          "reference": null
+        },
+        "calls": [
+          {
+            "endpoint": "/api/v3/masterchainInfo",
+            "observed_at": "2026-12-11T18:48:11.1622882Z",
+            "elapsed_ms": 398.42
+          },
+          {
+            "endpoint": "/api/v2/getAddressInformation",
+            "observed_at": "2026-12-11T18:48:11.3023311Z",
+            "elapsed_ms": 140.31
+          }
+        ]
+      },
+      "snapshot_sha256": "115a8f15fbfdd17e2006200b5fb6f4c24734caa02584a021a417d5d1bd9f13b2",
+      "facts": {
+        "status": "unrecognized",
+        "reason": "catalog_unrecognized",
+        "deployment_verified": false,
+        "outcome": "unavailable"
+      }
+    },
+    "getter": {
+      "block": {
+        "workchain": -1,
+        "shard": "-9223372036854775808",
+        "seqno": 111188342,
+        "root_hash": "23ef2e8298d90ff251ebc007b2e4bb1aa273ad30053ae40fcdbf790f37487cbf",
+        "file_hash": "6799794891fe12c138680c9c54e625a997586aa7090fdfb5073b1bce44e2139f"
+      },
+      "state": {
+        "exit_code": 0,
+        "activated": true,
+        "end": true,
+        "end_time_unix": 1713440480,
+        "last_bid_native": "0",
+        "min_step": 1,
+        "mp_fee_factor": 5,
+        "mp_fee_base": 100,
+        "royalty_fee_factor": 10,
+        "royalty_fee_base": 100,
+        "max_bid_native": "3000000000",
+        "min_bid_native": "1000000000",
+        "created_at": 1713439521,
+        "last_bid_at": 0,
+        "is_canceled": true,
+        "step_time": 300,
+        "last_query_id": 0,
+        "is_broken_state": null,
+        "public_key_native": null
+      }
+    },
+    "calls": [
+      {
+        "endpoint": "/api/v2/runGetMethod",
+        "observed_at": "2026-12-11T18:48:11.4422515Z",
+        "elapsed_ms": 139.33
+      }
+    ]
+  },
+  "snapshot_sha256": "9b229cdeb41047e67268c6898d58aceb06603020c69c8a7ca2336482062df525",
+  "facts": {
+    "status": "observed",
+    "reason": "numeric_getter_fields_only",
+    "deployment_verified": false,
+    "outcome": "cancelled"
+  }
+}

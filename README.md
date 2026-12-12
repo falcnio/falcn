@@ -4,8 +4,15 @@ An API-first collectibles data platform for gifts, usernames and +888 numbers.
 The [project plan](lochin-project-plan.md) is the source of requirements. Work is
 tracked against its phases in [implementation progress](docs/implementation-progress.md).
 
-This checkout contains the **first Phase 0 foundation**, not the public MVP.
-It has no live data, source credentials, search engine adapter, or media mirror.
+This checkout contains the Phase 0 foundation (exit assessed
+**partially met** — see the
+[assessment](docs/verification/2026-12-11-phase0-assessment.md)) plus the
+Phase 1 **platform v0** slices: durable event log, projector, Postgres-backed
+read API (collections/items/search/usernames/numbers), coverage, API-key
+auth v0, snapshot statistics CLI and an embedded web shell. It has **no live
+data**: no production pollers or backfill yet, no Typesense/Hot Index adapter
+(ADR 0030 makes Typesense a stopgap only), and no media mirror (item media
+fields are hotlink URLs only until rights clear).
 No supplied SSH keys or Telegram sessions belong in this repository.
 
 ## Run the gateway
@@ -32,14 +39,22 @@ or `-addr`. The embedded OpenAPI 3.1 contract is at `/v1/schema`.
 | `/health/ready` | `503`: no data projection is connected |
 | `/v1/status` | `200`: explicit degraded state and implemented capabilities |
 | `/v1/coverage` | `503` without `LOCHIN_DATABASE_URL`; with a projected database, `200` from one repeatable-read snapshot at the projector checkpoint (null denominators stay null, never invented) |
+| `/v1/collections`, `/v1/collections/{id}`, `.../attributes` | `503` without a database; otherwise projected collections, detail with listings/floors and attribute facets |
+| `/v1/items`, `/v1/items/{slug}`, `/v1/items/{slug}/history` | Projected items with exact-money listings and hotlink media URLs; `listed=`/`market=` filters |
+| `POST /v1/items:search`, `POST /v1/items:batchGet` | v0 search DSL with disjunctive facets and listing floors; batch lookup by slug |
+| `GET /v1/items/{slug}/media`, `POST /v1/media:resolve` | Hotlink-mode media (ADR 0035): upstream Fragment poster/Lottie URLs per projected slug; no artwork mirrored until rights clear |
+| `/v1/usernames`, `/v1/numbers` (+ detail) | Projected username/+888 state reads |
+| `/` | Embedded v0 web client shell (public; its API calls still need a key when auth is enabled) |
 | `/v1/schema` | OpenAPI JSON, ETag and conditional GET |
 | `/metrics` | Prometheus counters, latency histogram, uptime and readiness |
 
-All support `GET` and `HEAD`. Errors use RFC 9457 problem JSON. Coverage has a
-tested source interface and feature gate, but the executable does not connect it
-to an empty database and pretend that a missing catalog means 100% coverage.
-The current endpoints expose process metadata only; API keys and rate limiting
-are required before the data API is enabled in Phase 1.
+GET routes support `GET` and `HEAD`. Errors use RFC 9457 problem JSON. When
+`LOCHIN_DATABASE_URL` is set and reachable, the executable wires the coverage,
+items and names database sources; without it, data routes stay honest `503`
+and readiness stays degraded — an empty database is never presented as 100%
+coverage. When `LOCHIN_API_KEYS` is set, data routes require `X-API-Key` with
+per-key in-memory rate limiting (v0). `/v1/status` reports
+`live_ingestion: false` and `media_mirroring: false` until those exist.
 
 ## Local platform
 
@@ -215,17 +230,25 @@ docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin < te
 
 ## Implementation boundaries
 
-- `libs/`: exact money, canonical identifier shape, event metadata, freshness,
-  and distinct-item coverage calculations.
+- `libs/`: exact money, canonical identifier shape, event metadata/payloads,
+  durable event store, normalizer, projector, freshness, distinct-item
+  coverage, the completeness planner (§6.9) and resale-sweep orchestration
+  (§6.2.3), source contracts, TON decoders and the privacy/custody boundary.
 - `api/`: the contract for implemented routes, embedded in the binary.
-- `services/api-gateway/`: HTTP foundation and projection boundary.
+- `services/api-gateway/`: HTTP read API (v0) over the projected state, plus
+  the embedded web shell.
 - `ops/`: PostgreSQL baseline, observability templates and runbooks.
 - `tests/`: live HTTP contract checks and database integrity checks.
 - `tests/fakes/`: fixed synthetic catalog, gifts and chain observations with
   pagination, finality transitions and fault injection; no live source access.
 - `docs/`: decision records, plan checkpoints and the remaining Phase 0 spikes.
 
-Production source adapters, payload schemas, global sequence assignment, durable
-event storage, encryption and crypto-shredding, Typesense search, media and web
-surfaces follow the roadmap. No Phase 0 throughput or production SLO is claimed
-from these small foundation tests.
+Built since the foundation: typed event payloads with transactional sequence
+assignment and durable storage, idempotent projections, source adapters and
+replay fixtures, durable file key custody with a loopback broker, Postgres v0
+search/collections/items/names reads, and daily snapshot statistics.
+Still following the roadmap: production pollers and backfill (the decision
+cores exist; the persistent scheduler and live adapters do not), the
+Typesense stopgap/Hot Index search engines, Memory snapshots with `as_of`,
+media mirroring, partner plane and deployment operations. No Phase 0
+throughput or production SLO is claimed from these foundation tests.

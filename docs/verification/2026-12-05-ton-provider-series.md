@@ -129,3 +129,33 @@ numeric state, full ABI/lifecycle/P2P decoding and chain proof remain open. No
 production `ChainSource`, metrics/alerts/dashboard, primary/fallback decision,
 Spike B completion or Phase 0 exit is claimed. Search, media, compliance and
 competitive measurements still follow the Phase 0 plan.
+
+## Addendum 2026-12-11 — 60-round sustained baseline
+
+Bounds raised deliberately (tool + schema caps: 60 rounds / 120 requests /
+1,800 s window; default remains 12 rounds). One completed run from the
+workstation (paced client only; provider keys stayed in the external
+workstation files and were never synced to the server, per owner policy):
+
+- Window `2026-12-11T19:06:20.530793Z` → `19:15:38.899419Z` (558.37 s),
+  **120/120 HTTP 200, 60 successes per provider, 0 errors, 0 rate limits,
+  0 head regressions**; each provider first in 30 rounds.
+- Toncenter `/api/v3/masterchainInfo` (n=60): min 319.75 ms, p50 364.56,
+  p95 402.34, p99/max 468.69.
+- TonAPI `/v2/blockchain/masterchain-head` (n=60): min 312.40 ms,
+  p50 333.21, p95 365.73, p99/max 406.95.
+- Nearest-rank percentiles over successful calls. With n=60 the p95 is a
+  real interior order statistic (57th of 60), unlike the n=12 baseline
+  where p95=p99=max. This strengthens — but does not close — sustained
+  budget evidence: still one workstation network path, head endpoints
+  only, no safe-ceiling or primary-provider claim (the two providers'
+  samples interleave in time; the ~30 ms p50 gap is within-path noise
+  territory, not a ranking decision).
+
+Record: `tests/recorded/ton-provider-series/2026-12-11-provider-series-60.json`,
+SHA-256 `6397e53a067908c232742a2ea1160a5e78d927ba468ec35762dc0500af8eacf2`;
+replay-validates offline (Go-side facts unchanged; the 12-round recorded
+bundle still validates under the raised caps). A first 60-round attempt
+completed all 120 requests but was discarded by the pre-raise facts
+schema caps (a harness bug, fixed before this run); no partial numbers
+from that attempt are claimed.

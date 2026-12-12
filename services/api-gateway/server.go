@@ -94,8 +94,10 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/items", s.itemsList)
 	s.mux.HandleFunc("POST /v1/items:search", s.itemsSearch)
 	s.mux.HandleFunc("POST /v1/items:batchGet", s.itemsBatchGet)
+	s.mux.HandleFunc("POST /v1/media:resolve", s.mediaResolve)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
+	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
 	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
 	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
 	s.mux.HandleFunc("GET /v1/numbers", s.namesList)
@@ -115,7 +117,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/usernames", "/v1/numbers":
+	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/usernames/") || strings.HasPrefix(path, "/v1/numbers/") {
@@ -130,7 +132,7 @@ func isKnownPath(path string) bool {
 	}
 	if strings.HasPrefix(path, "/v1/items/") {
 		rest := strings.TrimPrefix(path, "/v1/items/")
-		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history")
+		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history") || strings.HasSuffix(rest, "/media")
 	}
 	return false
 }

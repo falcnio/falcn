@@ -28,3 +28,15 @@ nothing was retained or committed from them.
 Deferred: MediaSource API fields/endpoints, component fetching via
 MTProto, content-hash asset versioning, render farm scheduling (§10.7),
 refresh fan-out (§10.8), and production encode presets.
+
+Completion note (2026-12-12): the hotlink-mode MediaSource surface is now
+implemented in the gateway (`GET /v1/items/{slug}/media`,
+`POST /v1/media:resolve`, OpenAPI schemas `MediaResolveEntry`/
+`MediaResolveResult`) — URL construction only, existence from the projected
+ItemSource, batchGet-aligned nulls. Full-180-frame synthetic encode costs
+at 128/256/512 and offline hotlink-URL verification were added under
+`ops/media_bench/` (no artwork retained); see the completion addendum in
+[media spike](../verification/2026-12-11-spike-c-media.md). Still deferred
+to Phase 3 after media rights clear: component fetching via MTProto,
+mirror mode, content-hash asset versioning, render scheduling (§10.7),
+refresh fan-out (§10.8), production encode presets.

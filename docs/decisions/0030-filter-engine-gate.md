@@ -26,3 +26,17 @@ with its reference timings here.
 Explicitly not claimed: 12M/50M acceptance, 500/2,000/5,000 rps load
 certification, mutation-throughput results, or production latency. Those
 remain Spike D completion evidence on appropriately sized hardware.
+
+Completion note (2026-12-12): the bitmap prototype was rebuilt compact
+(interned strings, dictionary-coded columns, in-process synthetic
+generation, mutation API, brute-force property tests) and run on the
+dedicated test server — 12M: build 18.4 s, facet p99 86.4 ms, floors
+p50 3.1 ms; 50M (slug index skipped): build 27.6 s, facet p99 254.3 ms
+on 2 CPUs ([local completion](../verification/2026-12-11-spike-d-local-completion.md)).
+The Typesense and ClickHouse harnesses were fixed (streaming import,
+nearest-rank percentiles, dual Q4 semantics reporting) and a 12M
+Typesense retry was aborted pre-start because a parallel session's
+stalled bench container held the test host ([external completion](../verification/2026-12-11-spike-d-external-completion.md)).
+The gate decision is unchanged; 12M Typesense certification, sustained
+mutation-stream evidence and 500–5,000 rps load certification remain open
+on appropriately sized hardware.

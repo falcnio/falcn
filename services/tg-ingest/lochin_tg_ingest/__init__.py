@@ -1,1 +1,1 @@
-"""Privacy-filtered MTProto adapter; no worker, session store or polling loop yet."""
+"""Privacy-filtered MTProto adapter and broker-sealed session store; no worker or polling loop yet."""

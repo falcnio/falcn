@@ -1,0 +1,1850 @@
+{
+  "schema_version": 1,
+  "dataset": "recorded-ton-provider-series-v1",
+  "privacy": "chain-block-facts-only-v1",
+  "snapshot": {
+    "planned_rounds": 60,
+    "pace_seconds": 4.2,
+    "started_at": "2026-12-11T19:06:20.530793Z",
+    "finished_at": "2026-12-11T19:15:38.899419Z",
+    "calls": [
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:20.969037Z",
+        "elapsed_ms": 375.04,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191004,
+          "root_hash": "b6f21fa75169724ab573a04f6aa4b44d26ebb6bee582b80bbd8b5a0f3b82dbb8",
+          "file_hash": "93cb4178b47aadc4726bce48de2befddf6cae40d8eaadc88152d428e7149ff05"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:25.655871Z",
+        "elapsed_ms": 326.63,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191017,
+          "root_hash": "02f6e5c2089dae6390cb525b7c33e0adfc17f2e244b711267eec74278f79f6c0",
+          "file_hash": "614e19cef22f345048580ec80c3eb2d536e3ae13e8393b09376282155264f9f0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:30.357161Z",
+        "elapsed_ms": 334.5,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191029,
+          "root_hash": "b571b27e77710ae0f4f4d5363cc1d9a6ca4d2702db597d746a8fec1fa07d94ce",
+          "file_hash": "b1dea615386a2eb8e7ed18fc6b5a277ca37959daaf1ad66d5164210df2972ab1"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:35.122308Z",
+        "elapsed_ms": 394.04,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191040,
+          "root_hash": "1261ddafbf3be2ec87bd65b17db2fd265b88e91f8a45a43ecdfa68496f15996e",
+          "file_hash": "d1b161e390f53718ae0ad7233a9529179c0d57300af854054fc70166064de975"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:39.804569Z",
+        "elapsed_ms": 354.38,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191052,
+          "root_hash": "6cdc795e2b65d1af1fc85289e1fbd3f840733934d7d8de88c3f079cb16de0ab1",
+          "file_hash": "e97400a671f4e5d797347b136d47d104baa80051c9f684c5a6443dfa666a8714"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:44.526044Z",
+        "elapsed_ms": 341.14,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191065,
+          "root_hash": "84d499445144597f067fec43a647d13059c83f1f323757420bc50a0b551cfb2c",
+          "file_hash": "fc3cc1db15950b4414b52ff8963256f721e79dd1d26800567b17e08d7140a64f"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:49.216128Z",
+        "elapsed_ms": 339.07,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191076,
+          "root_hash": "5d3a2b9246d2926e9a622d76767e7d607d456e296576f850c6de9a599b913c5a",
+          "file_hash": "3f7c48d6c9a17f2145a6f997759032cc4c41139cbb15164595f4de15ab02704d"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:53.912858Z",
+        "elapsed_ms": 365.94,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191088,
+          "root_hash": "d387e6619dc2d73fe26bc89667ce31f3e5bed74171ffa478a6d7047e5346a2aa",
+          "file_hash": "0c255ff3977edd778122e3ebadc7b3f721fce0db7dae779d2660c460c674bbb1"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:06:58.637789Z",
+        "elapsed_ms": 356.97,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191099,
+          "root_hash": "c29ec6da8de73a2fcfbd6c9cd424bb772f11d21e152e91b6d056f6cf59ffbdb0",
+          "file_hash": "7e76e5bdb10000601a9375f73ef0ea5ac411b55d51755328aa72602f42cdc912"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:03.280271Z",
+        "elapsed_ms": 332.65,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191110,
+          "root_hash": "a36e05c3bc2686fe8350bf1fac068c2c806d9aabe2ff9fc1444150d939d69a61",
+          "file_hash": "7128bc4db96d73ec1d51ae28731be43b04ea992f07e63cf8ef2ee800097b5a88"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:07.908782Z",
+        "elapsed_ms": 324.96,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191121,
+          "root_hash": "f84315683ede83171171814589384868a788d0855964a96dc0f06f26e0e4a717",
+          "file_hash": "f1ebfd3234d6ec02f071178fb547ac6058dd11cbb8c62bf717061a9ceca4b356"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:12.540134Z",
+        "elapsed_ms": 332.93,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191130,
+          "root_hash": "f57afbc4aae0dbe2fc58cc8d5c9878ec26ee6eaad067480f311188cba1f7da4b",
+          "file_hash": "dc56a2830f73ad1225b976e097d97d45bcb91c84d1bdfac8257e15e7711cfe46"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:17.235988Z",
+        "elapsed_ms": 376.54,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191141,
+          "root_hash": "504bb843d0edf374a7d3137f69149df0925f0a7d59803733ca0ba674848d6c27",
+          "file_hash": "482b8623dfb0370d9288bcfc33bc2317505423e4d55bcc85db1303dc2e9c604c"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:21.929307Z",
+        "elapsed_ms": 339.49,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191154,
+          "root_hash": "3da4b88abb730c8a2ebf9503a7989f57d4d3c55fd220dc3153434b513d04af24",
+          "file_hash": "fbb46753cab97ad9808dfaa8f692d4cb7dafd8b8993b943cc951edaf45954b24"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:26.661292Z",
+        "elapsed_ms": 371.01,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191165,
+          "root_hash": "b27a35cfa68cecaf1555a6a0775b30ea0b1b96d56eb27cddb5e146c1bf3968d3",
+          "file_hash": "66952e0e63b7ee3db0aef4255437f36573410f713e7e6b27a3a7831a18ce24ff"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:31.347162Z",
+        "elapsed_ms": 369.04,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191175,
+          "root_hash": "c90390e9335c4c0e99841684166748765ec40bc9957b1cdbab17608a4e03d647",
+          "file_hash": "6c0904bc1befed5bb6bd3e69e85ffa079956603123da6b70dee05bf53ba9de19"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:36.028674Z",
+        "elapsed_ms": 354.67,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191187,
+          "root_hash": "2023e2e4aeaacfe16cdbe902f9b9ffd4da80aaf4b4a17cb1149ab0579aa0efce",
+          "file_hash": "28afe6022c7555447a5674a82b5ab3c62eb4f82163fa04141a014bb4cebc61c1"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:40.640871Z",
+        "elapsed_ms": 314.17,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191199,
+          "root_hash": "18a899bdd326a3f718ee7725b757dac7d45b7fb8518886a54fd65ed61f8ea580",
+          "file_hash": "1fcc964673baecdca6ab023c47928019e26caedaa4a072506c3fc6e9cdbe4a58"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:45.340329Z",
+        "elapsed_ms": 326.42,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191211,
+          "root_hash": "2063ea7eadc4a8c9c783573b02d1c70e9c72a327531bf0a2ff93fcf4a4fe5b44",
+          "file_hash": "bc8cd8f96b8d2a9cb134f738a42f30931fc8cb3e0b199eaf85fffdb5d01ad8dc"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:50.071045Z",
+        "elapsed_ms": 373.27,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191223,
+          "root_hash": "3013a3ce7b0ea852698bb1086798b293f0a98c96185700bc13eb49c5be33a1a2",
+          "file_hash": "a669875b76e5730eaf953c69e6f90affe55b1337d5e641f99bf7faa2831f5cc1"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:54.820754Z",
+        "elapsed_ms": 370.19,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191234,
+          "root_hash": "80c9736d2136bfd943e35ac598ea6488ec8b6f6cf66c765cf91d204336a7a024",
+          "file_hash": "106b83419cacd6466570ca2018becb4487aaa2226ec721894ff0e76dee4a6351"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:07:59.465226Z",
+        "elapsed_ms": 335.11,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191245,
+          "root_hash": "25a89808b2861b0b36320687ad2ab4a093b57a998940548442b973a2bd525c94",
+          "file_hash": "a664655b42c8c4bb8192253f4b8a0fd1799c1ce43ff387f79fcab3223c32b118"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:04.126124Z",
+        "elapsed_ms": 325.94,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191257,
+          "root_hash": "e75fc000c40a34a7fe91c7a68c48265cbb23adb078c78b1cb154b2c4ecfcfce1",
+          "file_hash": "77c6a3876d8c1bac58941087b9c74243943c05a86ed63746f1611dc4c2c28199"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:08.791729Z",
+        "elapsed_ms": 364.16,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191265,
+          "root_hash": "c66054603c7c574af246241a04cf90c16f0844833a0fc21e7828425d2ceb697a",
+          "file_hash": "9b90486205b76b0b53879c4732ba15346c77e757fda48b1c1b2b27f2e796d100"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:13.531360Z",
+        "elapsed_ms": 364.98,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191280,
+          "root_hash": "c89680aa0ac0fea6d7dd5d1fedf1fb3badebd46a3068b83ccf0dcb76d5066e24",
+          "file_hash": "4ecaa6a1ea7f8d65b9489a569aef93cdcd1183039a54c622c3bc6452e7325278"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:18.167316Z",
+        "elapsed_ms": 332.42,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191292,
+          "root_hash": "82c4fb2e740bb9f612402538da65a562abf97ff3d98b15a2ef7d11a32bdd83ae",
+          "file_hash": "8ca99c3b0f3b02af788c55df761d0d940921cdf0eddb3db34a96f203aeb77bce"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:22.846143Z",
+        "elapsed_ms": 341.34,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191303,
+          "root_hash": "e6cf3390427a4be99b3682ab9e696421bb982c59c636c01a9bb3bfc8faf38f3d",
+          "file_hash": "9ac13eddbf213e0d08999c2f0ee59e00dbdec8b3cd28da40fa1abbb4ac700f10"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:27.518247Z",
+        "elapsed_ms": 364.56,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191315,
+          "root_hash": "cddd574c4ee9582d593622ad02906a23cdf32783a31c0c09effee05a887e4dbf",
+          "file_hash": "392ac8fe19a2e78f43adfc57f55283b0588cf4d4720fb54f1afaedef1fc81bc7"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:32.167451Z",
+        "elapsed_ms": 346.81,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191327,
+          "root_hash": "9647ffa159332e79397a6bc7eb420ac46c7823d9c94765b508f9388be3dcb946",
+          "file_hash": "cd189d1ea566c82ac268af90cc71faf8cac609e173d70cea242542e7b2f46fbb"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:36.853669Z",
+        "elapsed_ms": 325.9,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191339,
+          "root_hash": "54c6628431aee091b0518afd0b1edc70696142bf02515e94dc19c23bef5a93bf",
+          "file_hash": "d5e3c34299c21b502100e9cc19cb7545bd098310d682b9816a0ea3481a4f641c"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:41.544557Z",
+        "elapsed_ms": 365.73,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191350,
+          "root_hash": "205770c2165fd401e7473568e46319201512616fd916b2ee66037bd49880ca3f",
+          "file_hash": "1d4189674301af52ccf5dee1f109cdca034859c81ed4bc41e835b237cfe18776"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:46.261539Z",
+        "elapsed_ms": 385.3,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191358,
+          "root_hash": "5a42e3dda88eb5f178982f8403a075aab638a6f906c8f73f7f2a67c1175063ad",
+          "file_hash": "efcf520aa559db4b630e2de55586cedf854e639ad5937e034f824060f3bea5c7"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:51.023608Z",
+        "elapsed_ms": 376.69,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191372,
+          "root_hash": "007144471c565378efacca835a30d5b46d3d853b3cdc0744913ad6d435e7d535",
+          "file_hash": "9bf37187c8d26078617dde4a7d3a7483d8bce0d08b68be8a63bac024e6f649d0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:08:55.653851Z",
+        "elapsed_ms": 321.97,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191383,
+          "root_hash": "3e0b827327e3c76f144e2bec32044efe744b4d4ef0cc6aed9962bd00857479d1",
+          "file_hash": "5578063b51591d76a1b9a68a7081998815030d52949168b56a37b510532de9c3"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:00.306174Z",
+        "elapsed_ms": 339.7,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191394,
+          "root_hash": "746c735b523b84e60926577b2c4cd9f0ce381dd816db11418024c084fb142e0e",
+          "file_hash": "6925fee9c09afbb37e2d36d2afd00862240da1b9965c66590745fc77c5596092"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:05.000990Z",
+        "elapsed_ms": 364.92,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191405,
+          "root_hash": "d17715771392d019db651e4a5e863402bdf6625d24196cde2f5346f41410a817",
+          "file_hash": "4440b0ec8a8e8af4f79af32396b71c00b1eed493d771aa823f2cd19f0bac2306"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:09.713640Z",
+        "elapsed_ms": 356.95,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191417,
+          "root_hash": "c76332816ed8a10c3076887da2dd0b0ee1a624db25f149df16d50fb7940f5f8c",
+          "file_hash": "66a73c49db711ee9a32996457465c428b298f63dbc9646154ead026fe0405624"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:14.355106Z",
+        "elapsed_ms": 312.4,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191429,
+          "root_hash": "9fa3b6bcc527f71618f8d2bfbf9c3da70587bc2bfd63d8ace7efb38edb37cc83",
+          "file_hash": "bbc21a29a4261e51c8fcdeeb2ac33d9461a6fb79cb68d0b89dcccefeba6a5bc0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:19.072083Z",
+        "elapsed_ms": 348.73,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191441,
+          "root_hash": "7751739521ca0e81d8ced1b3a50908816566e49b3f78144a6169fb09164e1b53",
+          "file_hash": "fcc8a0a7cdb1b39ce842c67970cb50b437a92a9cb3f0fcca9dea2b82bdba81ed"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:23.770353Z",
+        "elapsed_ms": 364.56,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191453,
+          "root_hash": "4f95dd5b7ab944e4f0e23967bd009bc6118adbf5743785476f64bd3077c01f77",
+          "file_hash": "ccbdb7f78039c14958a2124718f0c64586ab6495d1d5f7c2d6e1097eb94597c4"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:28.465957Z",
+        "elapsed_ms": 346.41,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191464,
+          "root_hash": "efcbec01b88358727583f5d925180d9a1fe3b5ae4e8336524e12d1507a4fbabe",
+          "file_hash": "0d5cbe42180530975c0b6efbeebafc4ee3576909a941f0ddd41b4ff9d92542ee"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:33.129708Z",
+        "elapsed_ms": 320.39,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191476,
+          "root_hash": "8863730214f35af3254edb59aabf2820142e717aa15de01553eacfb90f05c6e6",
+          "file_hash": "3052801d8063e4644d1161f824e259bd87a22c9eba605c4b09f20e6fa648950c"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:37.831547Z",
+        "elapsed_ms": 330.55,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191488,
+          "root_hash": "2419c3218f69e994703eb3a948ba37effce0cd2fc7d70fde572d9da089bb27e4",
+          "file_hash": "373a78d80f459061b297cbc7d47af642622a448463189ccd3bbae3b78125286f"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:42.601923Z",
+        "elapsed_ms": 448.39,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191498,
+          "root_hash": "c20d595dc63d67a51a9e88a1bdb9e058a725c2d9c5541a571d699928ffdba370",
+          "file_hash": "7aa99e8fc073512bed8c7f0a1b27651c5886c3cc4ded4b51529e95a12577ae00"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:47.332896Z",
+        "elapsed_ms": 392.67,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191510,
+          "root_hash": "9170d42035c21c86a20be63e7378188303434f8e923f33bb9ec9c55d65225eda",
+          "file_hash": "7a45bf5d9c726a905c7d44466b68ac1a5992be28db2d228165234f0a33dd7e43"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:51.962477Z",
+        "elapsed_ms": 324.22,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191522,
+          "root_hash": "123f6940d0a2953b52e993d8fae659b3d8e60e8a2c35b81921ea9422aeeb14bf",
+          "file_hash": "2947b6df2bda46f6b1c2ea4195c8c291706e3f4b6fc08bdc69b268b4f161d043"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:09:56.652251Z",
+        "elapsed_ms": 330.2,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191534,
+          "root_hash": "21901e044bbe9614142e4b73a52e5d162531e3cff764b4db2bfa07f98ca3fa99",
+          "file_hash": "04888bf93c7940cc3a3b5e80ea7d3df395a2a13eb451231159bab41123055423"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:01.397445Z",
+        "elapsed_ms": 367.05,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191545,
+          "root_hash": "b109fadc5b269fa118f6eba6b77fbc6f4996fe613dc964fb0943e604e08982c1",
+          "file_hash": "ac850ac7c054b44947d9289d0c41aa0cfa29961e31c3b648678d964990ba4747"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:06.124305Z",
+        "elapsed_ms": 375.23,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191557,
+          "root_hash": "7131283ef82aae5985a279aa166674c963ff0a6022dfa13edc3714d56d26e715",
+          "file_hash": "7f786742be9ce7054701222235a322dbe40bc8822118f1fd49ce449e5a12d984"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:10.782816Z",
+        "elapsed_ms": 339.23,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191568,
+          "root_hash": "87328489a58ba4dd68f0d72f947aebcdcfd517e79bfc87f9c2850bdf1353769d",
+          "file_hash": "4776863bdc9328ea03790b9731f6e6cc4790d851115b9bb6795ec977d3e1cd48"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:15.454547Z",
+        "elapsed_ms": 319.01,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191580,
+          "root_hash": "cfcb981d87577990b0bc2be5b75ee1f4c67e2d7fbc63e3851bef5b7850dade75",
+          "file_hash": "c987b236b2a8b63cd5387cc6025a54d0c5ce4d9452e8727681a4476960490c1b"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:20.159243Z",
+        "elapsed_ms": 363.18,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191589,
+          "root_hash": "8e8ab2794056bab23a09b0ea0ab54710c842f5e6db11963563af1cfbe63dd959",
+          "file_hash": "62533310679b1439cd2fcf478c817fc3a210963ed1df694ca6f1996abcef450d"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:24.868610Z",
+        "elapsed_ms": 364.94,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191602,
+          "root_hash": "efc619ede75edee72f1988cc6bcdc0c3c71ace12a76324f310aa2f92707db740",
+          "file_hash": "d4dddc8a4e27a0f1a5ac464b3381c72f9493aa35321f8042468ade48222aaef8"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:29.540280Z",
+        "elapsed_ms": 335.47,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191614,
+          "root_hash": "e36a913ad275ef7eb2008619e36db372b9434bf6506c7b5e9a404b5a045f96ba",
+          "file_hash": "0a867c6ac848e5d1e1f3cdf5610eed78055d33ba1a543573f06694697e7a5923"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:34.222695Z",
+        "elapsed_ms": 346.83,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191626,
+          "root_hash": "36d2c2381d515997e556f337075f0d0fecb94a8d8c425de1146da5543e85ef5e",
+          "file_hash": "091a23e3af1e3885aa14748725215fab25752917915c6d25145c4959a8f117e1"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:38.923966Z",
+        "elapsed_ms": 377.49,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191637,
+          "root_hash": "f60898f906f4f44d609d859b49336e9dbd331c50de351ba3ea6010ad12b2a53c",
+          "file_hash": "9f6d0fed43548a6bd1bb0c248ae906f5b0ef2e7d76590ae923b442180f0940e1"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:43.641053Z",
+        "elapsed_ms": 375.38,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191649,
+          "root_hash": "f197cdd3403bf6d005e17f7a39ba15b5e8729454aa3eccd16f77cb23bd05077b",
+          "file_hash": "9af2bc7733c635f6f757aa59002d33eb04d11fd64880a3b288f23bf32cadde1a"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:48.271609Z",
+        "elapsed_ms": 321.73,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191661,
+          "root_hash": "f160b65eb9be8863570f8fb004b3431534e6201a38bd2d3c095db094d73a6e5d",
+          "file_hash": "9428c3fcb19dada68d4bd34559b558d5b65749ea802693300b1a33317d35e135"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:52.932099Z",
+        "elapsed_ms": 316.44,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191668,
+          "root_hash": "afb1fc3b64f4e67c0e0ac8b495cc830b118fe99b86745c4e807583bd9bc2d927",
+          "file_hash": "350c0f20353c9ee52820581ae41f48132d02c8674f8de93bb2c4bdf68c21fd7f"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:10:57.667974Z",
+        "elapsed_ms": 370.25,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191680,
+          "root_hash": "0184c2025ccf7c410b048adc93440cbd0b896ac2527c829f98cf825b79814715",
+          "file_hash": "fe7e87cbcd428f757b8557c235fe8519535b130757d70e8be86cf71ed98e5fe4"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:02.365298Z",
+        "elapsed_ms": 378.5,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191692,
+          "root_hash": "d45c262c420f37bd7357c678543ea612eb0735196311f91e5465173235bab979",
+          "file_hash": "a239b7d82d8f49dbff1df82c4a3c5bc650c41dd46c78708bcc140873e58fe3ef"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:07.017675Z",
+        "elapsed_ms": 344.77,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191704,
+          "root_hash": "40d77b4056ea5be776e093ad71b0dc9fca772eaa14d716dd3c8450807d945e58",
+          "file_hash": "153c405ec0a9327795bd07b7f6cf078024dc7667754cff0f3107be928116061c"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:11.758973Z",
+        "elapsed_ms": 352.79,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191716,
+          "root_hash": "ad60dd1089b83fbecfb85ad9c9bde86b05f0160d739df56650bd09dfae454cff",
+          "file_hash": "d8e276d92e0e4832238519c54c00657c90c92f146d256a96cf204b1cf0439a0d"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:16.496180Z",
+        "elapsed_ms": 376.11,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191725,
+          "root_hash": "25872c2300af6331a588ae4f87db63f3633b6266fe8b61a93de60033ed7f9e3a",
+          "file_hash": "fcd9231d585753a52ab66d85bb05c3caa4d921ae0e71b283b741f673ae1c526f"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:21.163845Z",
+        "elapsed_ms": 353.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191738,
+          "root_hash": "9d90b14d2c8f6011b9f72dddac87eff59cdab29f17ba06ebf6818269a1aa4dcf",
+          "file_hash": "dfaa2c7d40b1434cace6e9a65144e94ee6c7cb9338d1a2ad0548229e75328a24"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:25.842522Z",
+        "elapsed_ms": 340.82,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191750,
+          "root_hash": "f88b3b2a4a08c329c28821a85ca802e1b30660d54b390ea8aead4be8630dda48",
+          "file_hash": "5137ac3052ce053fced9d613dc3b6c6e0adff92739162d0ba6c6f9d2a89caf84"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:30.517241Z",
+        "elapsed_ms": 342.15,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191760,
+          "root_hash": "0404135b38b857882f658c10449cdfab3698168e2adc20f7bc46c6b74cc5e65e",
+          "file_hash": "d2dc85a8bd17887a2d77be7c91d4f6c3788be170f875a2427377e19c8e0eda45"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:35.171906Z",
+        "elapsed_ms": 334.76,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191771,
+          "root_hash": "17fa73ee2da2ccfac2f3469afda1b3c37788fe8abc8da0d36e7bea7da86db3de",
+          "file_hash": "fb997b3faee2413bc94b85599d7dad30d4a4567fadf33c4c8d6fb8e5197f14cb"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:39.933155Z",
+        "elapsed_ms": 373.65,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191784,
+          "root_hash": "3ec0a8767b8b87946f170c56dc59233de9efcb06276de27b3f84375c39c5b05a",
+          "file_hash": "0289c8342b5da1be9164d352f540790ba970f3d8f6bd752d399e1089e56da3a0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:44.596754Z",
+        "elapsed_ms": 346.02,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191795,
+          "root_hash": "d814d48e272fd54edc8ea4673eb8ccd9808f958194ee9b84575c54a24cc19389",
+          "file_hash": "96f919c8cc5eb545a339af4c781ef30bc082743ad1527bf77be9adbe0b46cac0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:49.330273Z",
+        "elapsed_ms": 406.95,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191806,
+          "root_hash": "fe2e99c8bae8f834a7b384b01b3ee6d8ca059dc7c49b95e232fd291b74049345",
+          "file_hash": "00f56007b82eaf4929181185672450a365783df92a83267a3482f00aad4e0fad"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:54.000761Z",
+        "elapsed_ms": 357.45,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191818,
+          "root_hash": "cb3a8033bab0587ab50fc11debe2292b1ffd772f2ca7f9d1cf34a3a7b6d7313d",
+          "file_hash": "783f2a679fa0bf541a51771f6a459adfc466b09b1bd99bad9640b234e50811cb"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:11:58.700285Z",
+        "elapsed_ms": 369.4,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191829,
+          "root_hash": "f231e159edece63375d5e7be90535b4b96ddc3e900c92c3047fd950720227458",
+          "file_hash": "5c8f7a4f530e964e5f70112e576f6a370ce089629f3d0350feaf239191471e41"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:03.401902Z",
+        "elapsed_ms": 343.96,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191841,
+          "root_hash": "90093ea71ce908997afab02766a724a07bad93cca001df6393833829f8568ecc",
+          "file_hash": "7fdfb32b2674f344b9c0d8036b54680b2064015067b42af9e5d91ea160533cdc"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:08.084672Z",
+        "elapsed_ms": 343.73,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191853,
+          "root_hash": "c44ffd32e36c3aacf06cd1c6796a8e80cefb1faab8c510ed95fcacf5f5af9f63",
+          "file_hash": "8a465898724bd61238c26c3bc0fc6013c9319ee52d96f7578c76cda6f043731b"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:12.715407Z",
+        "elapsed_ms": 319.75,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191864,
+          "root_hash": "2d2334926e123004258ed0be32a74051729fd104579a3449aa1b14ace51527a7",
+          "file_hash": "9f2607688a4ec429a09e01f848ec695c7ea847f067b3fe89cb0661df92d1b319"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:17.479688Z",
+        "elapsed_ms": 381.97,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191876,
+          "root_hash": "0e4292a71b70c302900d69ab8b40ca8269c1f3e0bff16dfd5932c0f6f9710fdc",
+          "file_hash": "5020a3b09448bfa96581ad1b714a1cd59e35ac6486cd26075785d619007587b1"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:22.143098Z",
+        "elapsed_ms": 326.35,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191888,
+          "root_hash": "e77e367cd5051f2118a9ba3427188eed13c86aa8f56da1a6f96f4f526b7bcd7c",
+          "file_hash": "b64fc4d28ec7fe1763e5c5c28443e928477d053a6197513805f86cd38e2ccfac"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:26.926226Z",
+        "elapsed_ms": 335.79,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191900,
+          "root_hash": "d7291d56a2eaeb91be04d3d831d0c6033b72cad1f7aa940fb9d87fe7f5ea500e",
+          "file_hash": "8cd74c7d2b71ab90424dd395cd5346bc9dd149cd47b965849b7aabd10cf34c49"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:31.639323Z",
+        "elapsed_ms": 357.08,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191911,
+          "root_hash": "3e99381e9b3d04294dd4e11e9747ee7f485b4e01057b1a512b1baa5d6503199a",
+          "file_hash": "b00cdf511f1c7ee54b0e9eb5d421417fa5fde59088902df74e5a3d825be3521e"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:36.400471Z",
+        "elapsed_ms": 402.34,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191919,
+          "root_hash": "c76e5938d1f721259fb831c220e8e9a07b1913b50cecd978ac57165deeb41370",
+          "file_hash": "04d989153e9e9556b1de919c170b60566152aef96ae93a2f629e854b3bddca0d"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:41.039724Z",
+        "elapsed_ms": 333.21,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191935,
+          "root_hash": "d34a0f38ecd019bc3812406af1b745f5787db4ff473f91dad8a70a0b6b741505",
+          "file_hash": "0653058645542937d01a133b5656b43bc8bb0a307034347c445a47d9dabb37b6"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:45.756424Z",
+        "elapsed_ms": 330.86,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191947,
+          "root_hash": "1a3df4210287eff7d14dda29ff478cf417a2e6a3067ceaae85a283199de52d1a",
+          "file_hash": "d9abc77919d731c6efeb68178660822f12ef9ea6e641fdcf9ee146fdd932e938"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:50.487966Z",
+        "elapsed_ms": 382.83,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191959,
+          "root_hash": "d42436e4f15e912c43f52f026b28e72b300363b9fd78c682b23cdb97db17b740",
+          "file_hash": "dbbb0c1562eeda39c90e25df37fc3ab7c8f7a83f150a5ca74ce6f469bd89438f"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:55.229593Z",
+        "elapsed_ms": 347.78,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191971,
+          "root_hash": "dc3ee5f2a7d3a5d0557e0fbe3557da5757c3e77b2286eb4b9152c2a5bd3dac02",
+          "file_hash": "db166ec80b95653f5582dd55c4ca67c6fd9fe5e76719d45323949ef859afa5c1"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:12:59.986780Z",
+        "elapsed_ms": 353.0,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191983,
+          "root_hash": "15e5847c1899e179572c50f267a8a424503d78a88c4c3e0eb2306ec40c6944f6",
+          "file_hash": "e18abbced8b850a22f215247d2cd570175a57e62d2de15768701135af0c95762"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:04.629049Z",
+        "elapsed_ms": 321.11,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111191995,
+          "root_hash": "23b9bb670913d0d0d4b9c5d7fe21ec54873e85f72b12426a19f1f524cb269837",
+          "file_hash": "e2fe580f32ac1eef739dc4ddb9ff7f6981fe00891b7f01ba57ac7e5776ed347c"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:09.297906Z",
+        "elapsed_ms": 348.22,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192005,
+          "root_hash": "0348a838f9cc15078f83d80f757630a5fdfe0f595674771af1f07e1493e6b7d2",
+          "file_hash": "ae829ced46c74ddf6ce18c2931ee81557c73ef8a8ec18664b2b8ce8651ccfe46"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:13.923682Z",
+        "elapsed_ms": 346.72,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192017,
+          "root_hash": "fb50e6bd959dd40739dc1dc654ff764c099c73d8914bf5912afa86cf4f68562a",
+          "file_hash": "f9b9797177931a893221c20c5ab07433ff4a1e72b2fb367c3d51cd9a0216e0dd"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:18.575745Z",
+        "elapsed_ms": 329.8,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192029,
+          "root_hash": "ff2f31dedcb8f1e9a66ec30706c288b7cbac6239416f3506a4f4dcc2641344a3",
+          "file_hash": "c4347f5aacd77363f4804979bb8b33eefe6dda70fe3addb7cffa823daa65614d"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:23.330538Z",
+        "elapsed_ms": 362.1,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192041,
+          "root_hash": "eed4ac88992e79b699c66b5ad924acaf9e38604f3bd7ef1ae7b1d9c4cedf696d",
+          "file_hash": "8e3e3708173d4d644268a3e0b6b73e314136e5a148a0329494bc57a337b7b734"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:28.081868Z",
+        "elapsed_ms": 363.46,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192050,
+          "root_hash": "2fae5cdd9cdc0dbf7972669b37cee1d921bf8dd0a7ef4ed10b668e40ea72d13d",
+          "file_hash": "279eb5f1321494462de8e042dc9f80f931b555671adde6fadf03cf65f3ab39eb"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:32.764196Z",
+        "elapsed_ms": 351.99,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192057,
+          "root_hash": "a369fe2a4c6df0f6ed4f86cddffea2ec0ba7e56df2848358e13b5dabee24ee5c",
+          "file_hash": "c1eb99c710b295b36b3418952b881b566497e5a1e052a15e3fc5c2779cd08dca"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:37.384506Z",
+        "elapsed_ms": 320.85,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192069,
+          "root_hash": "7f42f069fb50518bdfdbec28a6d077389c5aad74a6cc9d545aec400677232fdc",
+          "file_hash": "47c7c7dc908287061d51ad175c0a649b3d8bf14bb22100abdb60d4991c4925a4"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:42.028282Z",
+        "elapsed_ms": 326.18,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192081,
+          "root_hash": "fce8f3586fa778c651b98608e9c04ab7c33078bbd2c5d012b7f888d920447f39",
+          "file_hash": "6dfbd2a174dddcd2d49f1398b9cc7fe0535a9265b8e7daba5f249adf0a4298ec"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:46.660365Z",
+        "elapsed_ms": 331.4,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192092,
+          "root_hash": "2cd5571ab88bb277bf791960ec1fc525f82ad9f65aaac9e7bb270f40df0b0886",
+          "file_hash": "41aa799e0a0998f1e371d848843d080374dd1a7499fd284a6a5f9b1c93031121"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:51.338257Z",
+        "elapsed_ms": 342.53,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192104,
+          "root_hash": "2cdbb2c0c2640fd4959da8db30fbb0e55dc0aeb7d34cb6ffcf085760a870d9f0",
+          "file_hash": "1d27b1f982ec0367b4b34f0e1b902c0cca182778764a3edd874daff1b5139445"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:13:56.024377Z",
+        "elapsed_ms": 371.77,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192116,
+          "root_hash": "a33bbf7b6b98c514fdbfc92c248201c7a8d769106f1353827e4c2fbe3fbca364",
+          "file_hash": "627784d1fec1e6369ac109ba8cad7a3e7909e7fe800d2d8010987f84589c0d67"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:00.678072Z",
+        "elapsed_ms": 355.47,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192127,
+          "root_hash": "828fb21195e0cb4283e275b615d2263bf9d184de49bac04746e783d12ea596a4",
+          "file_hash": "611c26df24e948a49ef5fd1ae84040a22aa51de127176c76894a5323cb9b663d"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:05.345800Z",
+        "elapsed_ms": 340.07,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192139,
+          "root_hash": "54ad356681b05493fd29f50fdc516c8236957f03df46c8ff1979526ebc1c376a",
+          "file_hash": "72b4f1571f1b6a0dc1a18d5fe90cd92ea516723c3c417e84344a815f4c698dd8"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:10.105779Z",
+        "elapsed_ms": 341.97,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192150,
+          "root_hash": "5c5ef1116999912e0be64381a22c5511d8f2ed75f7430513a7cf94532ef07b0f",
+          "file_hash": "746e8a7c14bc426f9bf952161aada751e4b9bcc2b75729df2d8c3a871b82786b"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:14.721897Z",
+        "elapsed_ms": 329.65,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192162,
+          "root_hash": "a35ba7ed8b20e6ae54b35eba2b944933500458221584f7d06d49dc01874ae08a",
+          "file_hash": "e45025263a6f378cbd73ac77ff490a7ef856fd3a6cf10a80ef26e47607e3501e"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:19.363101Z",
+        "elapsed_ms": 316.22,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192174,
+          "root_hash": "13da0f7bf35521d52a76b9e35f01df98d11a3b8a12cc621f50bc7985ca7e5cd3",
+          "file_hash": "37265f8e49f5adb73b798b0f4f78a262fa455d630988946cf0d7b7f080fe29a8"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:24.014089Z",
+        "elapsed_ms": 349.48,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192183,
+          "root_hash": "0cfffe3d0df730e8139a0c239123f2434df4af3a40eacfd59787c4be1afcf9e4",
+          "file_hash": "cdfbc05ef00ab54cb9ae8ed4f42ca911e162704b3b3cf992dea6ab94a7eb5f6e"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:28.714904Z",
+        "elapsed_ms": 381.82,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192197,
+          "root_hash": "6d181f0a9d1f6817e89504ea5fc97254fa32f6aefa92d6ffbc3d4f5bcb72c04e",
+          "file_hash": "659f9b1e3f1c87667cbed000d16ec12d481f28dd7b5936d4ad047f5baac0df5a"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:33.350028Z",
+        "elapsed_ms": 318.97,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192209,
+          "root_hash": "669d8f9a684f924c7b1b608facc6eb377c77fd41cde7c24311003a602b6a13b6",
+          "file_hash": "e3b578b5e7ca8f141559258b8a3176dcb35daa49eafb5160c0ac5f3338272569"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:37.985740Z",
+        "elapsed_ms": 315.07,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192220,
+          "root_hash": "9cfa9d33ba4183a9402a8df9a3c4efbe1d8ae7763ce788f406cc4e5c383a9348",
+          "file_hash": "adf0bfc26746d904b985a3e6425f1512d94e471838e6ae747e19aedf6fe58d88"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:42.642647Z",
+        "elapsed_ms": 339.23,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192232,
+          "root_hash": "e0a3ff9f22d9be213924d4763ee9bce91c4f72a9c997d86d1d7fa23f8afb7073",
+          "file_hash": "b56339e608fa8a3b4004c9c747d86c7fcbde9bf600a9b2d1c5734b2c2ca474bf"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:47.405546Z",
+        "elapsed_ms": 468.69,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192244,
+          "root_hash": "f5b68c4d8ae7ddc95bc8ee71cd1ffce1b644012cef9167a5223cafda5216b56a",
+          "file_hash": "b455c5c159a4548c45b18d5ab112d98a2f2f6b69f14441286aa419b73a56a129"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:52.069129Z",
+        "elapsed_ms": 349.28,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192256,
+          "root_hash": "d2a328faaebd9d930775c86cae4e7772f25fcd19c733821b33fde07ea3016127",
+          "file_hash": "48ece34925cee80ed4c61655debb900448a06e7322deefc5ebb532fad09ccc67"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:14:56.720497Z",
+        "elapsed_ms": 318.88,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192267,
+          "root_hash": "bae4d5544dafbe5e9123b582a473fc8076912f1e067242ec10dc02e84eb68524",
+          "file_hash": "cd99c0a3a63a446babad11ba15d4306be0cea2861c352a356c29cefc4c187c20"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:01.459062Z",
+        "elapsed_ms": 402.52,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192279,
+          "root_hash": "547f330bbefe2b7a63846e6ec80daca9c6af45a8512ef2368041885b750b7b28",
+          "file_hash": "46d1b70ce5012140b441357174b9950a9a2c7b672ef88e74f4d692a5d63b0510"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:06.163122Z",
+        "elapsed_ms": 356.29,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192291,
+          "root_hash": "2fdd5a489d2ff6e85062b20b296f55dd92758c6cf337f0bc0075d3304cacdf13",
+          "file_hash": "3f999ed43a4985f0f69932c11db7038d4d3c408db993b84a607bc8cd5ef921ea"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:10.880380Z",
+        "elapsed_ms": 336.43,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192303,
+          "root_hash": "63bd67597d0547d436ca918c8dada2a6d02a840cad2ba2083fe81084946f8b0c",
+          "file_hash": "016110abba3354377478191ee87b89c4d731ee50540d4b42ef6339e6301a5649"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:15.589589Z",
+        "elapsed_ms": 349.86,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192315,
+          "root_hash": "5095f0b19bfe8132997ac64deef1353dad6a8b18145704923f78e41fb733e186",
+          "file_hash": "6e7c5fa131178af82ca9cb8a795d56de5e112e122b8f1cdc85311a63b59101b0"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:20.283480Z",
+        "elapsed_ms": 362.58,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192327,
+          "root_hash": "e340efc5fc04a38eaeb8bfa0f16483184194a6c6fe48a7d75c141085ade7554a",
+          "file_hash": "a371c8a458726e787a98c630a794df1e774b2a87101ec32d3130d60cda132ae6"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:24.929510Z",
+        "elapsed_ms": 346.69,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192336,
+          "root_hash": "a72efda60260e7ad0b9a186f146f8d86fa7f4de8addd7d808a7237de0397c0ef",
+          "file_hash": "2e7c67bffd9ad313160a693e703e976d0d3ea7c819035c9f9c0deccd0ab00ea0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:29.573405Z",
+        "elapsed_ms": 331.44,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192350,
+          "root_hash": "ed0cd46b79d976d63607d8541bc1a0e0efcb24d3d439324a030673b8a93a9858",
+          "file_hash": "daa0d10691ea8f0a3d683a98abb23c152cdb80bdd24007ff9c689459be8695d0"
+        }
+      },
+      {
+        "operation": "tonapi_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:34.181166Z",
+        "elapsed_ms": 337.1,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192361,
+          "root_hash": "08dfc57738fcebe271a98858d74d591381e9228baf40030f3a786574192a3ecf",
+          "file_hash": "8f0d41a9b5633cf63c9c0110138c6c1c65bf15d0ce597f57a185398f5cf57a9e"
+        }
+      },
+      {
+        "operation": "toncenter_head",
+        "requested_seqno": null,
+        "observed_at": "2026-12-11T19:15:38.897414Z",
+        "elapsed_ms": 366.96,
+        "http_status": 200,
+        "error": null,
+        "block": {
+          "workchain": -1,
+          "shard": "-9223372036854775808",
+          "seqno": 111192370,
+          "root_hash": "f25ea13218747a30f91e50fecc6ffeced0f484c456a3b6732afb9e3102eeb6d0",
+          "file_hash": "dd0435a2e36179919bb47e36dfab5d3c9620ce477f9a6ae3850e603619721834"
+        }
+      }
+    ]
+  },
+  "snapshot_sha256": "ac3fa4cf385d9aeadd106adc7b94ee17dddd466882439a6971adeada75dbbdd7",
+  "facts": {
+    "status": "completed",
+    "reason": "round_budget_complete",
+    "completed_rounds": 60,
+    "request_count": 120,
+    "window_ms": 558368.63,
+    "chain_verified": false,
+    "toncenter_head": {
+      "attempt_count": 60,
+      "success_count": 60,
+      "error_count": 0,
+      "rate_limited_count": 0,
+      "min_ms": 319.75,
+      "p50_ms": 364.56,
+      "p95_ms": 402.34,
+      "p99_ms": 468.69,
+      "max_ms": 468.69,
+      "first_seqno": 111191004,
+      "last_seqno": 111192370,
+      "head_regressions": 0
+    },
+    "tonapi_head": {
+      "attempt_count": 60,
+      "success_count": 60,
+      "error_count": 0,
+      "rate_limited_count": 0,
+      "min_ms": 312.4,
+      "p50_ms": 333.21,
+      "p95_ms": 365.73,
+      "p99_ms": 406.95,
+      "max_ms": 406.95,
+      "first_seqno": 111191017,
+      "last_seqno": 111192361,
+      "head_regressions": 0
+    }
+  }
+}

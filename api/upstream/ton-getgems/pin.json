@@ -2,7 +2,7 @@
   "schema_version": 1,
   "repository": "https://github.com/ton-blockchain/abis",
   "revision": "7dc57067d85c95dc25c09ccaaf108eaba62f6303",
-  "retrieved_at": "2026-12-11T15:21:45Z",
+  "retrieved_at": "2026-12-11T18:46:27Z",
   "files": [
     {
       "path": "info.toml",
@@ -18,6 +18,16 @@
       "path": "getgems_nft_fixprice_sale_v4r1.types.tolk",
       "upstream_path": "data/getgems/getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk",
       "sha256": "f0158915f9dc5a1d3925dd1d5f913f5b7f7ce514a534d48b9d19c1ec05bea3f3"
+    },
+    {
+      "path": "getgems_nft_auction_v3r3.types.tolk",
+      "upstream_path": "data/getgems/getgems_nft_auction_v3r3/types/getgems_nft_auction_v3r3.types.tolk",
+      "sha256": "37e26227459492525e12048d25ffc2c3f30a32bd41563d17fb350ed0932c6469"
+    },
+    {
+      "path": "getgems_nft_auction_v4r1.types.tolk",
+      "upstream_path": "data/getgems/getgems_nft_auction_v4r1/types/getgems_nft_auction_v4r1.types.tolk",
+      "sha256": "b02f74d1c92e33903894bb334303eb33d9824dec03816d2ddb1f750a951868df"
     }
   ],
   "contracts": [

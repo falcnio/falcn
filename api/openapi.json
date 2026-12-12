@@ -4,7 +4,7 @@
   "info": {
     "title": "Lochin API",
     "version": "0.1.0",
-    "description": "Phase 0 foundation only. Live data, search, media, partner feeds and writes are not implemented. No data source is connected by default. Planned endpoints are added with their implementation, rather than presented as working APIs."
+    "description": "Phase 0 spikes complete; Phase 1 v0 API. Search and hotlink media (upstream Fragment poster/Lottie URLs only; no artwork is fetched, mirrored or transformed until media rights clear) are implemented against a connected projection. Live ingestion is not implemented (live_ingestion: false) and media mirroring is not implemented (media_mirroring: false); without a connected data source data endpoints return 503. Partner feeds and writes are not implemented. Planned endpoints are added with their implementation, rather than presented as working APIs."
   },
   "servers": [
     {
@@ -635,6 +635,18 @@
         }
       }
     },
+    "/v1/media:resolve": {
+      "post": {
+        "operationId": "resolveMedia",
+        "summary": "Batch resolve hotlink media URLs by slug (up to 500), aligned entries with null media for missing or invalid-format slugs. No artwork is fetched, mirrored or transformed (hotlink mode, ADR 0035).",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["slugs"], "additionalProperties": false, "properties": {"slugs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 500}}}}}},
+        "responses": {
+          "200": {"description": "Batch media resolve result.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaResolveResult"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}/history": {
       "get": {
         "operationId": "getItemHistory",
@@ -647,6 +659,18 @@
         "responses": {
           "200": {"description": "History page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/HistoryPage"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items/{slug}/media": {
+      "get": {
+        "operationId": "getItemMedia",
+        "summary": "Hotlink media URLs for one projected item by exact case-sensitive slug. URL construction only; no artwork is fetched or mirrored (ADR 0035).",
+        "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Hotlink media for one item.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaHotlink"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -1056,7 +1080,7 @@
                 "const": false
               },
               "search": {
-                "const": false
+                "type": "boolean"
               },
               "media_mirroring": {
                 "const": false
@@ -1496,6 +1520,25 @@
           "credit": {"type": "string"}
         },
         "required": ["status", "poster_url", "lottie_url", "credit"]
+      },
+      "MediaResolveEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "media": {"anyOf": [{"$ref": "#/components/schemas/MediaHotlink"}, {"type": "null"}]}
+        },
+        "required": ["slug", "media"]
+      },
+      "MediaResolveResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requested": {"type": "integer", "minimum": 0},
+          "found": {"type": "integer", "minimum": 0},
+          "entries": {"type": "array", "items": {"$ref": "#/components/schemas/MediaResolveEntry"}}
+        },
+        "required": ["requested", "found", "entries"]
       },
       "Problem": {
         "type": "object",

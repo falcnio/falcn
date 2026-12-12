@@ -1,17 +1,51 @@
 # Implementation progress
 
-Updated: 2026-12-11 (Asia/Tashkent). Requirements source:
+Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
 [`lochin-project-plan.md`](../lochin-project-plan.md), v0.2 with the approved single-account amendment.
 
 ## Current checkpoint
 
-**Phase 0 — bounded source validation; single-account Spike A baseline accepted.**
+**Phase 0 engineering-complete, exit pending owner/counsel + sized-hardware
+certification (2026-12-12 Lane 5 closeout; see
+[assessment addendum](verification/2026-12-11-phase0-assessment.md));
+Phase 1 platform v0 merged (PRs #19–#21); completeness planner + resale-sweep
+cores added 2026-12-11. Live ingestion, production pollers/backfill and full
+Phase 0 exit remain open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
 Spike A baseline for current planning. Use one dedicated account/session and a
 shared configured 1-rps development cap; additional accounts are not a blocker.
 Production capacity and secure persistent session custody remain open. See
 [ADR 0025](decisions/0025-single-account-telegram-budget.md). Older checkpoint
 requirements below are historical where superseded by this explicit amendment.
+
+Current state (2026-12-11): Phase 0 exit is assessed partially met, not
+exited ([assessment](verification/2026-12-11-phase0-assessment.md)): the
+measurable-by-code spike gates have evidence, while counsel sign-off,
+partner agreements, sustained/production-scale measurements, a Telegram P2P
+contract source and deployment proof remain owner/operator work.
+2026-12-12 Lane 5 addendum: legal drafts exist in `docs/legal/` (counsel
+review pending — see [legal checklist](legal-checklist.md)), Chill Flame
+on-chain share is measured (12.92%), and parallel-lane finishes (Lane 1
+custody/session hardening, Lane 2 Spike B evidence, Lane 3 hotlink API,
+Lane 4 filterbench race fix) are integration-verified 2026-12-12:
+`go vet ./...` + `go test -count=1 ./...` pass and the pinned-venv
+Python contract suite runs 227 tests OK (1 skipped). On top of
+that foundation the Phase 1 platform v0 is merged: durable event log
+(migration 003), catalog/items/listings/names projector, Postgres-backed
+collections/items/search/batchGet/history/attributes and username/+888 read
+APIs (18 OpenAPI paths), coverage from projected state, env-gated API-key
+auth with in-memory rate limiting, daily snapshot statistics CLI and the
+embedded web shell. `live_ingestion` and `media_mirroring` remain false.
+The newest slices are the pure completeness planner (§6.9) and resale-sweep
+orchestration (§6.2.3) in [ADR 0039](decisions/0039-completeness-planner-resale-sweep.md);
+the persistent scheduler that enqueues their work and the live adapters
+behind them are the next build steps. Spike C (media) and the bitmap side
+of Spike D were completed 2026-12-12 (see the final checkpoint below):
+hotlink MediaSource API shipped, compact prototype verified at 12M/50M on
+the dedicated server; Typesense 12M certification remains open (harness
+retry-ready, host contention documented in the external-completion doc). The narrative below is the historical
+checkpoint record in order; present-tense claims there are superseded by
+this paragraph and the final sections where they conflict.
 
 The first executable foundation was published and merged through
 [PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
@@ -25,7 +59,8 @@ provider-run membership getters. Release-auction public aggregate contracts and
 Fragment username/+888 purchase contracts have synthetic replay; live compatibility
 for those methods is unmeasured.
 An offline broker-side owner encryption/redaction boundary is now implemented;
-durable key custody, authenticated sidecar and live privacy integration remain open.
+durable key custody (file store + loopback broker, ADR 0038) is implemented,
+and live privacy integration remains open.
 The subsequent crypto-news review raised Go to 1.26.11, added a known-vulnerability
 CI check and verified a TLS 1.3 source transport with local hybrid negotiation.
 Indexed fixed-price contract facts now have typed source projection and four
@@ -73,7 +108,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Identifier shape | Observed gift prefixes and case, username/number normalization; upstream issuance policy is not guessed | §7.2 |
 | Event identity and metadata | Unambiguous SHA-256 identity, distinct finality transitions, sequence metadata, internal-event visibility; no generic raw payload or durable log yet | §7.7, §12.2 |
 | Freshness and coverage math | Explicit unknown state; threshold tests; distinct in-supply items; null ratio for empty universe; no live completeness scheduler | §6.9, §13.5 |
-| HTTP gateway and OpenAPI | Six implemented routes with GET/HEAD, standard problems, request IDs, conditional schema GET, graceful shutdown; readiness/coverage remain 503 without a source | §11 |
+| HTTP gateway and OpenAPI | 18 implemented paths (health/status/coverage/schema/metrics, collections/items/search/batchGet/history/attributes, usernames/numbers, embedded web shell) with standard problems, request IDs, conditional schema GET, graceful shutdown; data routes remain 503 without a database source; env-gated API-key auth v0 | §11 |
 | Storage baseline | Collections, attributes, items, listings, names, media metadata, encrypted-subject boundary and projection checkpoints; exact USD units and integrity constraints | §7.5, §8.8, §16 |
 | Local/test platform | Gateway, PostgreSQL 16, Redis, Typesense, ClickHouse, Redpanda; loopback ports and resource caps | §15.1 |
 | Tests and CI configuration | Go unit/concurrency checks, real HTTP/OpenAPI contract tests, rollback-only SQL checks; Windows/Linux CI and full-platform job prepared | §18 |
@@ -88,7 +123,7 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Observed gift membership | One Telegram gift bound to its NFT/parent and provider-run TEP-62 getters at a requested height; no cryptographic proof or coverage denominator | §6.3.2–6.3.4 |
 | Release-auction aggregates | Separate constructor pin/watch, bounded opt-in capture, closed Python/Go/JSON contracts and three synthetic replay variants; no live auction sample | §6.2.1, §6.5, §16 |
 | Fragment purchase facts | Constructor-checked request/response selection, closed Python/Go/JSON contracts, exact fiat/source crypto units and three offline synthetic fixtures; no live capture or profile linkage | §6.2.1, §6.6, §7.2–7.3, §16 |
-| Private owner boundary | Typed owner-only identity, AES-GCM/AAD storage envelope, external custody/lease/quota contract, default redaction and synthetic rotation/deletion tests; no durable store, sidecar or live source | §8.8, §15.6, §16 |
+| Private owner boundary | Typed owner-only identity, AES-GCM/AAD storage envelope, external custody/lease/quota contract, default redaction and synthetic rotation/deletion tests; durable file store + loopback broker sidecar added later (ADR 0038); no live source | §8.8, §15.6, §16 |
 | Indexed fixed-price facts | Bound contract/NFT lookup, exact source integer price, nullable state, privacy projection and four synthetic capture/replay cases; no ABI approval, sold outcome, currency conversion, finality or event writes | §6.3, §7.3, §7.7, §16, §18 |
 | Indexed auction facts | Bound Getgems lookup, exact bid strings, independent nullable end/cancel flags, private-field rejection and six synthetic replay variants; no bidder identities, winners, settlements, ABI approval or live compatibility | §6.3, §6.5, §7.3, §7.7, §16, §18 |
 | Indexed telemint facts | NFT-as-auction/name/type binding, canonical public identifiers, exact bid/timestamp strings, privacy projection and six synthetic replays; no bidder/profile links, lifecycle outcome, collection authority, deployed ABI approval or live compatibility | §6.3, §6.6, §7.2–7.3, §16, §18 |
@@ -100,10 +135,13 @@ operations/testing/roadmap (§15, §17, §18, §20). Continue this checkpoint wo
 | Cross-provider NFT facts | At most two bound indexed reads, exact labelled uint256/int64 domains, nine synthetic cases and one partial gift match; no owner/metadata, shared block, coverage or chain proof | §6.3.1–6.3.4, §7.2/§7.7, §16, §18 |
 | TonAPI full NFT getter | One fixed read-only call, exact uint256/index-parent agreement, seven synthetic states and one recorded match; owner/content/enrichment excluded, no common block, proof or general fallback | §6.3, §7.2/§7.7, §16, §18 |
 
-Offers, durable auction state/events, sales, partner tables, production source adapters, complete event payloads,
-full upstream method coverage, search, API authentication/rate limits, web surfaces, snapshots,
-media processing and durable key custody/live privacy integration are still future work. The storage
-baseline and event metadata are not the complete canonical model.
+Remaining future work at this header's date: production pollers/backfill and the
+persistent scheduler, durable auction/sale/offer state and partner tables,
+full upstream method coverage, Typesense/Hot Index search engines, Memory
+snapshots with `as_of`, media processing/mirroring and live privacy
+integration. (Typed payloads, the durable log, projections, search v0, auth
+v0, web v0, snapshot statistics and durable custody listed as future work in
+earlier checkpoints are now built; see the sections below.)
 
 ## Server testing
 
@@ -1742,3 +1780,153 @@ See the [decision records](decisions/0001-foundation.md).
   facet/floor read models at universe scale, and deployment operations.
   Those remain Phase 1/2 operational work; the platform code paths are
   exercised end-to-end (eventstore → projector → API) on disposable DBs.
+- PR #21 (web auth fix, `7354c10`) merged after this checkpoint was written;
+  `main` is at `343270b` with a clean tree. The header and README were
+  reconciled to this merged reality in the next slice (earlier present-tense
+  claims in historical sections remain as records, superseded where noted).
+
+## Completeness planner and resale sweep checkpoint — 2026-12-11
+
+- Continued in plan order (§6.2.3 polling loops, §6.9 completeness engine,
+  §6.10 scheduler priorities; ADR 0025 single-account 1-rps basis unchanged).
+  Reread those sections before and after the slice. Original plan and applied
+  migrations are unchanged; no live source, credential, session or personal
+  data is involved. See [ADR 0039](decisions/0039-completeness-planner-resale-sweep.md).
+- Added `libs/completeness`: pure §6.9 planning over one snapshot. Newly
+  issued numbers (above `PreviousIssued`) are P1_MINT, remaining gaps
+  P2_BACKFILL, output bounded by the pass limit and ordered mint-first.
+  Null denominators are skipped (`denominator_unavailable`), never counted
+  as zero gaps; slugs are formed only from an observed prefix via
+  `ids.GiftSlugFor`. `STARGIFT_SLUG_INVALID` attempts follow 1 min / 10 min /
+  (3rd failure) 1 h delays and then become COVERAGE_GAP incidents (recorded
+  interpretation in ADR 0039); observed items supersede absent records.
+  Gap totals are computed from gap intervals, so they reconcile with
+  `/v1/coverage` without iterating issued supply.
+- Added `libs/resalepoll`: one §6.2.3 resale sweep over a paged `Source`
+  (the production Python Telethon adapter remains the future implementer;
+  this package owns no session or I/O). It accumulates the trailing
+  consecutive-unchanged run across pages (early termination must not be
+  anchored at the sweep head, where new items sit) and diffs via
+  `listingdiff`: partial sweeps never emit removals, complete sweeps may.
+  Wrong-gift/market scope, non-advancing offsets and page overruns fail
+  closed. This is the first production caller of the listing-diff logic;
+  `listingdiff.UnchangedRun` (page-leading semantics) is unchanged.
+- Reconciled README and this file's header/table present-tense claims with
+  merged PRs #19–#21 (18 OpenAPI paths, database wiring, API-key v0, durable
+  custody). Historical checkpoint sections below the header are preserved.
+- Verification (local Windows, Go 1.26.12): `gofmt -l` clean, `go vet ./...`,
+  `go test -count=1 -cover ./...` all pass — new packages
+  completeness 93.8% and resalepoll 96.6% statement coverage — and all 210
+  Python contracts pass. The race detector still cannot run on this
+  workstation (no C compiler); Linux CI/server race coverage is unchanged.
+  No server/Docker re-verification was run for this slice; no migration,
+  public route or gateway behavior changed.
+- Explicitly deferred: the persistent scheduler (snapshot/attempt storage,
+  enqueueing, leader election), a streaming DB snapshot loader for
+  universe scale, the Python `ResalePage` adapter and catalog/delisting/
+  item-refresh loops that call these cores, and any live probing. Phase 0
+  exit and Spikes B/E remainders stay open as assessed.
+- Next in plan order: wire the cores to their adapters — Python resale-page
+  source behind the existing pacing/session boundaries, then a scheduler
+  pass that plans gaps (P2) and drives mint probing (P1) within the
+  single-account budget — before any live backfill claim.
+
+## Spike C + D completion checkpoint — 2026-12-12
+
+- Owner direction: finish Spike C (media) and Spike D (filters) completely,
+  via four parallel subagents with disjoint file ownership; main agent
+  integrated and verified. Owner correction applied mid-run: no high-load
+  benchmarks on the local laptop — all 12M/50M/load work ran on the
+  dedicated test server only (light unit tests and ≤1M sanity locally).
+  Subagents made no commits. Reread §9.6/§9.10, §10 and §20.2 (Spikes C/D)
+  before/after. Plan and applied migrations unchanged.
+- **Spike C code**: hotlink-mode MediaSource surface shipped in the gateway —
+  `GET /v1/items/{slug}/media` (bare MediaHotlink, existence via ItemSource,
+  503 no-source / 404 unknown) and `POST /v1/media:resolve` (batchGet-aligned:
+  1..500 slugs, aligned nulls for unknown/invalid-format entries, duplicates
+  preserved, `Lochin-Index-Seq` header). URL construction only via the
+  existing `hotlinkMedia` (lowercase slug, `.webp`/`.lottie.json`); no artwork
+  fetched, mirrored or transformed. Auth inherited from `authorize` (no
+  exemption added). OpenAPI paths and `MediaResolveEntry`/`MediaResolveResult`
+  schemas added; ADR 0035 completion note appended.
+- **Spike C evidence**: `ops/media_bench/` — synthetic-only (procedurally
+  generated Pillow frames in §10.2 layer order; no Telegram artwork
+  downloaded, retained or committed) full-180-frame measurements at
+  128/256/512: animated WebP medians 0.32 s / 1.13 s / 5.20 s
+  (139,092 B / 349,894 B / 786,986 B), poster WebP 1,100–7,720 B; offline
+  hotlink-URL verifier 22/22 against `hotlinkMedia` and the recorded
+  ChillFlame-337 facts. Completion addendum appended to the Spike C evidence
+  (pure append): §20.2 checklist verdict, BGRA-unpremultiply production
+  requirement, single-gift sufficiency assessment. WebM/rlottie figures
+  remain the server probe's (no ffmpeg/rlottie on this workstation);
+  licensing, mirror mode and MTProto component fetching remain Spike E /
+  Phase 3 after rights.
+- **Spike D bitmap code**: `libs/filterbench` rebuilt compact — interned
+  strings, dictionary-coded columns (`Items == nil` in compact mode),
+  skippable slug index, counting-sort owner postings, in-process
+  `GenerateSynthetic` (distribution-equivalent to `generate.py`, different
+  RNG stream), mutation API (`ApplyMutations`/`UpdatePrice`/`SetListed`/
+  `RebuildPriceOrder`; single-writer between phases, documented against the
+  §9.6 delta/epoch design), additive `LoadWithOptions`/`Builder` with all
+  existing exports preserved. `bitmap-bench` gained additive
+  `-synthetic-count/-seed/-skip-slug-index/-workers/-mutate` flags; the
+  historical `-file` suite is unchanged when unused. Seeded brute-force
+  property test added (400 items × 300 trials vs naive scan, plus
+  mutation/distribution/concurrency tests).
+- **Spike D bitmap server numbers** (dedicated server, 2 CPU / 7.6 GiB,
+  seed 20261211, nearest-rank; full tables and caveats in the
+  local-completion doc): 12M build 18.4 s, heap 1,139 MB; facet
+  p50 27.5 / p99 86.4 ms, floors p50 3.1 ms, cross-attribute
+  p50 6.7 / p99 24.4 ms, slug-prefix p50 6.8 ms; 4-worker concurrency
+  55.8 aggregate rps (2-core saturation); 100k mutation batch 21.9M/s
+  apply-only, 111,793/s inclusive of price-order rebuild. 50M (slug index
+  skipped, Q4 not measured): build 27.6 s, heap 2,637 MB; facet
+  p50 112.7 / p99 254.3 ms (above the NFR-01 p99 tail at 50M on this
+  undersized box and plain-bitset prototype; within budget at today's 12M
+  scale), floors p50 12.8 ms, cross-attribute p50 26.4 / p99 116.4 ms;
+  mutation inclusive 19,133/s. Plain bitsets (no Roaring), shared 20-model
+  vocabulary, no delta/epochs/persistence/replication — prototype evidence,
+  not a production Hot Index, sustained-stream evidence, or load
+  certification.
+- **Spike D external**: `ops/bench_typesense.py` fixed (true nearest-rank
+  percentiles, streamed raw-NDJSON import with expected-document
+  verification and clean JSON failures, idempotent-only bounded retries,
+  dual Q4 token-vs-true-prefix reporting, parameterized concurrency probe,
+  `--collection` for fresh retry names); `ops/bench_clickhouse.sh` fixed
+  (nearest-rank fields, timeouts/bounded SELECT retries, expected-count
+  abort, FAILED-group reporting; a `read -ra` truncation bug was caught by
+  stub tests and fixed with `mapfile`). Both verified offline against local
+  stubs (no Docker on the workstation; no local heavy runs). Server
+  attempts: attempt 1 stopped at SSH preflight (wrong key candidate
+  rejected, no spraying); attempt 2 probe passes with the documented
+  external key (`Downloads\lochin-test.pem`, existence-only checks; host
+  `ip-172-26-2-78`, 6.5 GiB available) but aborted pre-start because a
+  parallel session's `ts-bench-12m` Typesense container (5 GiB cap) was
+  already stalled/spinning on the 2-CPU host (frozen I/O counters, health
+  timeouts at 7/12/16 min uptime) — nothing created, synced, started or
+  stopped by this attempt, no volume touched. Exact retry commands
+  (fresh `--collection`, cleanup without `-v`) are recorded in the
+  external-completion doc. ADR 0030's gate decision is unchanged.
+- **Verification (main agent, workstation, light only)**: `gofmt -l` clean
+  on touched Go packages; `go vet ./...` clean; `go test -count=1 ./...`
+  all pass (including new media handler and filterbench property tests);
+  Python contract suite 218 tests OK, including OpenAPI validation of the
+  new media paths. Server-side `go test -race` for filterbench passed
+  during the bitmap run (Go 1.26.11, temp dir deleted after). No production
+  SLO, load certification, or Phase 0 exit is claimed from these numbers.
+- **Deferred / remains open**: media licensing, mirror mode and MTProto
+  component fetching (Phase 3 after Spike E rights); Typesense 12M
+  certification (needs the host free of the parallel stalled bench
+  container, then the recorded commands; sized hardware for certification);
+  500/2,000/5,000 rps load certification with a separate load generator;
+  sustained mutation-stream evidence (§9.10) and production Hot Index
+  mechanisms (Roaring, delta/epochs/compaction, checkpoint/replication);
+  ClickHouse 12M reference run.
+- Unrelated concurrent dirty-tree work (toncenter/onchain-share/legal/
+  session slices from parallel sessions) was preserved untouched;
+  verification above ran over the whole tree. Nothing was committed by
+  this checkpoint.
+- Next in plan order: unchanged — wire completeness/resalepoll cores to
+  adapters (Python resale-page source, persistent scheduler) before any
+  live backfill claim; Spike D external certification when the test server
+  is free and appropriately sized.

@@ -26,3 +26,16 @@ KMS integration remains future work), no backup/restore drill has been run,
 and session-string custody for Telegram sessions uses this same broker
 boundary only after live-integration review — no persisted Telegram session
 exists yet. Legal/privacy sign-off (Spike E) remains open.
+
+Addendum 2026-12-12 (Phase 0 closeout, integration-verified): the
+`X-Custody-Token` is no longer optional. The broker fails closed at
+startup without a `LOCHIN_CUSTODY_TOKEN` of at least 32 characters (no
+surrounding whitespace) and `authorized()` returns false when no token
+digest is configured; `/v1/session/project` requires it like every
+endpoint. The Python session store was hardened in the same pass
+(random-named `O_EXCL` 0600 envelope file, parent dir tightened to 0700
+with loud failure, loopback-pinned no-redirect/no-proxy opener,
+mandatory token). Verified by `go test ./...` and
+`tests/contract/test_tg_session_store.py` (13 OK, 1 skipped — the POSIX
+mode test needs a Linux run for evidence). Cloud KMS and the
+backup/restore drill remain open operator actions above.

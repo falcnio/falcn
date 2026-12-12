@@ -2,6 +2,8 @@
 // process that holds key material. It binds loopback only, stores wrapped
 // per-subject DEKs on disk, and exposes typed protect/project/forget
 // operations for the owner-identity boundary. Workers never see keys.
+// Startup fails closed without a LOCHIN_CUSTODY_TOKEN of at least 32
+// characters; every endpoint, including session reveal, requires it.
 package main
 
 import (
@@ -58,9 +60,23 @@ type server struct {
 	logger *slog.Logger
 }
 
+// minCustodyTokenLen is the minimum LOCHIN_CUSTODY_TOKEN length. The
+// broker refuses to start with a missing or weaker token.
+const minCustodyTokenLen = 32
+
+func tokenDigest(value string) ([32]byte, error) {
+	var digest [32]byte
+	if len(value) < minCustodyTokenLen || strings.TrimSpace(value) != value {
+		return digest, errors.New("custody token must be at least 32 characters with no surrounding whitespace")
+	}
+	return sha256.Sum256([]byte(value)), nil
+}
+
+// authorized fails closed: a server without a configured token digest
+// (misconfiguration; main refuses to start one) rejects every request.
 func (s *server) authorized(r *http.Request) bool {
-	if !s.hasTok {
-		return true
+	if s == nil || !s.hasTok {
+		return false
 	}
 	digest := sha256.Sum256([]byte(r.Header.Get("X-Custody-Token")))
 	return subtle.ConstantTimeCompare(digest[:], s.token[:]) == 1
@@ -141,6 +157,62 @@ func (s *server) project(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, view)
 }
 
+type sessionProtectRequest struct {
+	Binding       bindingWire `json:"binding"`
+	SessionString string      `json:"session_string"`
+}
+
+type sessionProjectRequest struct {
+	Binding  bindingWire     `json:"binding"`
+	Envelope json.RawMessage `json:"envelope"`
+}
+
+func (s *server) sessionProtect(w http.ResponseWriter, r *http.Request) {
+	if !s.authorized(r) {
+		writeProblem(w, 401, "UNAUTHORIZED")
+		return
+	}
+	var req sessionProtectRequest
+	if !decodeStrict(w, r, &req, []string{"binding", "session_string"}, nil) {
+		return
+	}
+	secret, err := privacy.NewTelegramSessionSecret(req.SessionString)
+	if err != nil {
+		writeProblem(w, 400, "VALIDATION_FAILED")
+		return
+	}
+	envelope, err := s.broker.ProtectTelegramSession(r.Context(), req.Binding.binding(), secret)
+	if err != nil {
+		writeProblem(w, 503, "UNAVAILABLE")
+		return
+	}
+	writeJSON(w, 200, envelope)
+}
+
+func (s *server) sessionProject(w http.ResponseWriter, r *http.Request) {
+	if !s.authorized(r) {
+		writeProblem(w, 401, "UNAUTHORIZED")
+		return
+	}
+	var req sessionProjectRequest
+	if !decodeStrict(w, r, &req, []string{"binding", "envelope"}, nil) {
+		return
+	}
+	var envelope privacy.Envelope
+	if err := json.Unmarshal(req.Envelope, &envelope); err != nil {
+		writeProblem(w, 400, "VALIDATION_FAILED")
+		return
+	}
+	secret, err := s.broker.ProjectTelegramSession(r.Context(), req.Binding.binding(), envelope)
+	if err != nil {
+		writeProblem(w, 503, "UNAVAILABLE")
+		return
+	}
+	// The session string crosses only this loopback, token-checked
+	// boundary into the worker's memory. Never log it.
+	writeJSON(w, 200, map[string]string{"session_string": secret.Reveal()})
+}
+
 func (s *server) forget(w http.ResponseWriter, r *http.Request) {
 	if !s.authorized(r) {
 		writeProblem(w, 401, "UNAUTHORIZED")
@@ -195,6 +267,11 @@ func main() {
 	if addr == "" {
 		addr = "127.0.0.1:8091"
 	}
+	token, err := tokenDigest(os.Getenv("LOCHIN_CUSTODY_TOKEN"))
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "custody broker requires LOCHIN_CUSTODY_TOKEN set to at least 32 characters (no surrounding whitespace)")
+		os.Exit(2)
+	}
 	if keyFile == "" || dir == "" || !isLoopback(addr) {
 		fmt.Fprintln(os.Stderr, "custody broker requires LOCHIN_CUSTODY_KEY_FILE, LOCHIN_CUSTODY_DIR and a loopback LOCHIN_HTTP_ADDR")
 		os.Exit(2)
@@ -214,14 +291,12 @@ func main() {
 		logger.Error("custody broker unavailable")
 		os.Exit(1)
 	}
-	s := &server{broker: broker, logger: logger}
-	if token := os.Getenv("LOCHIN_CUSTODY_TOKEN"); token != "" {
-		s.token = sha256.Sum256([]byte(token))
-		s.hasTok = true
-	}
+	s := &server{broker: broker, token: token, hasTok: true, logger: logger}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /v1/protect", s.protect)
 	mux.HandleFunc("POST /v1/project", s.project)
+	mux.HandleFunc("POST /v1/session/protect", s.sessionProtect)
+	mux.HandleFunc("POST /v1/session/project", s.sessionProject)
 	mux.HandleFunc("POST /v1/forget", s.forget)
 	server := &http.Server{
 		Addr: addr, Handler: mux,

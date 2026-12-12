@@ -1,0 +1,9 @@
+bench_clickhouse project=lochin-testing reps=50 timeout_s=300 import_timeout_s=1800 query_retries=1
+NOTE per-rep docker-exec overhead included; nearest-rank percentiles; Q4 LIKE = true slug string-prefix (Typesense token semantics differ)
+documents=12000000
+top_collection=0
+q1_facet_browse reps=50 samples=50 errors=0 mean_ms=2238 best_ms=1037 p50_ms=1839 p95_ms=4161 p99_ms=4979
+q1_floors reps=50 samples=50 errors=0 mean_ms=979 best_ms=559 p50_ms=820 p95_ms=1857 p99_ms=2124
+q2_cross_top50 reps=50 samples=50 errors=0 mean_ms=1289 best_ms=732 p50_ms=1149 p95_ms=2779 p99_ms=3121
+q3_owner reps=50 samples=50 errors=0 mean_ms=935 best_ms=513 p50_ms=738 p95_ms=2008 p99_ms=2224
+q4_slug_prefix reps=50 samples=50 errors=0 mean_ms=945 best_ms=499 p50_ms=793 p95_ms=1834 p99_ms=2073

@@ -1,8 +1,9 @@
 # Dedicated Ubuntu test server
 
-The user authorized `ubuntu@63.185.87.94` for Docker and project testing on
-2026-12-03. On 2026-12-11 that host was unreachable (ping/TCP 22 timeouts)
-and the owner supplied `ubuntu@18.192.122.16` as the current test server,
+The owner authorized a dedicated Ubuntu test server for Docker and project
+testing on 2026-12-03. On 2026-12-11 the originally authorized host was
+unreachable (ping/TCP 22 timeouts) and the owner supplied
+`ubuntu@18.192.122.16` as the current test server,
 verified the same day (see
 [the verification record](../docs/verification/2026-12-11-app-server-verification.md)).
 Source directory: `/home/ubuntu/lochin-testing`.
@@ -38,7 +39,7 @@ All service ports bind to server loopback, including the gateway. To inspect it
 from a workstation, use an SSH tunnel:
 
 ```sh
-ssh -i <path-to-private-key> -N -L 18080:127.0.0.1:8080 ubuntu@63.185.87.94
+ssh -o StrictHostKeyChecking=yes -i <path-to-private-key> -N -L 18080:127.0.0.1:8080 ubuntu@18.192.122.16
 ```
 
 Then open `http://127.0.0.1:18080/v1/status`. This is an isolated test foundation,
@@ -63,7 +64,7 @@ verification use an appropriately maintained hybrid-capable client and retain
 known-host checking. A scoped Windows command is:
 
 ```powershell
-& 'C:\Program Files\Git\usr\bin\ssh.exe' -i <external-owner-only-key> -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=C:/Users/hamro/.ssh/known_hosts -o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com ubuntu@63.185.87.94
+& 'C:\Program Files\Git\usr\bin\ssh.exe' -i <external-owner-only-key> -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=C:/Users/hamro/.ssh/known_hosts -o KexAlgorithms=mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com ubuntu@18.192.122.16
 ```
 
 Use the corresponding Git `scp.exe` with the same options for source packages.

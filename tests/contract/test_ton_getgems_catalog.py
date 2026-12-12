@@ -18,7 +18,7 @@ spec.loader.exec_module(catalog)
 class GetgemsCatalogContracts(unittest.TestCase):
     def test_pinned_files_and_contract_hashes_verify_offline(self):
         result = catalog.verify()
-        self.assertEqual((result["file_count"], result["contract_count"], result["code_hash_count"]), (3, 12, 12))
+        self.assertEqual((result["file_count"], result["contract_count"], result["code_hash_count"]), (5, 12, 12))
         self.assertIs(result["deployment_verified"], False)
 
     def test_tampered_or_missing_reference_files_are_rejected(self):
@@ -71,6 +71,25 @@ class GetgemsCatalogContracts(unittest.TestCase):
         code_hash = bundle["snapshot"]["code"]["snapshot"]["account_code"]["code"]["code_hash"]
         self.assertEqual(code_hash, wanted)
         self.assertEqual(bundle["facts"]["outcome"], bundle["snapshot"]["getter"]["state"]["sold_at"] and "sold" or "cancelled")
+        self.assertIs(bundle["facts"]["deployment_verified"], False)
+
+    def test_recorded_getgems_auction_capture_validates_and_matches_pin(self):
+        schema = json.loads((ROOT / "api/schemas/ton-getgems-auction-capture.schema.json").read_text())
+        Draft202012Validator.check_schema(schema)
+        bundle = json.loads((ROOT / "tests/recorded/ton-getgems-auction/2026-12-11-auction-v3r3.json").read_text())
+        Draft202012Validator(schema).validate(bundle)
+        pin = json.loads((ROOT / "api/upstream/ton-getgems/pin.json").read_text())
+        wanted = next(e["code_hashes"][0] for e in pin["contracts"] if e["name"] == "GetgemsNftAuctionV3R3")
+        code_hash = bundle["snapshot"]["code"]["snapshot"]["account_code"]["code"]["code_hash"]
+        self.assertEqual(code_hash, wanted)
+        state = bundle["snapshot"]["getter"]["state"]
+        self.assertIs(state["is_broken_state"], None)
+        self.assertIs(state["public_key_native"], None)
+        expected = ("cancelled" if state["end"] and state["is_canceled"]
+                    else "ended_with_bid" if state["end"] and state["last_bid_native"] not in (None, "0")
+                    else "active" if state["activated"] and not state["end"]
+                    else "not_activated" if not state["activated"] else "ended_no_bid")
+        self.assertEqual(bundle["facts"]["outcome"], expected)
         self.assertIs(bundle["facts"]["deployment_verified"], False)
 
     def test_recorded_live_code_bundles_validate_and_match_pinned_hashes(self):

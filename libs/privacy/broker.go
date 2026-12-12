@@ -83,11 +83,17 @@ func (b *Broker) Protect(ctx context.Context, binding Binding, identity OwnerIde
 		return Envelope{}, ErrInvalid
 	}
 	defer clear(plain)
+	return b.seal(ctx, binding, plain)
+}
+
+// seal encrypts one typed plaintext under the binding's subject key.
+// Callers own plaintext encoding and clearing; seal never retains it.
+func (b *Broker) seal(ctx context.Context, binding Binding, plain []byte) (Envelope, error) {
 	if cancelled(ctx) || b == nil || b.store == nil {
 		return Envelope{}, ErrUnavailable
 	}
 	var result Envelope
-	err = b.store.WithSealKey(ctx, binding, func(material KeyMaterial) error {
+	err := b.store.WithSealKey(ctx, binding, func(material KeyMaterial) error {
 		defer clear(material.key[:])
 		if cancelled(ctx) {
 			return ErrUnavailable
@@ -111,13 +117,28 @@ func (b *Broker) Protect(ctx context.Context, binding Binding, identity OwnerIde
 }
 
 func (b *Broker) open(ctx context.Context, expected Binding, envelope Envelope) (OwnerIdentity, error) {
-	if expected.Validate() != nil || envelope.validate() != nil || envelope.binding != expected {
-		return OwnerIdentity{}, ErrInvalid
+	plain, err := b.openPlain(ctx, expected, envelope)
+	if err != nil {
+		return OwnerIdentity{}, err
 	}
-	if cancelled(ctx) || b == nil || b.store == nil {
+	defer clear(plain)
+	identity, err := decodeIdentity(plain)
+	if err != nil {
 		return OwnerIdentity{}, ErrUnavailable
 	}
-	var result OwnerIdentity
+	return identity, nil
+}
+
+// openPlain decrypts and returns a copy of the typed plaintext for a
+// binding-matched envelope. Callers decode and clear their copy.
+func (b *Broker) openPlain(ctx context.Context, expected Binding, envelope Envelope) ([]byte, error) {
+	if expected.Validate() != nil || envelope.validate() != nil || envelope.binding != expected {
+		return nil, ErrInvalid
+	}
+	if cancelled(ctx) || b == nil || b.store == nil {
+		return nil, ErrUnavailable
+	}
+	var result []byte
 	err := b.store.WithOpenKey(ctx, expected, envelope.keyRef, func(material KeyMaterial) error {
 		defer clear(material.key[:])
 		if cancelled(ctx) || material.ref != envelope.keyRef {
@@ -132,14 +153,14 @@ func (b *Broker) open(ctx context.Context, expected Binding, envelope Envelope) 
 		if err != nil || cancelled(ctx) {
 			return ErrUnavailable
 		}
-		result, err = decodeIdentity(plain)
-		if err != nil {
-			return ErrUnavailable
-		}
+		// Copy: the deferred clear above still blanks the array
+		// aead.Open returned when this callback returns.
+		result = append([]byte(nil), plain...)
 		return nil
 	})
-	if err != nil || cancelled(ctx) || result.validate() != nil {
-		return OwnerIdentity{}, ErrUnavailable
+	if err != nil || cancelled(ctx) || result == nil {
+		clear(result)
+		return nil, ErrUnavailable
 	}
 	return result, nil
 }

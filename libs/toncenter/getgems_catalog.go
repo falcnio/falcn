@@ -52,7 +52,7 @@ type getgemsPin struct {
 }
 
 // Pin updates require an explicit source review and this compiled digest.
-const getgemsCatalogPinSHA256 = "9620429d452a6b1e9021e812f3f371383040b41fe6cb0ca3f6325794a3c8981a"
+const getgemsCatalogPinSHA256 = "9344bf77e2e7ff850a71e59e0a0df549c466c584468424bdacd82b0b4fe5834e"
 
 // Expected pinned families: name -> {family, upstream types path}. Hashes are
 // pinned in pin.json and cross-checked against info.toml by
@@ -83,7 +83,7 @@ func readGetgemsCatalog(root fs.FS) (map[string]GetgemsReference, error) {
 		return nil, ErrInvalid
 	}
 	var pin getgemsPin
-	if sources.DecodeObject(data, &pin, []string{"schema_version", "repository", "revision", "retrieved_at", "files", "contracts", "scope", "deployment_verified"}, nil) != nil || pin.SchemaVersion != 1 || pin.Repository != "https://github.com/ton-blockchain/abis" || pin.Scope != "catalog-reference-only" || pin.DeploymentVerified || pin.RetrievedAt.IsZero() || pin.RetrievedAt.Location() != time.UTC || len(pin.Revision) != 40 || len(pin.Files) != 3 || len(pin.Contracts) != len(expectedGetgemsContracts) {
+	if sources.DecodeObject(data, &pin, []string{"schema_version", "repository", "revision", "retrieved_at", "files", "contracts", "scope", "deployment_verified"}, nil) != nil || pin.SchemaVersion != 1 || pin.Repository != "https://github.com/ton-blockchain/abis" || pin.Scope != "catalog-reference-only" || pin.DeploymentVerified || pin.RetrievedAt.IsZero() || pin.RetrievedAt.Location() != time.UTC || len(pin.Revision) != 40 || len(pin.Files) != 5 || len(pin.Contracts) != len(expectedGetgemsContracts) {
 		return nil, ErrInvalid
 	}
 	revision, err := hex.DecodeString(pin.Revision)
@@ -94,6 +94,8 @@ func readGetgemsCatalog(root fs.FS) (map[string]GetgemsReference, error) {
 		"info.toml":   "data/getgems/info.toml",
 		"LICENSE.txt": "LICENSE",
 		"getgems_nft_fixprice_sale_v4r1.types.tolk": "data/getgems/getgems_nft_fixprice_sale_v4r1/types/getgems_nft_fixprice_sale_v4r1.types.tolk",
+		"getgems_nft_auction_v3r3.types.tolk":       "data/getgems/getgems_nft_auction_v3r3/types/getgems_nft_auction_v3r3.types.tolk",
+		"getgems_nft_auction_v4r1.types.tolk":       "data/getgems/getgems_nft_auction_v4r1/types/getgems_nft_auction_v4r1.types.tolk",
 	}
 	digests := make(map[string]string)
 	for _, file := range pin.Files {

@@ -13,10 +13,12 @@ import (
 	"github.com/lochin-app/lochin/libs/money"
 )
 
-// resolvePriceCurrency returns the single currency basis and its projected
-// ID for a price sort. An explicit SortCurrency wins; otherwise a single
-// listing.currency filter under AND clauses is derived. Anything else is a
-// validation error rather than a cross-currency comparison.
+// resolvePriceCurrency returns the single currency basis and, for native
+// bases, its projected listings.currency ID for a price sort. An explicit
+// SortCurrency wins; otherwise a single listing.currency filter under AND
+// clauses is derived. Anything else is a validation error rather than a
+// cross-currency comparison. The USD basis has no native currency ID: it
+// returns ("USD", 0, nil) and sorts by listings.price_usd_micro instead.
 func resolvePriceCurrency(q SearchQuery) (string, int, error) {
 	currency := q.SortCurrency
 	if currency == "" {
@@ -26,11 +28,14 @@ func resolvePriceCurrency(q SearchQuery) (string, int, error) {
 		}
 		currency = derived
 	} else {
-		normalized, err := normalizeSortCurrency(currency)
+		normalized, err := normalizePriceSortCurrency(currency)
 		if err != nil {
 			return "", 0, err
 		}
 		currency = normalized
+	}
+	if currency == "USD" {
+		return "USD", 0, nil
 	}
 	id, ok := currencyIDByName(currency)
 	if !ok {
@@ -50,12 +55,14 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 
 	priceSort := q.SortField == "price"
 	currencyID := 0
+	usdSort := false
 	if priceSort {
-		_, id, err := resolvePriceCurrency(q)
+		currency, id, err := resolvePriceCurrency(q)
 		if err != nil {
 			return SearchResult{}, err
 		}
 		currencyID = id
+		usdSort = currency == "USD"
 	}
 
 	// One repeatable-read snapshot for checkpoint, total, page and facets
@@ -94,12 +101,15 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	}
 
 	// Total must use the same population as the page. A price-sorted page
-	// excludes items with no listing in the sort currency (best.p IS NOT
-	// NULL), so the total applies the identical EXISTS filter instead of
-	// counting every item matching the where clause.
+	// excludes items with no listing in the sort basis (best.p IS NOT
+	// NULL; for USD, no listing with a projected price_usd_micro), so the
+	// total applies the identical EXISTS filter instead of counting every
+	// item matching the where clause.
 	currencyPlaceholder := ""
 	totalWhere := where
-	if priceSort {
+	if priceSort && usdSort {
+		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.price_usd_micro IS NOT NULL)"
+	} else if priceSort {
 		params = append(params, currencyID)
 		currencyPlaceholder = "$" + strconv.Itoa(len(params))
 		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.currency=" + currencyPlaceholder + ")"
@@ -116,7 +126,14 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 		itemsWhere = where + " AND " + cursorClause
 	}
 	extraJoin := ""
-	if priceSort {
+	if priceSort && usdSort {
+		// USD basis: cheapest projected USD price across active listings
+		// of ANY native currency; listings without a USD price (NULL)
+		// contribute nothing, so items with none are excluded from the
+		// page exactly as items without the native sort currency are.
+		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_usd_micro) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1 AND l0.price_usd_micro IS NOT NULL) best ON true`
+		itemsWhere = "(" + itemsWhere + ") AND best.p IS NOT NULL"
+	} else if priceSort {
 		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_native) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1 AND l0.currency=` + currencyPlaceholder + `) best ON true`
 		itemsWhere = "(" + itemsWhere + ") AND best.p IS NOT NULL"
 	}

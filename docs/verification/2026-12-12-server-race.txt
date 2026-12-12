@@ -1,0 +1,36 @@
+[race] 05:24:15 go version: go version go1.26.12 linux/amd64
+[race] vet OK
+?   	github.com/lochin-app/lochin/api	[no test files]
+ok  	github.com/lochin-app/lochin/libs/completeness	1.023s
+ok  	github.com/lochin-app/lochin/libs/coverage	1.025s
+ok  	github.com/lochin-app/lochin/libs/events	1.044s
+ok  	github.com/lochin-app/lochin/libs/eventstore	1.024s
+ok  	github.com/lochin-app/lochin/libs/filterbench	2.034s
+ok  	github.com/lochin-app/lochin/libs/freshness	1.020s
+ok  	github.com/lochin-app/lochin/libs/ids	1.020s
+ok  	github.com/lochin-app/lochin/libs/listingdiff	1.035s
+ok  	github.com/lochin-app/lochin/libs/money	1.027s
+ok  	github.com/lochin-app/lochin/libs/normalize	1.184s
+ok  	github.com/lochin-app/lochin/libs/privacy	1.183s
+ok  	github.com/lochin-app/lochin/libs/projector	1.023s
+ok  	github.com/lochin-app/lochin/libs/resalepoll	1.020s
+ok  	github.com/lochin-app/lochin/libs/snapshotstats	1.024s
+ok  	github.com/lochin-app/lochin/libs/sources	1.455s
+ok  	github.com/lochin-app/lochin/libs/tonapi	1.242s
+ok  	github.com/lochin-app/lochin/libs/toncenter	3.323s
+ok  	github.com/lochin-app/lochin/services/api-gateway	1.106s
+?   	github.com/lochin-app/lochin/services/api-gateway/cmd/gateway	[no test files]
+ok  	github.com/lochin-app/lochin/services/custody/cmd/broker	1.062s
+?   	github.com/lochin-app/lochin/services/filter-bench/cmd/bitmap-bench	[no test files]
+ok  	github.com/lochin-app/lochin/services/migrate	1.028s
+ok  	github.com/lochin-app/lochin/services/migrate/cmd/migrate	1.025s
+ok  	github.com/lochin-app/lochin/services/projector	1.535s
+?   	github.com/lochin-app/lochin/services/projector/cmd/projector	[no test files]
+ok  	github.com/lochin-app/lochin/services/scheduler	1.089s
+ok  	github.com/lochin-app/lochin/services/scheduler/cmd/scheduler	1.098s
+?   	github.com/lochin-app/lochin/services/snapshotter/cmd/snapshot	[no test files]
+ok  	github.com/lochin-app/lochin/services/ton-ingest/cmd/ton-sample	1.298s
+ok  	github.com/lochin-app/lochin/services/ton-ingest/cmd/tonapi-sample	1.061s
+ok  	github.com/lochin-app/lochin/tests/fakes	1.156s
+?   	github.com/lochin-app/lochin/tests/fakes/cmd/source-fixture	[no test files]
+[race] exit=0 05:24:50

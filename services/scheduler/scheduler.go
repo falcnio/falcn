@@ -51,10 +51,9 @@ var (
 
 // Snapshot is one planning input: catalog state for the completeness
 // planner plus the previous active listing sets sweeps diff against.
-// A database-backed loader is a documented follow-up: it needs Lane 4's
-// runner/migrations to read issued supply, known nums and active
-// listings transactionally. This package does not invent that schema;
-// StaticSnapshot and LoadFileSnapshot supply the same shape in memory.
+// StaticSnapshot and LoadFileSnapshot supply the shape in memory;
+// PostgresSnapshotSource (db_snapshot.go) supplies the same shape from
+// projected PostgreSQL state in one read-only snapshot.
 type Snapshot struct {
 	Collections      []completeness.Collection
 	Attempts         []completeness.AbsentAttempt
@@ -159,9 +158,13 @@ func LoadFileSnapshot(data []byte) (StaticSnapshot, error) {
 }
 
 // EventSink receives normalized listing events. Events arrive
-// unsequenced (Seq zero); the Lane 1 pipeline owns sequence assignment
-// and durable append. MemorySink is the in-memory sink for tests and
-// offline runs.
+// unsequenced (Seq zero); the sink owns sequence assignment and durable
+// append (DBEventSink via eventstore.Append, db_sink.go). MemorySink is
+// the in-memory sink for tests and offline runs. A sink may also
+// implement BatchEventSink to receive a task's events in bounded groups
+// with per-event rejection accounting; either way a rejected event is
+// counted in the report and does not abort the task's remaining events
+// (context cancellation excepted).
 type EventSink interface {
 	Emit(ctx context.Context, event events.Event) error
 }
@@ -251,13 +254,23 @@ func (c Config) validate() error {
 // source means sweeps of that kind are not requested for planned
 // collections; a collection with previous active listings but no
 // configured source still fails its task closed (ErrSourceMissing).
+//
+// TONEnumeration, when configured, replaces the price-bearing TON
+// sweep for in-plan or previously-active collections: the task
+// enumerates collection membership (bounded, counts only, no
+// events, PriceAvailable=false) instead of fetching resale pages.
+// That is the live TON mode: prices are unavailable from the
+// enumeration shape, so no listing event is ever fabricated from
+// membership. Configure TON (price-bearing) instead only when a
+// source can serve real priced pages.
 type Deps struct {
-	Snapshots SnapshotSource
-	Telegram  resalepoll.Source // telegram-market resale pages
-	TON       TONSource         // TON-market resale pages (adapters below)
-	Sink      EventSink
-	Limiter   *Limiter // nil: built from Config.MaxRPS
-	Now       func() time.Time
+	Snapshots      SnapshotSource
+	Telegram       resalepoll.Source // telegram-market resale pages
+	TON            TONSource         // TON-market resale pages (adapters below)
+	TONEnumeration TONEnumerationSource
+	Sink           EventSink
+	Limiter        *Limiter // nil: built from Config.MaxRPS
+	Now            func() time.Time
 }
 
 func (d Deps) now() time.Time {
@@ -269,17 +282,34 @@ func (d Deps) now() time.Time {
 
 // TaskReport is the honest outcome of one collection sweep. Status is
 // "ok" only when the sweep ran and its events (possibly none, for an
-// unchanged complete set) were emitted; "failed" carries a safe error.
+// unchanged complete set) were emitted; "failed" carries a safe error;
+// "skipped" is reserved for enumeration tasks whose collection has no
+// explicit mapping (Error carries the reason kind, no fetch ran).
+// Events counts successful emits including sink-side deduplications;
+// Deduped is that subset. SinkRejected/SinkErrors account per-event
+// sink rejections by type and safe kind — a task with any rejection is
+// failed even though its remaining events were still emitted.
+//
+// Enumeration tasks (Kind "ton", Enumeration true) never emit events:
+// Observed/EnumerationObserved count membership facts (NFT addresses
+// with provider indexes), PriceAvailable is an explicit false, and
+// Complete reports source exhaustion within the bounds.
 type TaskReport struct {
-	GiftID   string `json:"gift_id"`
-	Kind     string `json:"kind"` // telegram | ton
-	Priority string `json:"priority"`
-	Status   string `json:"status"` // ok | failed
-	Complete bool   `json:"complete"`
-	Pages    int    `json:"pages"`
-	Observed int    `json:"observed"`
-	Events   int    `json:"events"`
-	Error    string `json:"error,omitempty"`
+	GiftID              string           `json:"gift_id"`
+	Kind                string           `json:"kind"` // telegram | ton
+	Priority            string           `json:"priority"`
+	Status              string           `json:"status"` // ok | failed | skipped
+	Complete            bool             `json:"complete"`
+	Pages               int              `json:"pages"`
+	Observed            int              `json:"observed"`
+	Enumeration         bool             `json:"enumeration,omitempty"`
+	EnumerationObserved int              `json:"enumeration_observed,omitempty"`
+	PriceAvailable      *bool            `json:"price_available,omitempty"`
+	Events              int              `json:"events"`
+	Deduped             int              `json:"deduped,omitempty"`
+	SinkRejected        int              `json:"sink_rejected,omitempty"`
+	SinkErrors          []SinkErrorCount `json:"sink_errors,omitempty"`
+	Error               string           `json:"error,omitempty"`
 }
 
 // Report summarizes one planning+sweep pass. Skipped collections
@@ -295,6 +325,19 @@ type Report struct {
 	Skipped       []completeness.SkippedCollection `json:"skipped"`
 	Tasks         []TaskReport                     `json:"tasks"`
 	EventsEmitted int                              `json:"events_emitted"`
+	// SinkDeduped is the subset of EventsEmitted the sink recognised as
+	// exact re-deliveries. SinkRejected and SinkErrors aggregate the
+	// per-event sink rejections (by event type and safe kind) across
+	// tasks; rejected events are never silently dropped.
+	SinkDeduped  int              `json:"sink_deduped,omitempty"`
+	SinkRejected int              `json:"sink_rejected,omitempty"`
+	SinkErrors   []SinkErrorCount `json:"sink_errors,omitempty"`
+	// EnumerationObserved is the total membership facts observed by
+	// enumeration tasks in this pass; EnumerationSkipped counts
+	// enumeration tasks skipped for a missing collection mapping.
+	// Both are counts only and never accompany listing events.
+	EnumerationObserved int `json:"enumeration_observed,omitempty"`
+	EnumerationSkipped  int `json:"enumeration_skipped,omitempty"`
 }
 
 // limitedTelegramSource applies limiter spacing, per-call timeouts and
@@ -357,6 +400,38 @@ func (s *limitedTONSource) TONPage(ctx context.Context, giftID, offset string, l
 	s.total += len(page.Listings)
 	if s.total > s.maxItems {
 		return resalepoll.Page{}, ErrTooManyItems
+	}
+	return page, nil
+}
+
+// limitedTONEnumerationSource applies the same limiter spacing,
+// per-call timeout and limit protocol check around an enumeration
+// source as limitedTONSource does around price-bearing pages.
+type limitedTONEnumerationSource struct {
+	inner   TONEnumerationSource
+	lim     *Limiter
+	timeout time.Duration
+}
+
+func (s *limitedTONEnumerationSource) TONEnumerationPage(ctx context.Context, giftID string, offset, limit int) (TONEnumerationPage, error) {
+	if err := s.lim.Wait(ctx); err != nil {
+		return TONEnumerationPage{}, err
+	}
+	cctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	page, err := s.inner.TONEnumerationPage(cctx, giftID, offset, limit)
+	if err != nil {
+		// Configuration outcomes are not fetch failures: an
+		// unmapped gift (skipped) or a missing fetcher must not
+		// park the shared limiter for later mapped fetches.
+		if !errors.Is(err, ErrCollectionUnmapped) && !errors.Is(err, ErrLiveEndpointMissing) {
+			s.lim.RecordFailure(err)
+		}
+		return TONEnumerationPage{}, err
+	}
+	s.lim.RecordSuccess()
+	if len(page.Items) > limit {
+		return TONEnumerationPage{}, fmt.Errorf("%w: page exceeds requested limit", ErrSourceProtocol)
 	}
 	return page, nil
 }
@@ -453,15 +528,97 @@ func SweepOnce(ctx context.Context, cfg Config, deps Deps) (Report, error) {
 			task := sweepTelegram(ctx, cfg, deps, lim, giftID, priority, previousTG)
 			report.Tasks = append(report.Tasks, task)
 			report.EventsEmitted += task.Events
+			report.SinkDeduped += task.Deduped
+			report.SinkRejected += task.SinkRejected
+			report.SinkErrors = mergeSinkErrorCounts(report.SinkErrors, task.SinkErrors)
 		}
 		previousTON, hasTON := snap.PreviousTON[giftID]
-		if (inPlan && deps.TON != nil) || hasTON {
+		if deps.TONEnumeration != nil && (inPlan || hasTON) {
+			// Live enumeration replaces the price-bearing sweep:
+			// membership counts surface, no events are emitted.
+			task := sweepTONEnumeration(ctx, cfg, deps, lim, giftID, priority)
+			report.Tasks = append(report.Tasks, task)
+			report.EnumerationObserved += task.EnumerationObserved
+			if task.Status == "skipped" {
+				report.EnumerationSkipped++
+			}
+		} else if (inPlan && deps.TON != nil) || hasTON {
 			task := sweepTON(ctx, cfg, deps, lim, giftID, priority, previousTON)
 			report.Tasks = append(report.Tasks, task)
 			report.EventsEmitted += task.Events
+			report.SinkDeduped += task.Deduped
+			report.SinkRejected += task.SinkRejected
+			report.SinkErrors = mergeSinkErrorCounts(report.SinkErrors, task.SinkErrors)
+		}
+		if err := ctx.Err(); err != nil {
+			return finish(), err
 		}
 	}
 	return finish(), nil
+}
+
+// emitTaskEvents delivers one task's events to the sink. Batch sinks
+// (BatchEventSink, e.g. DBEventSink) process bounded groups; plain sinks
+// are called per event. Either way a per-event rejection is counted with
+// its event type and safe kind and the remaining events are still
+// attempted — a rejected event never aborts the sweep's other events. The
+// returned error is reserved for aborts (context cancellation or a broken
+// sink configuration): counts then cover only attempted events and the
+// unattempted remainder is not counted as rejected.
+func emitTaskEvents(ctx context.Context, sink EventSink, evs []events.Event) (SinkBatchResult, error) {
+	if batchSink, ok := sink.(BatchEventSink); ok {
+		return batchSink.EmitBatch(ctx, evs)
+	}
+	var result SinkBatchResult
+	errCounts := map[[2]string]int{}
+	for _, ev := range evs {
+		if err := ctx.Err(); err != nil {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, err
+		}
+		err := sink.Emit(ctx, ev)
+		if err == nil {
+			result.Emitted++
+			continue
+		}
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, ctxErr
+		}
+		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
+			result.Errors = flattenErrorCounts(errCounts)
+			return result, err
+		}
+		kind := SinkErrorKind(err)
+		result.Rejected++
+		errCounts[[2]string{ev.EventType, kind}]++
+		result.Rejections = append(result.Rejections, SinkRejection{
+			EventType: ev.EventType, EventID: ev.EventID, Kind: kind,
+		})
+	}
+	result.Errors = flattenErrorCounts(errCounts)
+	return result, nil
+}
+
+// applySinkOutcome folds one task's sink result into its report. Any
+// rejection (or an abort) fails the task: it must not claim ok while
+// events were lost. The error string carries counts only, never payloads
+// or raw sink error text.
+func applySinkOutcome(task *TaskReport, outcome SinkBatchResult, abortErr error, total int) {
+	task.Events = outcome.Emitted
+	task.Deduped = outcome.Deduped
+	task.SinkRejected = outcome.Rejected
+	task.SinkErrors = outcome.Errors
+	switch {
+	case abortErr != nil:
+		task.Status = "failed"
+		task.Error = SinkErrorKind(abortErr)
+	case outcome.Rejected > 0:
+		task.Status = "failed"
+		task.Error = fmt.Sprintf("sink rejected %d of %d events", outcome.Rejected, total)
+	default:
+		task.Status = "ok"
+	}
 }
 
 func sweepTelegram(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, priority string, previous []sources.Listing) TaskReport {
@@ -482,14 +639,8 @@ func sweepTelegram(ctx context.Context, cfg Config, deps Deps, lim *Limiter, gif
 	task.Complete = result.Complete
 	task.Pages = result.Pages
 	task.Observed = len(result.Observed)
-	for _, ev := range result.Events {
-		if err := deps.Sink.Emit(ctx, ev); err != nil {
-			task.Status = "failed"
-			task.Error = err.Error()
-			return task
-		}
-		task.Events++
-	}
+	outcome, abortErr := emitTaskEvents(ctx, deps.Sink, result.Events)
+	applySinkOutcome(&task, outcome, abortErr, len(result.Events))
 	return task
 }
 
@@ -509,49 +660,60 @@ func sweepTON(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, 
 	task.Complete = result.Complete
 	task.Pages = result.Pages
 	task.Observed = len(result.Observed)
-	for _, ev := range result.Events {
-		if err := deps.Sink.Emit(ctx, ev); err != nil {
-			task.Status = "failed"
-			task.Error = err.Error()
+	outcome, abortErr := emitTaskEvents(ctx, deps.Sink, result.Events)
+	applySinkOutcome(&task, outcome, abortErr, len(result.Events))
+	return task
+}
+
+// sweepTONEnumeration runs one bounded membership enumeration. It
+// never emits events: Observed/EnumerationObserved count the
+// membership facts fetched (including partial counts on failure),
+// PriceAvailable is an explicit false, and an unmapped collection
+// is skipped with ErrCollectionUnmapped as the reason after no
+// fetch. Other failures (endpoint missing, transport, protocol)
+// fail the task closed with the sentinel-safe error text.
+func sweepTONEnumeration(ctx context.Context, cfg Config, deps Deps, lim *Limiter, giftID, priority string) TaskReport {
+	priceAvailable := false
+	task := TaskReport{
+		GiftID: giftID, Kind: "ton", Priority: priority, Status: "failed",
+		Enumeration: true, PriceAvailable: &priceAvailable,
+	}
+	if deps.TONEnumeration == nil {
+		task.Error = ErrSourceMissing.Error()
+		return task
+	}
+	wrapped := &limitedTONEnumerationSource{inner: deps.TONEnumeration, lim: lim, timeout: cfg.CallTimeout}
+	result, err := TONEnumerate(ctx, wrapped, giftID, cfg.PageSize, cfg.MaxPagesPerSweep, cfg.MaxItemsPerSweep)
+	task.Pages = result.Pages
+	task.Observed = len(result.Items)
+	task.EnumerationObserved = len(result.Items)
+	task.Complete = result.Complete
+	if err != nil {
+		if errors.Is(err, ErrCollectionUnmapped) {
+			task.Status = "skipped"
+			task.Error = ErrCollectionUnmapped.Error()
 			return task
 		}
-		task.Events++
+		task.Error = err.Error()
+		return task
 	}
+	task.Status = "ok"
 	return task
 }
 
 // Run ticks SweepOnce every cfg.LoopInterval until ctx is cancelled.
-// Per-pass errors are reported through onReport (with the partial
-// Report) and the loop continues: one bad pass must not kill the
-// scheduler, and no state accumulates across passes here (durability
-// is the sink/pipeline's job). Cancellation returns ctx.Err().
+// It delegates to RunLoop (RunLoop with the legacy callback shape):
+// per-pass errors are reported through onReport (with the partial
+// Report), failed passes back off exponentially instead of spinning,
+// and one bad pass must not kill the scheduler. No state accumulates
+// across passes here (durability is the sink/pipeline's job).
+// Cancellation returns ctx.Err().
 func Run(ctx context.Context, cfg Config, deps Deps, onReport func(Report)) error {
-	cfg = cfg.withDefaults()
-	if err := cfg.validate(); err != nil {
-		return err
-	}
-	pass := func() error {
-		report, err := SweepOnce(ctx, cfg, deps)
-		if onReport != nil {
-			onReport(report)
-		}
-		return err
-	}
-	if err := pass(); err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
-		}
-	}
-	ticker := time.NewTicker(cfg.LoopInterval)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-ticker.C:
-			if err := pass(); err != nil && ctx.Err() != nil {
-				return ctx.Err()
+	return RunLoop(ctx, cfg, deps, LoopOptions{
+		OnPass: func(report Report, _ error) {
+			if onReport != nil {
+				onReport(report)
 			}
-		}
-	}
+		},
+	})
 }

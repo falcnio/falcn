@@ -115,7 +115,7 @@ jobs:
           psql_exec() { psql -h 127.0.0.1 -U lochin -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
           cleanup() { psql_exec -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)" || true; }
           trap cleanup EXIT
-          for pkg in ./libs/eventstore ./libs/projector ./libs/snapshotstats ./services/api-gateway ./services/migrate; do
+          for pkg in ./libs/eventstore ./libs/projector ./libs/snapshotstats ./services/api-gateway ./services/migrate ./services/projector ./services/scheduler ./services/fx-ingest; do
             printf '== %s ==\n' "$pkg"
             psql_exec -c "DROP DATABASE IF EXISTS ${db} WITH (FORCE)"
             psql_exec -c "CREATE DATABASE ${db}"

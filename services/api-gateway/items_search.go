@@ -18,17 +18,21 @@ import (
 // and num.
 //
 // Price sorting is per currency basis (plan section 9.5): SortField "price"
-// is only meaningful within one currency. SortCurrency ("STARS" or "GRAM")
-// selects that basis; when empty the DB source derives it from a single
-// listing.currency eq/in leaf under top-level AND clauses, and rejects the
-// query as invalid when no unique currency can be derived. No USD basis is
-// projected yet, so USD price sorts are never accepted or fabricated.
+// is only meaningful within one currency. SortCurrency ("STARS", "GRAM" or
+// "USD") selects that basis; when empty it is derived by the handler from
+// the field name (listing.price.stars/gram/usd) or a single
+// listing.currency eq/in leaf under top-level AND clauses, and the query
+// is rejected when no unique basis can be derived. The USD basis sorts by
+// listings.price_usd_micro as projected at listing event time (NULL where
+// no fresh FX tick existed): items without a USD price are excluded from
+// price-sorted pages and totals, mirroring the native-basis exclusion.
+// listing.currency leaves still name native currencies only (STARS/GRAM).
 type SearchQuery struct {
 	Where        *BoolNode
 	Facets       []FacetRequest
 	SortField    string // "", "num", "price"
 	SortDesc     bool
-	SortCurrency string // "STARS" | "GRAM"; required (or derivable) for price sorts
+	SortCurrency string // "STARS" | "GRAM" | "USD"; required (or derivable) for price sorts
 	Limit        int
 	Cursor       *SearchCursor
 }
@@ -162,11 +166,11 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		sortReq := req.Sort[0]
 		// Price sorts are per currency basis (plan section 9.5). A bare
 		// price sort across STARS minor units and GRAM nano-units would
-		// compare incommensurable integers, so exactly one currency must
-		// be selected: by the stars/gram field name, by sort.currency, or
-		// by a single listing.currency filter under AND clauses. USD is
-		// not projected (no FX), so USD price sorts are rejected, never
-		// silently mapped onto native amounts.
+		// compare incommensurable integers, so exactly one basis must be
+		// selected: by the stars/gram/usd field name, by sort.currency, or
+		// by a single listing.currency filter under AND clauses. The USD
+		// basis compares projected price_usd_micro values only (NULL
+		// excluded); native amounts are never converted at query time.
 		specifiedCurrency := ""
 		switch sortReq.Field {
 		case "num":
@@ -184,8 +188,8 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		case "listing.price_native", "price":
 			query.SortField = "price"
 		case "listing.price_usd", "listing.price.usd":
-			s.problem(w, 400, "VALIDATION_FAILED", "USD price sort is unavailable: no USD price basis is projected.")
-			return
+			query.SortField = "price"
+			specifiedCurrency = "USD"
 		default:
 			s.problem(w, 400, "VALIDATION_FAILED", "Unsupported sort field in v0.")
 			return
@@ -201,9 +205,9 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		if query.SortField == "price" {
 			requestedCurrency := ""
 			if sortReq.Currency != "" {
-				currency, err := normalizeSortCurrency(sortReq.Currency)
+				currency, err := normalizePriceSortCurrency(sortReq.Currency)
 				if err != nil {
-					s.problem(w, 400, "VALIDATION_FAILED", "Sort currency must be STARS or GRAM.")
+					s.problem(w, 400, "VALIDATION_FAILED", "Sort currency must be STARS, GRAM or USD.")
 					return
 				}
 				requestedCurrency = currency
@@ -219,7 +223,7 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 			default:
 				derived, ok := deriveSortCurrency(query.Where)
 				if !ok {
-					s.problem(w, 400, "VALIDATION_FAILED", "Price sort requires a single currency basis: use listing.price.stars/listing.price.gram, sort.currency, or a single listing.currency filter.")
+					s.problem(w, 400, "VALIDATION_FAILED", "Price sort requires a single currency basis: use listing.price.stars/listing.price.gram/listing.price.usd, sort.currency, or a single listing.currency filter.")
 					return
 				}
 				query.SortCurrency = derived
@@ -401,9 +405,22 @@ func validateLeafValues(leaf *Leaf) error {
 	return nil
 }
 
-// normalizeSortCurrency canonicalizes a price-sort currency basis. Only the
-// two projected native currencies are accepted; TON is the GRAM alias used
-// elsewhere in libs/money. USD is rejected: no USD basis is projected.
+// normalizePriceSortCurrency canonicalizes an explicit sort basis
+// (sort.currency): the two native currencies plus USD, whose basis is the
+// projected price_usd_micro column. Native-basis derivation from
+// listing.currency leaves keeps using normalizeSortCurrency below.
+func normalizePriceSortCurrency(value string) (string, error) {
+	if strings.EqualFold(strings.TrimSpace(value), "USD") {
+		return "USD", nil
+	}
+	return normalizeSortCurrency(value)
+}
+
+// normalizeSortCurrency canonicalizes a native listing currency (a
+// listing.currency filter value). Only the two projected native currencies
+// are accepted; TON is the GRAM alias used elsewhere in libs/money. USD is
+// rejected here: listings have no USD native currency to filter on, and a
+// USD sort basis comes from the sort field/currency, not this leaf.
 func normalizeSortCurrency(value string) (string, error) {
 	switch strings.ToUpper(strings.TrimSpace(value)) {
 	case "STARS":

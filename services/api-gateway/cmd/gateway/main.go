@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -94,6 +95,42 @@ func main() {
 			db.Close()
 		}
 	}
+	// Search backend selection (ADR 0030 stopgap): postgres is the default;
+	// typesense wraps the DB item source for Search only. Misconfiguration
+	// (unknown backend, missing URL/key file, invalid client config, or no DB
+	// source to wrap) fails loud at startup. An unreachable Typesense is the
+	// availability analogue of the DB ping gate above: log loudly, keep the
+	// adapter wired (search then returns honest 503s, status shows
+	// features.search=false via Ready) and keep serving DB-backed routes.
+	searchBackend, backendErr := searchBackendFromEnv(os.Getenv)
+	if backendErr != nil {
+		logger.Error("search backend misconfigured", "error", backendErr)
+		os.Exit(1)
+	}
+	if searchBackend == "typesense" {
+		if options.Items == nil {
+			logger.Error("search backend misconfigured: LOCHIN_SEARCH_BACKEND=typesense requires a database item source (set LOCHIN_DATABASE_URL)")
+			os.Exit(1)
+		}
+		tsConfig, configErr := typesenseConfigFromEnv(os.Getenv, os.ReadFile)
+		if configErr != nil {
+			logger.Error("search backend misconfigured", "error", configErr)
+			os.Exit(1)
+		}
+		wrappedSource, sourceErr := gateway.NewTypesenseItemSource(options.Items, tsConfig)
+		if sourceErr != nil {
+			logger.Error("search backend misconfigured", "error", sourceErr)
+			os.Exit(1)
+		}
+		pingCtx, pingCancel := context.WithTimeout(context.Background(), 2*time.Second)
+		pingErr := wrappedSource.Ping(pingCtx)
+		pingCancel()
+		if pingErr != nil {
+			logger.Error("typesense search backend unreachable at startup; search will return 503 until it is reachable (other routes use the database projection)", "error", pingErr)
+		}
+		options.Items = wrappedSource
+		logger.Info("search backend enabled", "backend", "typesense", "collection", tsConfig.Collection)
+	}
 	server := &http.Server{
 		Addr: addr, Handler: gateway.New(options),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
@@ -118,4 +155,49 @@ func main() {
 			_ = server.Close()
 		}
 	}
+}
+
+// searchBackendFromEnv resolves LOCHIN_SEARCH_BACKEND: unset/empty and
+// "postgres" select the DB search path; "typesense" wraps it (ADR 0030).
+func searchBackendFromEnv(getenv func(string) string) (string, error) {
+	switch strings.ToLower(strings.TrimSpace(getenv("LOCHIN_SEARCH_BACKEND"))) {
+	case "", "postgres":
+		return "postgres", nil
+	case "typesense":
+		return "typesense", nil
+	}
+	return "", fmt.Errorf("LOCHIN_SEARCH_BACKEND must be \"postgres\" or \"typesense\"")
+}
+
+// typesenseConfigFromEnv builds the Typesense client config for the
+// typesense backend. The API key is read from the external file named by
+// LOCHIN_TYPESENSE_API_KEY_FILE (never from a flag or a plain env value) and
+// trimmed of surrounding whitespace/newlines. LOCHIN_TYPESENSE_COLLECTION is
+// optional and defaults to the gateway client's "items" collection.
+func typesenseConfigFromEnv(getenv func(string) string, readFile func(string) ([]byte, error)) (gateway.TypesenseConfig, error) {
+	baseURL := strings.TrimSpace(getenv("LOCHIN_TYPESENSE_URL"))
+	if baseURL == "" {
+		return gateway.TypesenseConfig{}, fmt.Errorf("LOCHIN_TYPESENSE_URL is required when LOCHIN_SEARCH_BACKEND=typesense")
+	}
+	keyFile := strings.TrimSpace(getenv("LOCHIN_TYPESENSE_API_KEY_FILE"))
+	if keyFile == "" {
+		return gateway.TypesenseConfig{}, fmt.Errorf("LOCHIN_TYPESENSE_API_KEY_FILE is required when LOCHIN_SEARCH_BACKEND=typesense")
+	}
+	data, err := readFile(keyFile)
+	if err != nil {
+		return gateway.TypesenseConfig{}, fmt.Errorf("read LOCHIN_TYPESENSE_API_KEY_FILE: %w", err)
+	}
+	apiKey := strings.TrimSpace(string(data))
+	if apiKey == "" {
+		return gateway.TypesenseConfig{}, fmt.Errorf("LOCHIN_TYPESENSE_API_KEY_FILE contains an empty API key")
+	}
+	collection := strings.TrimSpace(getenv("LOCHIN_TYPESENSE_COLLECTION"))
+	if collection == "" {
+		collection = "items"
+	}
+	return gateway.TypesenseConfig{
+		BaseURL:    baseURL,
+		APIKey:     apiKey,
+		Collection: collection,
+	}, nil
 }

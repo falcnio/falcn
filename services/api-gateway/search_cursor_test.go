@@ -139,13 +139,23 @@ func TestItemsListQueryMarketAppliesStandalone(t *testing.T) {
 }
 
 func TestResolvePriceCurrency(t *testing.T) {
-	if _, _, err := resolvePriceCurrency(SearchQuery{SortCurrency: "USD"}); err == nil {
-		t.Fatal("USD sort currency accepted")
+	// USD is a valid sort basis (projected price_usd_micro) with no native
+	// currency ID.
+	currency, id, err := resolvePriceCurrency(SearchQuery{SortCurrency: "USD"})
+	if err != nil || currency != "USD" || id != 0 {
+		t.Fatalf("usd resolve: %q %d %v, want USD/0/nil", currency, id, err)
+	}
+	currency, id, err = resolvePriceCurrency(SearchQuery{SortCurrency: "usd"})
+	if err != nil || currency != "USD" || id != 0 {
+		t.Fatalf("lowercase usd resolve: %q %d %v, want USD/0/nil", currency, id, err)
+	}
+	if _, _, err := resolvePriceCurrency(SearchQuery{SortCurrency: "EUR"}); err == nil {
+		t.Fatal("unknown sort currency accepted")
 	}
 	if _, _, err := resolvePriceCurrency(SearchQuery{}); err == nil {
 		t.Fatal("ambiguous price currency accepted")
 	}
-	currency, id, err := resolvePriceCurrency(SearchQuery{SortCurrency: "gram"})
+	currency, id, err = resolvePriceCurrency(SearchQuery{SortCurrency: "gram"})
 	if err != nil || currency != "GRAM" || id != 2 {
 		t.Fatalf("gram resolve: %q %d %v", currency, id, err)
 	}

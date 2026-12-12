@@ -12,31 +12,22 @@ import (
 	"github.com/lochin-app/lochin/libs/toncenter"
 )
 
-// ErrLiveEndpointMissing is returned by LiveTONSource. The existing
-// libs/toncenter clients expose only single-binding reads:
-//
-//   - CaptureSale: one GET /api/v3/nft/sales?address=<one contract>,
-//     decoded by DecodeIndexedSale which requires at most one row and
-//     an exact contract+NFT binding match.
-//   - CaptureFixPriceGetter: one account's get_fix_price_data_v4 getter.
-//   - CaptureAuction / CaptureGetgemsAuctionGetter / CaptureTelemint:
-//     likewise single-contract/single-account reads.
-//
-// No exported client method lists resale listings for a collection
-// (or NFT) with pagination, Client.get is private, and there is no
-// collection-address -> gift_id mapping input. The precise missing
-// pieces for a live adapter are: (1) an exported bounded paged query
-// (sales filtered by collection/NFT with limit+offset) over a provider
-// resale index, (2) that collection mapping, and (3) approval to read
-// IndexedSale.FullPrice as GRAM nano-units — toncenter deliberately
-// does not assert its unit/scale, and is_complete alone never means
-// sale.completed. Until those exist, live TON resale enumeration fails
-// closed here instead of fabricating pages. No unofficial venue
-// tokens/APIs and no HTML scraping are used anywhere in this package.
-var ErrLiveEndpointMissing = errors.New("live paged TON resale endpoint unavailable in toncenter clients")
+// ErrLiveEndpointMissing is returned by a LiveTONSource with no
+// configured collection-items fetcher (for example the zero value).
+// A configured source (ton_live.go) enumerates collection membership
+// for real through libs/tonapi's bounded paged reader, so this error
+// now means only "no live enumeration endpoint is configured in this
+// process", not "no paged endpoint exists". Price-bearing resale
+// sweeps through such a configured source fail with
+// ErrResalePriceUnavailable instead (see ton_live.go): the TonAPI
+// collection-items shape evidences no sale/price field in any
+// in-repo recorded fixture, so no price can be populated honestly.
+// No unofficial venue tokens/APIs and no HTML scraping are used
+// anywhere in this package.
+var ErrLiveEndpointMissing = errors.New("live TON collection enumeration not configured (no TonAPI fetcher)")
 
 // LiveEndpointMissingDetail is the operator-facing statement of the gap.
-const LiveEndpointMissingDetail = "toncenter clients expose only single-binding reads (CaptureSale, CaptureFixPriceGetter, CaptureAuction, CaptureGetgemsAuctionGetter, CaptureTelemint); no paged collection-scoped resale-list query is exported"
+const LiveEndpointMissingDetail = "live TON enumeration requires a configured TonAPI collection-items fetcher (external credentials) — none configured in this process; resale prices remain unavailable from the TonAPI enumeration shape (see ErrResalePriceUnavailable)"
 
 // TONSource is the paged TON resale boundary a live adapter must fill.
 // Pages carry validated sources.Listing values (source "ton", market
@@ -47,22 +38,50 @@ type TONSource interface {
 	TONPage(ctx context.Context, giftID, offset string, limit int) (resalepoll.Page, error)
 }
 
-// LiveTONSource is the live TON adapter placeholder. It holds no
-// client calls until the paged endpoint exists; TONPage always fails
-// closed with ErrLiveEndpointMissing.
+// LiveTONSource is the live TON adapter. With no Fetcher configured
+// (the zero value) it fails closed with ErrLiveEndpointMissing and
+// makes no network call, preserving the historical placeholder
+// behavior. With a Fetcher and an explicit gift_id ->
+// collection-address mapping it enumerates real collection
+// membership through libs/tonapi (TONEnumerationPage, ton_live.go),
+// while price-bearing TONPage calls fail closed with
+// ErrResalePriceUnavailable for mapped gifts and
+// ErrCollectionUnmapped for unmapped ones: the TonAPI enumeration
+// shape carries no price, so a price-bearing sweep can never be
+// satisfied honestly from it.
 type LiveTONSource struct {
-	// Client is retained so a future paged method has its transport;
-	// it is never called by TONPage today.
-	Client *toncenter.Client
+	// Fetcher is the bounded paged collection-items reader
+	// (*tonapi.Client satisfies it). Nil means enumeration is not
+	// configured in this process.
+	Fetcher TONCollectionItemsFetcher
+	// Mapping is the explicit configured gift_id -> TON collection
+	// mapping. The zero value maps nothing: every gift is unmapped
+	// and skipped, never guessed from an address.
+	Mapping TONCollectionMappings
 }
 
 var _ TONSource = LiveTONSource{}
 
+// TONPage is the price-bearing resale page path. It never returns a
+// fabricated listing: unconfigured sources fail with
+// ErrLiveEndpointMissing, unmapped gifts with
+// ErrCollectionUnmapped, and mapped gifts with
+// ErrResalePriceUnavailable (statically, without a network call —
+// the enumeration shape evidences no price to return).
 func (s LiveTONSource) TONPage(ctx context.Context, giftID, offset string, limit int) (resalepoll.Page, error) {
 	if err := ctx.Err(); err != nil {
 		return resalepoll.Page{}, err
 	}
-	return resalepoll.Page{}, ErrLiveEndpointMissing
+	if !positiveGiftID(giftID) {
+		return resalepoll.Page{}, ErrInvalid
+	}
+	if s.Fetcher == nil {
+		return resalepoll.Page{}, ErrLiveEndpointMissing
+	}
+	if _, ok := s.Mapping.CollectionForGift(giftID); !ok {
+		return resalepoll.Page{}, ErrCollectionUnmapped
+	}
+	return resalepoll.Page{}, ErrResalePriceUnavailable
 }
 
 // ResalePage gives LiveTONSource the resalepoll.Source signature. It

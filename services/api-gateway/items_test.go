@@ -206,7 +206,11 @@ func TestSearchPriceSortRequiresSingleCurrencyBasis(t *testing.T) {
 		wantStatus int
 		wantCurr   string
 	}{
-		{"usd sort rejected (no USD basis projected)", `{"sort":[{"field":"listing.price_usd","dir":"asc"}]}`, 400, ""},
+		{"usd field selects USD basis", `{"sort":[{"field":"listing.price_usd","dir":"asc"}]}`, 200, "USD"},
+		{"usd dotted field selects USD basis", `{"sort":[{"field":"listing.price.usd","dir":"desc"}]}`, 200, "USD"},
+		{"usd sort currency selects USD basis", `{"sort":[{"field":"price","dir":"asc","currency":"USD"}]}`, 200, "USD"},
+		{"usd field with USD currency", `{"sort":[{"field":"listing.price.usd","dir":"asc","currency":"USD"}]}`, 200, "USD"},
+		{"usd field conflicts with native currency", `{"sort":[{"field":"listing.price.usd","dir":"asc","currency":"STARS"}]}`, 400, ""},
 		{"native without currency rejected", `{"sort":[{"field":"listing.price_native","dir":"asc"}]}`, 400, ""},
 		{"bare price without currency rejected", `{"sort":[{"field":"price","dir":"desc"}]}`, 400, ""},
 		{"native with STARS currency", `{"sort":[{"field":"listing.price_native","dir":"asc","currency":"STARS"}]}`, 200, "STARS"},
@@ -217,7 +221,7 @@ func TestSearchPriceSortRequiresSingleCurrencyBasis(t *testing.T) {
 		{"ambiguous multi-currency filter rejected", `{"where":{"listing.currency":{"in":["STARS","GRAM"]}},"sort":[{"field":"price","dir":"asc"}]}`, 400, ""},
 		{"currency under OR does not derive", `{"where":{"or":[{"listing.currency":{"eq":"STARS"}}]},"sort":[{"field":"price","dir":"asc"}]}`, 400, ""},
 		{"conflicting field and currency rejected", `{"sort":[{"field":"listing.price.stars","dir":"asc","currency":"GRAM"}]}`, 400, ""},
-		{"unknown currency rejected", `{"sort":[{"field":"price","dir":"asc","currency":"USD"}]}`, 400, ""},
+		{"unknown currency rejected", `{"sort":[{"field":"price","dir":"asc","currency":"EUR"}]}`, 400, ""},
 		{"currency on num sort rejected", `{"sort":[{"field":"num","dir":"asc","currency":"STARS"}]}`, 400, ""},
 	}
 	for _, tc := range cases {

@@ -5,7 +5,7 @@
 export type Locale = "en" | "ru" | "uz";
 
 const en = {
-  tagline: "Telegram collectible gifts, usernames and +888 numbers — API-first data.",
+  tagline: "Explore collectible gifts. Find a collection, choose its attributes, and compare saved listings.",
   collections: "Collections",
   items: "Items",
   coverage: "Coverage",
@@ -28,8 +28,8 @@ const en = {
   clearFilters: "Clear filters",
   all: "All",
   onlyListed: "Listed only",
-  noItems: "No items match — or none projected yet.",
-  unavailable: "Data is unavailable right now. The API reports its freshness on every response; nothing here is silently stale.",
+  noItems: "No items match these filters. Try removing a filter or browse another collection.",
+  unavailable: "Data is unavailable right now. Please try again shortly.",
   selectCollection: "Select a collection to browse its items.",
   totalGap: "Gap",
   known: "Known",
@@ -39,7 +39,23 @@ const en = {
   stopAnimation: "Stop animation",
   loadMore: "Load more",
   loading: "Loading…",
-  footer: "Lochin — every field carries provenance and freshness. Media is hotlinked until rights clear.",
+  footer: "Lochin · Explore collectible gifts. Listing prices reflect saved observations and may have changed.",
+  search: "Search",
+  searchPlaceholder: "Collection name or item slug, e.g. ChillFlame-28811",
+  openItem: "Open item",
+  previewNotice: "Preview · Collected listings may be out of date. Confirm price and availability on the marketplace.",
+  withListings: "With sampled listings",
+  noCollections: "No collections match your search.",
+  noSampledListings: "No sampled listings yet",
+  sampledListings: "Sampled listings",
+  moreCollections: "More collections",
+  loadFailed: "Couldn't load more items. Try again using the button below.",
+  history: "Recorded activity",
+  noHistory: "No activity has been recorded for this item yet.",
+  historyUnavailable: "Activity is unavailable right now.",
+  lastChecked: "Item last checked",
+  notDisclosed: "Not disclosed",
+  observedFloor: "Lowest observed price",
 } as const;
 
 export type Dictionary = { [K in keyof typeof en]: string };

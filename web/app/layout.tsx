@@ -23,7 +23,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/coverage">{t.coverage}</Link>
           </nav>
         </header>
-        <main className="mx-auto w-full max-w-6xl px-4 pb-16">{children}</main>
+        <main className="mx-auto w-full max-w-6xl px-4 pb-16">
+          <p className="mb-5 rounded-lg border border-current/15 px-4 py-3 text-xs opacity-70">{t.previewNotice}</p>
+          {children}
+        </main>
         <footer className="mx-auto w-full max-w-6xl px-4 pb-8 text-sm opacity-70">
           <p>{t.footer}</p>
         </footer>

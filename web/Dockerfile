@@ -8,9 +8,7 @@ FROM node:22-alpine AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# LOCHIN_API_URL is needed at build only for the /backend rewrite targets
-# baked into routes-manifest; the runtime rewrite reads the same env at
-# server start. Server fetches always use runtime env.
+# SSR and browser proxy requests both read the runtime API URL.
 ARG LOCHIN_API_URL=http://127.0.0.1:8080
 ENV LOCHIN_API_URL=$LOCHIN_API_URL
 RUN npm run build

@@ -215,8 +215,11 @@ services:
       target: custody-broker
     # Cross-container access without weakening the posture — BOTH
     # protections remain in force:
-    #   1. The broker sits only on custody-internal (internal: true
-    #      below): no external network route into or out of it.
+    #   1. The broker sits only on the dedicated custody-internal
+    #      network below (no other service joins it). It is NOT
+    #      `internal: true`: Docker does not publish host ports on
+    #      internal networks (observed on the test server 2026-12-12 —
+    #      the loopback publish was silently absent until flipped).
     #   2. The single host publish is loopback-only
     #      (127.0.0.1:8091:8091): the host port is never reachable from
     #      off-host.
@@ -279,7 +282,10 @@ volumes:
   custody-data:
 
 networks:
-  # Custody broker only: internal (no external access). The broker's
-  # sole host publish is loopback-only (127.0.0.1:8091:8091).
+  # Custody broker only. Deliberately NOT `internal: true`: Docker
+  # does not publish host ports on internal networks (observed on the
+  # test server 2026-12-12), which would silently drop the broker's
+  # loopback-only publish (127.0.0.1:8091:8091). The dedicated network
+  # plus the loopback-bound publish are the boundary.
   custody-internal:
-    internal: true
+    internal: false

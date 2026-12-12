@@ -64,6 +64,11 @@ chmod 600 .env
 install -d -m 700 /home/ubuntu/lochin-secrets
 openssl rand -hex 32 > /home/ubuntu/lochin-secrets/custody-master.hex
 chmod 600 /home/ubuntu/lochin-secrets/custody-master.hex
+sudo chown 65532:65532 /home/ubuntu/lochin-secrets/custody-master.hex
+# The chown is load-bearing: the broker container runs as USER 65532,
+# so a 0600 ubuntu-owned key file fails with `custody master key
+# unavailable` (observed on the test server 2026-12-12; chown to
+# 65532:65532 with mode 600 preserved fixes it).
 ```
 
 Never `cat` either secret, never copy them into the source archive.

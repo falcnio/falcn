@@ -4,9 +4,11 @@ import (
 	"context"
 	"database/sql"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 
+	"github.com/lochin-app/lochin/libs/coverage"
 	"github.com/lochin-app/lochin/libs/events"
 	"github.com/lochin-app/lochin/libs/eventstore"
 	"github.com/lochin-app/lochin/libs/normalize"
@@ -121,5 +123,89 @@ func TestDBcoverageSourceReadsProjectedState(t *testing.T) {
 	}
 	if snap.Report.Totals.Issued != nil || snap.Report.Totals.Known != nil || snap.Report.Collections[0].Issued != nil {
 		t.Fatalf("null denominator fabricated totals: %+v / %+v", snap.Report.Totals, snap.Report.Collections[0])
+	}
+}
+
+func u32ptr(v uint32) *uint32 { return &v }
+func u64ptr(v uint64) *uint64 { return &v }
+
+// TestBuildCoverageReportMatchesLibCoverage proves the SQL-aggregate path
+// (distinct in-supply counts) is equivalent to libs/coverage.Calculate fed
+// the corresponding known-num sets, including null-denominator and zero
+// denominator semantics. The lib side receives nums 1..known, whose
+// distinct in-supply count equals the SQL count; issued==nil collections
+// feed arbitrary nums because lib counts stay null regardless.
+func TestBuildCoverageReportMatchesLibCoverage(t *testing.T) {
+	now := time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC)
+	numsUpTo := func(n uint64) []uint32 {
+		out := make([]uint32, 0, n)
+		for i := uint64(1); i <= n; i++ {
+			out = append(out, uint32(i))
+		}
+		return out
+	}
+	cases := []struct {
+		name string
+		rows []coverageAggRow
+		lib  []coverage.Collection
+	}{
+		{
+			name: "complete multi collection",
+			rows: []coverageAggRow{
+				{reportID: "b", issued: u32ptr(3), known: u64ptr(2)},
+				{reportID: "a", issued: u32ptr(1), known: u64ptr(1)},
+			},
+			lib: []coverage.Collection{
+				{ID: "b", Issued: u32ptr(3), KnownNums: numsUpTo(2)},
+				{ID: "a", Issued: u32ptr(1), KnownNums: numsUpTo(1)},
+			},
+		},
+		{
+			name: "null denominator nulls totals",
+			rows: []coverageAggRow{
+				{reportID: "known", issued: u32ptr(10), known: u64ptr(2)},
+				{reportID: "unknown", issued: nil, known: nil},
+			},
+			lib: []coverage.Collection{
+				{ID: "known", Issued: u32ptr(10), KnownNums: numsUpTo(2)},
+				{ID: "unknown", Issued: nil, KnownNums: []uint32{1, 2, 3}},
+			},
+		},
+		{
+			name: "zero issued is complete with null ratio",
+			rows: []coverageAggRow{{reportID: "z", issued: u32ptr(0), known: u64ptr(0)}},
+			lib:  []coverage.Collection{{ID: "z", Issued: u32ptr(0)}},
+		},
+		{name: "empty universe", rows: nil, lib: nil},
+		{
+			name: "no known items",
+			rows: []coverageAggRow{{reportID: "c", issued: u32ptr(5), known: u64ptr(0)}},
+			lib:  []coverage.Collection{{ID: "c", Issued: u32ptr(5)}},
+		},
+	}
+	for _, tc := range cases {
+		got, err := buildCoverageReport(now, tc.rows)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.name, err)
+		}
+		want, err := coverage.Calculate(now, tc.lib)
+		if err != nil {
+			t.Fatalf("%s lib: %v", tc.name, err)
+		}
+		if !reflect.DeepEqual(got, want) {
+			t.Fatalf("%s:\n got %+v\nwant %+v", tc.name, got, want)
+		}
+	}
+	// Duplicate IDs error in both implementations.
+	if _, err := buildCoverageReport(now, []coverageAggRow{{reportID: "dup"}, {reportID: "dup"}}); err == nil {
+		t.Fatal("duplicate collection id accepted by SQL-aggregate path")
+	}
+	// Known exceeding issued cannot come from the SQL filter; reject
+	// defensively instead of underflowing the gap.
+	if _, err := buildCoverageReport(now, []coverageAggRow{{reportID: "c", issued: u32ptr(1), known: u64ptr(2)}}); err == nil {
+		t.Fatal("known > issued accepted")
+	}
+	if _, err := buildCoverageReport(time.Time{}, nil); err == nil {
+		t.Fatal("zero watermark accepted")
 	}
 }

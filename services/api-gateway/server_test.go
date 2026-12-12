@@ -35,7 +35,7 @@ func request(s http.Handler, method, path string) *httptest.ResponseRecorder {
 }
 
 func TestFoundationDoesNotClaimDataReadiness(t *testing.T) {
-	s := New(Options{})
+	s := New(Options{AllowInsecureNoAuth: true})
 	for path, status := range map[string]int{"/health/live": 200, "/health/ready": 503, "/v1/status": 200, "/v1/coverage": 503, "/v1/items": 503, "/v1/collections": 503} {
 		w := request(s, "GET", path)
 		if w.Code != status {
@@ -60,16 +60,16 @@ func TestFoundationDoesNotClaimDataReadiness(t *testing.T) {
 
 func TestCoverageFeatureGateAndSourceFailure(t *testing.T) {
 	for _, options := range []Options{
-		{Coverage: fixtureSource{}},
-		{EnableCoverage: true},
-		{EnableCoverage: true, Coverage: fixtureSource{fail: true}},
+		{Coverage: fixtureSource{}, AllowInsecureNoAuth: true},
+		{EnableCoverage: true, AllowInsecureNoAuth: true},
+		{EnableCoverage: true, Coverage: fixtureSource{fail: true}, AllowInsecureNoAuth: true},
 	} {
 		w := request(New(options), "GET", "/v1/coverage")
 		if w.Code != 503 || strings.Contains(w.Body.String(), "secret") || w.Header().Get("Retry-After") == "" {
 			t.Fatalf("%d %s", w.Code, w.Body.String())
 		}
 	}
-	s := New(Options{EnableCoverage: true, Coverage: fixtureSource{}})
+	s := New(Options{EnableCoverage: true, Coverage: fixtureSource{}, AllowInsecureNoAuth: true})
 	w := request(s, "GET", "/v1/coverage")
 	var report coverage.Report
 	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known == nil || *report.Totals.Known != 2 || report.Totals.GapCount == nil || *report.Totals.GapCount != 1 || w.Header().Get("Lochin-Index-Seq") != "42" {
@@ -120,6 +120,43 @@ func TestAPIKeyAuthAndRateLimit(t *testing.T) {
 	}
 }
 
+func TestAuthDeniesDataRoutesWhenNoKeysConfigured(t *testing.T) {
+	// Default (no keys, no opt-out): data routes deny, public routes open.
+	denied := New(Options{Items: &fakeItemSource{}})
+	for _, path := range []string{"/v1/items", "/v1/status", "/v1/coverage", "/metrics", "/v1/collections"} {
+		if w := request(denied, "GET", path); w.Code != 401 || !strings.Contains(w.Body.String(), "UNAUTHORIZED") {
+			t.Fatalf("deny-by-default %s: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+	for _, path := range []string{"/", "/health/live", "/v1/schema"} {
+		if w := request(denied, "GET", path); w.Code != 200 {
+			t.Fatalf("public route %s blocked: %d", path, w.Code)
+		}
+	}
+	// Explicit dev opt-out serves data routes unauthenticated.
+	open := New(Options{Items: &fakeItemSource{}, AllowInsecureNoAuth: true})
+	if w := request(open, "GET", "/v1/items"); w.Code != 200 {
+		t.Fatalf("opt-out items: %d %s", w.Code, w.Body.String())
+	}
+	// With keys configured, /metrics and /v1/status require a key (no
+	// silent exemption) and pass with one.
+	keyed := New(Options{Items: &fakeItemSource{}, APIKeys: []string{"status-key"}, RateBurst: 20})
+	for _, path := range []string{"/metrics", "/v1/status"} {
+		if w := request(keyed, "GET", path); w.Code != 401 {
+			t.Fatalf("keyed %s without key: %d", path, w.Code)
+		}
+		for _, method := range []string{"GET"} {
+			req := httptest.NewRequest(method, path, nil)
+			req.Header.Set("X-API-Key", "status-key")
+			w := httptest.NewRecorder()
+			keyed.ServeHTTP(w, req)
+			if w.Code != 200 {
+				t.Fatalf("keyed %s with key: %d %s", path, w.Code, w.Body.String())
+			}
+		}
+	}
+}
+
 func TestWebAppRootServesEmbeddedPage(t *testing.T) {
 	s := New(Options{})
 	w := request(s, "GET", "/")
@@ -129,7 +166,7 @@ func TestWebAppRootServesEmbeddedPage(t *testing.T) {
 }
 
 func TestSchemaConditionalRequestsAndMethods(t *testing.T) {
-	s := New(Options{})
+	s := New(Options{AllowInsecureNoAuth: true})
 	w := request(s, "GET", "/v1/schema")
 	if !json.Valid(w.Body.Bytes()) || w.Header().Get("ETag") == "" {
 		t.Fatal("invalid schema")
@@ -150,7 +187,7 @@ func TestSchemaConditionalRequestsAndMethods(t *testing.T) {
 }
 
 func TestConcurrentMetricsHaveBoundedLabels(t *testing.T) {
-	s := New(Options{})
+	s := New(Options{AllowInsecureNoAuth: true})
 	var group sync.WaitGroup
 	for i := 0; i < 20; i++ {
 		group.Go(func() { request(s, "GET", "/health/live"); request(s, "GET", "/unknown-private-user-id") })
@@ -163,7 +200,7 @@ func TestConcurrentMetricsHaveBoundedLabels(t *testing.T) {
 }
 
 func TestBodylessHeadOverHTTP(t *testing.T) {
-	server := httptest.NewServer(New(Options{}))
+	server := httptest.NewServer(New(Options{AllowInsecureNoAuth: true}))
 	defer server.Close()
 	resp, err := server.Client().Head(server.URL + "/v1/status")
 	if err != nil {

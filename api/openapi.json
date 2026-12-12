@@ -582,7 +582,7 @@
           {"name": "pattern", "in": "query", "schema": {"type": "string"}},
           {"name": "backdrop", "in": "query", "schema": {"type": "string"}},
           {"name": "listed", "in": "query", "schema": {"type": "boolean"}},
-          {"name": "market", "in": "query", "schema": {"type": "string"}},
+          {"name": "market", "in": "query", "description": "Comma-separated listing markets. Applies standalone (items with an active listing on any listed market), with or without listed=true.", "schema": {"type": "string"}},
           {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
@@ -597,7 +597,7 @@
     "/v1/items:search": {
       "post": {
         "operationId": "searchItems",
-        "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.price_native/num).",
+        "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.currency/listing.price_native/num). Price sorts are per currency basis (plan 9.5): use listing.price.stars/listing.price.gram, or listing.price_native/price with sort.currency, or a single listing.currency filter; listing.price_usd is rejected (no USD basis projected).",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchRequest"}}}},
         "responses": {
           "200": {"description": "Search result page with facets.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResult"}}}},
@@ -1382,7 +1382,7 @@
         "properties": {
           "where": {"type": "object"},
           "facets": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
-          "sort": {"type": "array", "items": {"type": "object", "additionalProperties": true}},
+          "sort": {"type": "array", "maxItems": 1, "description": "At most one sort key. Price sorting is per currency basis (plan 9.5): listing.price.stars/listing.price.gram select the basis by field; listing.price_native and price require exactly one currency from sort.currency or a single listing.currency eq/in filter in where. Listings in other currencies and unlisted items are excluded from a price-sorted page and its total. listing.price_usd/listing.price.usd are rejected: no USD basis is projected and amounts are never converted across currencies. Ties break by gift_id then num ascending.", "items": {"type": "object", "additionalProperties": false, "properties": {"field": {"type": "string", "enum": ["num", "price", "listing.price_native", "listing.price.stars", "listing.price.gram"]}, "dir": {"type": "string", "enum": ["asc", "desc"]}, "currency": {"type": "string", "enum": ["STARS", "GRAM"], "description": "Currency basis for price sorts; required with field price/listing.price_native unless a single listing.currency filter selects it."}}, "required": ["field"]}},
           "page": {"type": "object", "additionalProperties": true}
         }
       },

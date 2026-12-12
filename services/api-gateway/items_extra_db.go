@@ -4,9 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"strconv"
 	"time"
+
+	"github.com/lib/pq"
 
 	"github.com/lochin-app/lochin/libs/money"
 )
@@ -22,6 +23,8 @@ var kindInfo = map[string]struct {
 }
 
 func (s *DBItemSource) CollectionAttributes(ctx context.Context, id string, kind string) (CollectionAttributes, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	collection, err := s.Collection(ctx, id)
 	if err != nil {
 		return CollectionAttributes{}, err
@@ -136,25 +139,129 @@ func (s *DBItemSource) attributeFloors(ctx context.Context, giftID int64, fk str
 	return rows.Err()
 }
 
+// BatchGet loads all requested items in three queries total (items by slug
+// ANY, batched collection counts/floors, listings by slug ANY) and
+// reassembles aligned entries in request order, with a null item for slugs
+// that are not projected and a separate copy per duplicate slug.
 func (s *DBItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetResult, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	result := BatchGetResult{Requested: len(slugs), Entries: make([]BatchGetEntry, 0, len(slugs))}
-	for _, slug := range slugs {
-		item, err := s.Item(ctx, slug)
-		if errors.Is(err, ErrNotFound) {
-			result.Entries = append(result.Entries, BatchGetEntry{Slug: slug})
-			continue
+	if len(slugs) == 0 {
+		return result, nil
+	}
+	rows, err := s.db.QueryContext(ctx, itemDetailFrom+` WHERE i.slug = ANY($1)`, pq.Array(slugs))
+	if err != nil {
+		return BatchGetResult{}, err
+	}
+	found := make(map[string]itemScan, len(slugs))
+	var giftIDs []int64
+	seenGift := make(map[int64]bool)
+	for rows.Next() {
+		scanned, err := scanItemDetailRow(rows.Scan)
+		if err != nil {
+			rows.Close()
+			return BatchGetResult{}, err
 		}
+		if _, dup := found[scanned.detail.Slug]; !dup {
+			found[scanned.detail.Slug] = scanned
+			if !seenGift[scanned.giftID] {
+				seenGift[scanned.giftID] = true
+				giftIDs = append(giftIDs, scanned.giftID)
+			}
+		}
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return BatchGetResult{}, err
+	}
+	rows.Close()
+
+	counts, floors, err := s.batchCollectionListings(ctx, s.db, giftIDs)
+	if err != nil {
+		return BatchGetResult{}, err
+	}
+	for slug, scanned := range found {
+		applyCollectionListings(&scanned.detail.Collection, counts[scanned.giftID], floors[scanned.giftID])
+		found[slug] = scanned
+	}
+
+	listingRows, err := s.db.QueryContext(ctx, `
+		SELECT i.slug, l.market, l.currency, l.price_native::text, l.listed_at, l.price_changed_at
+		FROM listings l JOIN items i ON i.item_id=l.item_id
+		WHERE i.slug = ANY($1) AND l.status=1
+		ORDER BY i.slug ASC, l.market ASC, l.price_native ASC`, pq.Array(slugs))
+	if err != nil {
+		return BatchGetResult{}, err
+	}
+	defer listingRows.Close()
+	for listingRows.Next() {
+		var slug string
+		var market, currencyID int
+		var priceText string
+		var listedAt, changedAt time.Time
+		if err := listingRows.Scan(&slug, &market, &currencyID, &priceText, &listedAt, &changedAt); err != nil {
+			return BatchGetResult{}, err
+		}
+		amount, err := money.FromMinor(currencyName(currencyID), priceText)
 		if err != nil {
 			return BatchGetResult{}, err
 		}
+		scanned, ok := found[slug]
+		if !ok {
+			continue
+		}
+		scanned.detail.Listings = append(scanned.detail.Listings, ListingDetail{Market: marketName(market), Price: amount, ListedAt: listedAt, PriceChangedAt: changedAt})
+		found[slug] = scanned
+	}
+	if err := listingRows.Err(); err != nil {
+		return BatchGetResult{}, err
+	}
+
+	for _, slug := range slugs {
+		scanned, ok := found[slug]
+		if !ok {
+			result.Entries = append(result.Entries, BatchGetEntry{Slug: slug})
+			continue
+		}
 		result.Found++
-		itemCopy := item
+		itemCopy := scanned.detail
+		if scanned.detail.Listings != nil {
+			itemCopy.Listings = append([]ListingDetail{}, scanned.detail.Listings...)
+		}
 		result.Entries = append(result.Entries, BatchGetEntry{Slug: slug, Item: &itemCopy})
 	}
 	return result, nil
 }
 
+// ExistingSlugs resolves which of the given slugs are projected items in a
+// single ANY query, returning stored slug -> stored slug. It backs the
+// media:resolve handler without loading full item details per slug.
+func (s *DBItemSource) ExistingSlugs(ctx context.Context, slugs []string) (map[string]string, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	out := make(map[string]string, len(slugs))
+	if len(slugs) == 0 {
+		return out, nil
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT slug FROM items WHERE slug = ANY($1)`, pq.Array(slugs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var slug string
+		if err := rows.Scan(&slug); err != nil {
+			return nil, err
+		}
+		out[slug] = slug
+	}
+	return out, rows.Err()
+}
+
 func (s *DBItemSource) History(ctx context.Context, slug string, afterSeq uint64, limit int) (HistoryPage, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT seq, event_id, event_type, event_time, ingested_at, source, finality, payload
 		FROM events WHERE payload->>'slug'=$1 AND seq>$2 ORDER BY seq LIMIT $3`,

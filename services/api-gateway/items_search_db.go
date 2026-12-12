@@ -13,11 +13,69 @@ import (
 	"github.com/lochin-app/lochin/libs/money"
 )
 
+// resolvePriceCurrency returns the single currency basis and its projected
+// ID for a price sort. An explicit SortCurrency wins; otherwise a single
+// listing.currency filter under AND clauses is derived. Anything else is a
+// validation error rather than a cross-currency comparison.
+func resolvePriceCurrency(q SearchQuery) (string, int, error) {
+	currency := q.SortCurrency
+	if currency == "" {
+		derived, ok := deriveSortCurrency(q.Where)
+		if !ok {
+			return "", 0, errSearchValidation
+		}
+		currency = derived
+	} else {
+		normalized, err := normalizeSortCurrency(currency)
+		if err != nil {
+			return "", 0, err
+		}
+		currency = normalized
+	}
+	id, ok := currencyIDByName(currency)
+	if !ok {
+		return "", 0, errSearchValidation
+	}
+	return currency, id, nil
+}
+
 // Search implements ItemSource over projected Postgres state. The boolean
 // AST is compiled to parameterized SQL (values are never interpolated).
 // Facets are disjunctive for direct AND leaves: a facet field's own leaf
-// clauses are excluded from its candidate set.
+// clauses are excluded from its candidate set. Checkpoint, total, page and
+// facets all read from one repeatable-read transaction.
 func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+
+	priceSort := q.SortField == "price"
+	currencyID := 0
+	if priceSort {
+		_, id, err := resolvePriceCurrency(q)
+		if err != nil {
+			return SearchResult{}, err
+		}
+		currencyID = id
+	}
+
+	// One repeatable-read snapshot for checkpoint, total, page and facets
+	// (the coverage_db.go pattern), so a single response cannot mix totals
+	// from before a projection write with a page from after it, and the
+	// Lochin-Index-Seq header describes the snapshot actually read.
+	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	if err != nil {
+		return SearchResult{}, err
+	}
+	defer tx.Rollback() //nolint:errcheck // read-only snapshot
+
+	var indexSeq uint64
+	err = tx.QueryRowContext(ctx, `
+		SELECT last_seq FROM projection_checkpoints
+		WHERE projection='catalog-items' AND version=1 AND partition_key='all'`).Scan(&indexSeq)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return SearchResult{}, err
+	}
+
 	baseFrom := `FROM items i
 		JOIN attributes ma ON ma.attr_id=i.model_id
 		JOIN attributes pa ON pa.attr_id=i.pattern_id
@@ -26,7 +84,7 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 
 	compile := func(node *BoolNode, exclude string) (string, []any, error) {
 		params := []any{}
-		where, err := s.compileWhere(ctx, node, exclude, &params)
+		where, err := s.compileWhere(ctx, tx, node, exclude, &params)
 		return where, params, err
 	}
 
@@ -34,20 +92,32 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	if err != nil {
 		return SearchResult{}, err
 	}
+
+	// Total must use the same population as the page. A price-sorted page
+	// excludes items with no listing in the sort currency (best.p IS NOT
+	// NULL), so the total applies the identical EXISTS filter instead of
+	// counting every item matching the where clause.
+	currencyPlaceholder := ""
+	totalWhere := where
+	if priceSort {
+		params = append(params, currencyID)
+		currencyPlaceholder = "$" + strconv.Itoa(len(params))
+		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.currency=" + currencyPlaceholder + ")"
+	}
 	var total int
-	if err := s.db.QueryRowContext(ctx, `SELECT count(*) `+baseFrom+` WHERE `+where, params...).Scan(&total); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) `+baseFrom+` WHERE `+totalWhere, params...).Scan(&total); err != nil {
 		return SearchResult{}, err
 	}
 
 	// Items page with sort-aware keyset cursor.
-	order, cursorClause, priceSort := s.searchOrder(q, &params)
+	order, cursorClause := s.searchOrder(q, currencyPlaceholder, &params)
 	itemsWhere := where
 	if cursorClause != "" {
 		itemsWhere = where + " AND " + cursorClause
 	}
 	extraJoin := ""
 	if priceSort {
-		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_native) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1) best ON true`
+		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_native) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1 AND l0.currency=` + currencyPlaceholder + `) best ON true`
 		itemsWhere = "(" + itemsWhere + ") AND best.p IS NOT NULL"
 	}
 	priceSelect := ""
@@ -55,7 +125,7 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 		priceSelect = ", best.p::text"
 	}
 	page := SearchResult{Items: []ItemSummary{}, Total: total, Facets: []FacetResult{}}
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := tx.QueryContext(ctx,
 		`SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name`+priceSelect+` `+baseFrom+extraJoin+` WHERE `+itemsWhere+` ORDER BY `+order+` LIMIT $`+strconv.Itoa(len(params)+1),
 		append(params, q.Limit+1)...)
 	if err != nil {
@@ -98,16 +168,50 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	rows.Close()
 
 	for _, facet := range q.Facets {
-		result, err := s.facet(ctx, baseFrom, facet, q, compile)
+		result, err := s.facet(ctx, tx, baseFrom, facet, q, compile)
 		if err != nil {
 			return SearchResult{}, err
 		}
 		page.Facets = append(page.Facets, result)
 	}
+	page.indexSeq = &indexSeq
 	return page, nil
 }
 
-func (s *DBItemSource) searchOrder(q SearchQuery, params *[]any) (order string, cursor string, priceSort bool) {
+// keysetKey is one ORDER BY key plus the cursor placeholder for its last
+// seen value. Desc flips only that key's comparison; tiebreak keys keep
+// their own direction (plan section 9.5: ties broken by item identity).
+type keysetKey struct {
+	Expr  string
+	Desc  bool
+	Param string
+}
+
+// buildKeysetClause renders "rows strictly after the cursor row" for a
+// mixed-direction ordering as a disjunction over the first key that
+// differs: (k1 <op1> $1) OR (k1 = $1 AND k2 <op2> $2) OR ..., where <opi>
+// is ">" for ASC keys and "<" for DESC keys. Using one tuple comparison
+// operator for every key (the old price/num cursor) contradicts ASC
+// tiebreaks under a DESC primary key and skips rows whose primary key
+// equals the cursor's but whose tiebreak sorts after it.
+func buildKeysetClause(keys []keysetKey) string {
+	terms := make([]string, 0, len(keys))
+	for i, key := range keys {
+		op := ">"
+		if key.Desc {
+			op = "<"
+		}
+		parts := make([]string, 0, i+1)
+		for _, prev := range keys[:i] {
+			parts = append(parts, prev.Expr+" = "+prev.Param)
+		}
+		parts = append(parts, key.Expr+" "+op+" "+key.Param)
+		terms = append(terms, "("+strings.Join(parts, " AND ")+")")
+	}
+	return "(" + strings.Join(terms, " OR ") + ")"
+}
+
+func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder string, params *[]any) (order string, cursor string) {
 	add := func(v any) string {
 		*params = append(*params, v)
 		return "$" + strconv.Itoa(len(*params))
@@ -115,45 +219,55 @@ func (s *DBItemSource) searchOrder(q SearchQuery, params *[]any) (order string, 
 	switch q.SortField {
 	case "price":
 		dir := "ASC"
-		cmp := ">"
 		if q.SortDesc {
-			dir, cmp = "DESC", "<"
+			dir = "DESC"
 		}
 		order = fmt.Sprintf("best.p %s NULLS LAST, i.gift_id ASC, i.num ASC", dir)
 		if q.Cursor != nil {
-			p := add(q.Cursor.SortKey)
+			p := add(q.Cursor.SortKey) + "::numeric"
 			g := add(q.Cursor.GiftID)
 			n := add(q.Cursor.Num)
-			cursor = fmt.Sprintf("(best.p, i.gift_id, i.num) %s (%s::numeric, %s, %s)", cmp, p, g, n)
+			cursor = buildKeysetClause([]keysetKey{
+				{Expr: "best.p", Desc: q.SortDesc, Param: p},
+				{Expr: "i.gift_id", Param: g},
+				{Expr: "i.num", Param: n},
+			})
 		}
-		return order, cursor, true
+		return order, cursor
 	case "num":
 		dir := "ASC"
-		cmp := ">"
 		if q.SortDesc {
-			dir, cmp = "DESC", "<"
+			dir = "DESC"
 		}
 		order = fmt.Sprintf("i.num %s, i.gift_id ASC, i.num ASC", dir)
 		if q.Cursor != nil {
 			n := add(q.Cursor.Num)
 			g := add(q.Cursor.GiftID)
-			cursor = fmt.Sprintf("(i.num, i.gift_id, i.num) %s (%s, %s, %s)", cmp, n, g, n)
+			// (num, gift_id) is unique per item; the trailing num ASC in
+			// ORDER BY never distinguishes further rows.
+			cursor = buildKeysetClause([]keysetKey{
+				{Expr: "i.num", Desc: q.SortDesc, Param: n},
+				{Expr: "i.gift_id", Param: g},
+			})
 		}
-		return order, cursor, false
+		return order, cursor
 	default:
 		order = "i.gift_id ASC, i.num ASC"
 		if q.Cursor != nil {
 			g := add(q.Cursor.GiftID)
 			n := add(q.Cursor.Num)
-			cursor = fmt.Sprintf("(i.gift_id, i.num) > (%s, %s)", g, n)
+			cursor = buildKeysetClause([]keysetKey{
+				{Expr: "i.gift_id", Param: g},
+				{Expr: "i.num", Param: n},
+			})
 		}
-		return order, cursor, false
+		return order, cursor
 	}
 }
 
 // compileWhere renders the AST to a WHERE fragment. excludeField drops
 // direct AND-leaf children for that field (disjunctive faceting, v0 scope).
-func (s *DBItemSource) compileWhere(ctx context.Context, node *BoolNode, excludeField string, params *[]any) (string, error) {
+func (s *DBItemSource) compileWhere(ctx context.Context, q dbQuerier, node *BoolNode, excludeField string, params *[]any) (string, error) {
 	if node == nil {
 		return "TRUE", nil
 	}
@@ -168,7 +282,7 @@ func (s *DBItemSource) compileWhere(ctx context.Context, node *BoolNode, exclude
 			if excludeField != "" && child.Op == "leaf" && child.Leaf.Field == excludeField {
 				continue
 			}
-			part, err := s.compileWhere(ctx, child, "", params)
+			part, err := s.compileWhere(ctx, q, child, "", params)
 			if err != nil {
 				return "", err
 			}
@@ -181,7 +295,7 @@ func (s *DBItemSource) compileWhere(ctx context.Context, node *BoolNode, exclude
 	case "or":
 		parts := []string{}
 		for _, child := range node.Nodes {
-			part, err := s.compileWhere(ctx, child, "", params)
+			part, err := s.compileWhere(ctx, q, child, "", params)
 			if err != nil {
 				return "", err
 			}
@@ -189,18 +303,18 @@ func (s *DBItemSource) compileWhere(ctx context.Context, node *BoolNode, exclude
 		}
 		return "(" + strings.Join(parts, " OR ") + ")", nil
 	case "not":
-		part, err := s.compileWhere(ctx, node.Nodes[0], "", params)
+		part, err := s.compileWhere(ctx, q, node.Nodes[0], "", params)
 		if err != nil {
 			return "", err
 		}
 		return "(NOT " + part + ")", nil
 	case "leaf":
-		return s.compileLeaf(ctx, node.Leaf, add)
+		return s.compileLeaf(ctx, q, node.Leaf, add)
 	}
 	return "", errSearchValidation
 }
 
-func (s *DBItemSource) compileLeaf(ctx context.Context, leaf *Leaf, add func(any) string) (string, error) {
+func (s *DBItemSource) compileLeaf(ctx context.Context, q dbQuerier, leaf *Leaf, add func(any) string) (string, error) {
 	parseInts := func() ([]int64, error) {
 		out := make([]int64, 0, len(leaf.Values))
 		for _, v := range leaf.Values {
@@ -216,7 +330,7 @@ func (s *DBItemSource) compileLeaf(ctx context.Context, leaf *Leaf, add func(any
 	case "collection":
 		ids := []int64{}
 		for _, v := range leaf.Values {
-			detail, err := s.Collection(ctx, v)
+			detail, err := s.collectionByID(ctx, q, v)
 			if errors.Is(err, ErrNotFound) {
 				return "", ErrNotFound
 			}
@@ -273,6 +387,25 @@ func (s *DBItemSource) compileLeaf(ctx context.Context, leaf *Leaf, add func(any
 			return "(NOT " + exists + ")", nil
 		}
 		return "(" + exists + ")", nil
+	case "listing.currency":
+		ids := []int{}
+		for _, v := range leaf.Values {
+			normalized, err := normalizeSortCurrency(v)
+			if err != nil {
+				return "", errSearchValidation
+			}
+			id, ok := currencyIDByName(normalized)
+			if !ok {
+				return "", errSearchValidation
+			}
+			ids = append(ids, id)
+		}
+		p := add(pq.Array(ids))
+		exists := fmt.Sprintf("EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1 AND l.currency = ANY(%s))", p)
+		if leaf.Op == "ne" || leaf.Op == "not_in" {
+			return "(NOT " + exists + ")", nil
+		}
+		return "(" + exists + ")", nil
 	case "listing.price_native":
 		clause := func(op string, value string) string {
 			return fmt.Sprintf("EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1 AND l.price_native %s %s::numeric)", op, add(value))
@@ -316,7 +449,7 @@ func (s *DBItemSource) compileLeaf(ctx context.Context, leaf *Leaf, add func(any
 	return "", errSearchValidation
 }
 
-func (s *DBItemSource) facet(ctx context.Context, baseFrom string, req FacetRequest, q SearchQuery, compile func(*BoolNode, string) (string, []any, error)) (FacetResult, error) {
+func (s *DBItemSource) facet(ctx context.Context, querier dbQuerier, baseFrom string, req FacetRequest, q SearchQuery, compile func(*BoolNode, string) (string, []any, error)) (FacetResult, error) {
 	where, params, err := compile(q.Where, req.Field)
 	if err != nil {
 		return FacetResult{}, err
@@ -327,11 +460,11 @@ func (s *DBItemSource) facet(ctx context.Context, baseFrom string, req FacetRequ
 	switch req.Field {
 	case "model", "pattern", "backdrop":
 		alias := map[string]string{"model": "ma", "pattern": "pa", "backdrop": "ba"}[req.Field]
-		countRows, err = s.db.QueryContext(ctx, `SELECT `+alias+`.name, count(*) `+baseFrom+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
+		countRows, err = querier.QueryContext(ctx, `SELECT `+alias+`.name, count(*) `+baseFrom+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
 	case "collection":
-		countRows, err = s.db.QueryContext(ctx, `SELECT COALESCE(c.id, 'gift-' || c.gift_id::text), count(*) `+baseFrom+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
+		countRows, err = querier.QueryContext(ctx, `SELECT COALESCE(c.id, 'gift-' || c.gift_id::text), count(*) `+baseFrom+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
 	case "market":
-		countRows, err = s.db.QueryContext(ctx, `SELECT l.market, count(DISTINCT i.item_id) `+baseFrom+` JOIN listings l ON l.item_id=i.item_id AND l.status=1 WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
+		countRows, err = querier.QueryContext(ctx, `SELECT l.market, count(DISTINCT i.item_id) `+baseFrom+` JOIN listings l ON l.item_id=i.item_id AND l.status=1 WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
 	}
 	if err != nil {
 		return FacetResult{}, err
@@ -360,7 +493,7 @@ func (s *DBItemSource) facet(ctx context.Context, baseFrom string, req FacetRequ
 	}
 	countRows.Close()
 
-	floors, err := s.facetFloors(ctx, baseFrom, req.Field, where, params)
+	floors, err := s.facetFloors(ctx, querier, baseFrom, req.Field, where, params)
 	if err != nil {
 		return FacetResult{}, err
 	}
@@ -374,7 +507,7 @@ func (s *DBItemSource) facet(ctx context.Context, baseFrom string, req FacetRequ
 	return result, nil
 }
 
-func (s *DBItemSource) facetFloors(ctx context.Context, baseFrom, field, where string, params []any) (map[string][]ListingFloor, error) {
+func (s *DBItemSource) facetFloors(ctx context.Context, querier dbQuerier, baseFrom, field, where string, params []any) (map[string][]ListingFloor, error) {
 	out := make(map[string][]ListingFloor)
 	var query string
 	switch field {
@@ -418,7 +551,7 @@ func (s *DBItemSource) facetFloors(ctx context.Context, baseFrom, field, where s
 	if query == "" {
 		return out, nil
 	}
-	rows, err := s.db.QueryContext(ctx, query, params...)
+	rows, err := querier.QueryContext(ctx, query, params...)
 	if err != nil {
 		return nil, err
 	}

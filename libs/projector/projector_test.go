@@ -18,7 +18,7 @@ import (
 
 func uptr[T any](v T) *T { return &v }
 
-// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations 001-004 applied).
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations 001-005 applied).
 func TestProjectorNameFlow(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -83,7 +83,7 @@ func TestProjectorNameFlow(t *testing.T) {
 }
 
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
-// 001-004 applied).
+// 001-005 applied).
 func TestProjectorListingFlow(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -169,7 +169,7 @@ func TestProjectorListingFlow(t *testing.T) {
 }
 
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
-// 001-004 applied). Skipped elsewhere.
+// 001-005 applied). Skipped elsewhere.
 func TestProjectorCatalogFlow(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -316,12 +316,206 @@ func TestProjectorCatalogFlow(t *testing.T) {
 	if err != nil || applied != 2 || skipped != 0 {
 		t.Fatalf("nft-resolved apply: applied=%d skipped=%d err=%v", applied, skipped, err)
 	}
+	// HIGH-5 regression: transfer2 is finality=pending, so it must write
+	// ONLY pending_owner_*; the current owner stays hidden (kind=3, no
+	// wallet) exactly as minted. Requires migration 005 pending columns.
 	var ownerKind2 int
 	var ownerWallet sql.NullString
-	if err := db.QueryRowContext(ctx, `SELECT owner_kind, owner_wallet FROM items WHERE gift_id=$1 AND num=2`, 5000000000000000001).Scan(&ownerKind2, &ownerWallet); err != nil {
+	var pendingKind sql.NullInt64
+	var pendingWallet sql.NullString
+	var pendingCheckedAt sql.NullTime
+	if err := db.QueryRowContext(ctx, `SELECT owner_kind, owner_wallet, pending_owner_kind, pending_owner_wallet, pending_owner_checked_at FROM items WHERE gift_id=$1 AND num=2`, 5000000000000000001).Scan(&ownerKind2, &ownerWallet, &pendingKind, &pendingWallet, &pendingCheckedAt); err != nil {
+		t.Fatal(err)
+	}
+	if ownerKind2 != 3 || ownerWallet.Valid {
+		t.Fatalf("item2 after pending owner kind=%d wallet=%v, want hidden=3 null wallet", ownerKind2, ownerWallet)
+	}
+	if !pendingKind.Valid || pendingKind.Int64 != 2 || !pendingWallet.Valid || pendingWallet.String != wallet || !pendingCheckedAt.Valid {
+		t.Fatalf("item2 pending kind=%v wallet=%v checked=%v, want 2/%s/set", pendingKind, pendingWallet, pendingCheckedAt, wallet)
+	}
+
+	// The final confirmation (same transfer coordinates, finality=final,
+	// supersedes transfer2) becomes current ownership and clears pending_*.
+	finalTransfer, err := normalize.OwnerChanged(sources.Transfer{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "ton", Provider: "toncenter", ObservedAt: now},
+		TxHash: strings.Repeat("b", 64), LT: "100", Finality: events.Final,
+		EventTime:         now.Add(-time.Second),
+		NFTAddress:        nftAddress,
+		CollectionAddress: "0:" + strings.Repeat("c", 64),
+		ToWallet:          &wallet,
+	}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, finalTransfer, now); err != nil {
+		t.Fatal(err)
+	}
+	res, err := proj.ApplyDetailed(ctx, 100)
+	if err != nil || res.Applied != 1 || res.Skipped != 0 || res.Quarantined != 0 {
+		t.Fatalf("final owner apply: res=%+v err=%v, want applied=1", res, err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT owner_kind, owner_wallet, pending_owner_kind, pending_owner_wallet, pending_owner_checked_at FROM items WHERE gift_id=$1 AND num=2`, 5000000000000000001).Scan(&ownerKind2, &ownerWallet, &pendingKind, &pendingWallet, &pendingCheckedAt); err != nil {
 		t.Fatal(err)
 	}
 	if ownerKind2 != 2 || !ownerWallet.Valid || ownerWallet.String != wallet {
-		t.Fatalf("item2 owner kind=%d wallet=%v, want ton_wallet %s", ownerKind2, ownerWallet, wallet)
+		t.Fatalf("item2 after final owner kind=%d wallet=%v, want ton_wallet %s", ownerKind2, ownerWallet, wallet)
+	}
+	if pendingKind.Valid || pendingWallet.Valid || pendingCheckedAt.Valid {
+		t.Fatalf("item2 pending after final kind=%v wallet=%v checked=%v, want all null", pendingKind, pendingWallet, pendingCheckedAt)
+	}
+}
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
+// 001-005 applied, in particular projection_quarantine from 005).
+// HIGH-2 + slug-prefix + unprojected-family regression: a poison
+// item.minted={} and a wrong-case listing slug are quarantined without
+// wedging the batch, valid neighbours apply, a known-but-unprojected
+// family is an explicit counted skip, and the checkpoint advances past
+// all of them exactly once.
+func TestProjectorPoisonAndSlugMismatch(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	appendEvent := func(e events.Event) events.Event {
+		stored, _, err := store.Append(ctx, e, now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return stored
+	}
+	rawEvent := func(typ, key string) events.Event {
+		id, err := events.ID("telegram", key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return events.Event{
+			Envelope: events.Envelope{
+				EventID: id, EventType: typ, AssetType: events.Gift,
+				EventTime: observed, IngestedAt: now, Source: "telegram",
+				Finality: events.Final, SchemaVersion: 1,
+			},
+			Payload: []byte(`{}`),
+		}
+	}
+
+	collection := sources.Collection{GiftID: "5000000000000000021", Title: uptr("Poison Bloom"), Issued: uptr(uint32(10)), Total: uptr(uint32(100))}
+	added, err := normalize.CollectionAdded(collection, observed, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendEvent(added)
+	// Seed the poison row through append_event SQL directly: Lane 1's
+	// eventstore now rejects typed-invalid payloads at append, but the
+	// projector must still survive poison sequenced before that hardening
+	// (or by direct append_event callers). append_event is the same
+	// sequencer the store uses, so seq allocation/dedup stay realistic.
+	appendRawViaSQL := func(typ, key string) events.Event {
+		id, err := events.ID("telegram", key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var seq uint64
+		var deduped bool
+		if err := db.QueryRowContext(ctx, `SELECT seq, deduped FROM append_event($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+			id, typ, "gift", observed, now, "telegram", "final", 1, nil, []byte(`{}`)).Scan(&seq, &deduped); err != nil {
+			t.Fatal(err)
+		}
+		return events.Event{Envelope: events.Envelope{Seq: seq, EventID: id, EventType: typ}}
+	}
+	poison := appendRawViaSQL("item.minted", "phase1-poison-minted-0021")
+
+	gift := sources.Gift{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "PoisonBloom-1", Num: 1,
+		Attributes: sources.Attributes{
+			Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: uptr(uint16(15))}, DocumentID: "6000000000000000001"},
+			Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+			Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: uptr(uint32(77)), Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+		},
+	}
+	minted, err := normalize.ItemMinted(gift, events.OriginUpgrade, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendEvent(minted)
+
+	// Wrong-case slug prefix: must quarantine, never attach to PoisonBloom-1.
+	listing := sources.Listing{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+		GiftID: collection.GiftID, Slug: "poisonbloom-1", Num: 1,
+		Market: "telegram", Currency: "STARS", PriceNative: "140000",
+		ListedAt: observed.Add(-time.Hour), PriceChangedAt: observed.Add(-time.Minute),
+	}
+	listingEvent, err := normalize.ListingCreated(listing, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listingEvent = appendEvent(listingEvent)
+
+	// Known type this projector version does not project: counted skip.
+	sale := appendEvent(rawEvent("sale.completed", "phase1-unprojected-sale-0021"))
+
+	res, err := proj.ApplyDetailed(ctx, 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.Applied != 2 || res.Quarantined != 2 || res.Skipped != 1 || res.Unprojected != 1 || res.UnknownItem != 0 || res.UnknownType != 0 {
+		t.Fatalf("poison batch res=%+v, want applied=2 quarantined=2 skipped=1 unprojected=1", res)
+	}
+	// Legacy view of the same batch: skipped includes quarantined.
+	if res.LegacySkipped() != 3 {
+		t.Fatalf("LegacySkipped=%d, want 3", res.LegacySkipped())
+	}
+	var poisonReason string
+	var poisonSeq uint64
+	if err := db.QueryRowContext(ctx, `SELECT reason, seq FROM projection_quarantine WHERE event_id=$1`, poison.EventID).Scan(&poisonReason, &poisonSeq); err != nil {
+		t.Fatal(err)
+	}
+	if poisonReason != "invalid_payload" || poisonSeq != poison.Seq {
+		t.Fatalf("poison quarantine reason=%q seq=%d, want invalid_payload/%d", poisonReason, poisonSeq, poison.Seq)
+	}
+	var slugReason string
+	var slugSeq uint64
+	if err := db.QueryRowContext(ctx, `SELECT reason, seq FROM projection_quarantine WHERE event_id=$1`, listingEvent.EventID).Scan(&slugReason, &slugSeq); err != nil {
+		t.Fatal(err)
+	}
+	if slugReason != "slug_prefix_mismatch" || slugSeq != listingEvent.Seq {
+		t.Fatalf("slug quarantine reason=%q seq=%d, want slug_prefix_mismatch/%d", slugReason, slugSeq, listingEvent.Seq)
+	}
+	var listingCount int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM listings l JOIN items i ON i.item_id=l.item_id WHERE i.gift_id=5000000000000000021`).Scan(&listingCount); err != nil {
+		t.Fatal(err)
+	}
+	if listingCount != 0 {
+		t.Fatalf("listings=%d, want 0 (wrong-case slug must not attach)", listingCount)
+	}
+	var checkpoint uint64
+	if err := db.QueryRowContext(ctx, `SELECT last_seq FROM projection_checkpoints WHERE projection='catalog-items' AND version=1 AND partition_key='all'`).Scan(&checkpoint); err != nil {
+		t.Fatal(err)
+	}
+	if checkpoint != sale.Seq {
+		t.Fatalf("checkpoint=%d, want sale seq=%d (advanced past poison/quarantine/skip)", checkpoint, sale.Seq)
+	}
+	// Checkpoint never rewinds or reprocesses: second run is a no-op.
+	res2, err := proj.ApplyDetailed(ctx, 100)
+	if err != nil || res2 != (Result{}) {
+		t.Fatalf("second apply res=%+v err=%v, want zero result", res2, err)
 	}
 }

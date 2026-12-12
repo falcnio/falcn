@@ -13,7 +13,7 @@ import (
 )
 
 // Integration test: runs only with LOCHIN_TEST_DATABASE_URL pointing at a
-// disposable database with migrations 001-003 applied. Skipped elsewhere.
+// disposable database with migrations 001-005 applied. Skipped elsewhere.
 func TestDurableAppendSemantics(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -77,6 +77,21 @@ func TestDurableAppendSemantics(t *testing.T) {
 	last, err := store.LastSeq(ctx)
 	if err != nil || last != assigned.Seq {
 		t.Fatalf("last_seq=%d err=%v, want %d", last, err, assigned.Seq)
+	}
+	// Typed-payload enforcement happens before insert: neither an invalid
+	// per-family payload nor an unknown event type may consume a sequence.
+	invalidTyped := mk("store-invalid-typed", events.Pending, "", "7")
+	invalidTyped.Payload = json.RawMessage(`{"lt":"7"}`)
+	if _, _, err := store.Append(ctx, invalidTyped, now); !errors.Is(err, ErrInvalidPayload) {
+		t.Fatalf("invalid typed payload err=%v, want ErrInvalidPayload", err)
+	}
+	unknownType := mk("store-unknown-type", events.Pending, "", "7")
+	unknownType.EventType = "bogus.type"
+	if _, _, err := store.Append(ctx, unknownType, now); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("unknown event type err=%v, want ErrInvalid", err)
+	}
+	if lastAfter, err := store.LastSeq(ctx); err != nil || lastAfter != last {
+		t.Fatalf("rejected appends consumed a sequence: last_seq=%d err=%v, want %d", lastAfter, err, last)
 	}
 	found, ok, err := store.Lookup(ctx, pending.EventID)
 	if err != nil || !ok || found.Seq != first.Seq {

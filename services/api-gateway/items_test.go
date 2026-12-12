@@ -86,7 +86,7 @@ func getItems(s http.Handler, path string) *httptest.ResponseRecorder {
 
 func TestItemsHandlersWithFakeSource(t *testing.T) {
 	fake := &fakeItemSource{}
-	s := New(Options{Items: fake})
+	s := New(Options{Items: fake, AllowInsecureNoAuth: true})
 
 	w := getItems(s, "/v1/collections/gift-5000000000000000001")
 	if w.Code != 200 || w.Header().Get("Lochin-Index-Seq") != "42" {
@@ -135,7 +135,7 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 		t.Logf("empty model param status=%d", w.Code)
 	}
 	// Search DSL over the fake source.
-	searchBody := `{"where":{"and":[{"model":{"in":["Alpha","Bravo"]}},{"listed":{"eq":true}}]},"facets":[{"field":"model","limit":10}],"sort":[{"field":"listing.price_usd","dir":"asc"}],"page":{"limit":10}}`
+	searchBody := `{"where":{"and":[{"model":{"in":["Alpha","Bravo"]}},{"listed":{"eq":true}}]},"facets":[{"field":"model","limit":10}],"sort":[{"field":"listing.price.stars","dir":"asc"}],"page":{"limit":10}}`
 	searchReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(searchBody))
 	searchReq.Header.Set("Content-Type", "application/json")
 	searchW := httptest.NewRecorder()
@@ -143,7 +143,7 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 	if searchW.Code != 200 || !strings.Contains(searchW.Body.String(), "FixtureBloom-1") {
 		t.Fatalf("search: %d %s", searchW.Code, searchW.Body.String())
 	}
-	if fake.lastSearch.SortField != "price" || len(fake.lastSearch.Facets) != 1 {
+	if fake.lastSearch.SortField != "price" || fake.lastSearch.SortCurrency != "STARS" || len(fake.lastSearch.Facets) != 1 {
 		t.Fatalf("search query not captured: %+v", fake.lastSearch)
 	}
 	badReq := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(`{"where":{"bogus":{"eq":"x"}}}`))
@@ -173,11 +173,61 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 		t.Fatalf("missing history item: %d", w.Code)
 	}
 
+	// Market filter applies standalone, without listed=true.
+	if w := getItems(s, "/v1/items?market=mrkt"); w.Code != 200 {
+		t.Fatalf("market-alone filter: %d %s", w.Code, w.Body.String())
+	}
+	if fake.lastQuery.Listed != nil || len(fake.lastQuery.MarketIDs) != 1 || fake.lastQuery.MarketIDs[0] != 4 {
+		t.Fatalf("market-alone query not captured: %+v", fake.lastQuery)
+	}
+
 	// No source connected: honest 503.
-	plain := New(Options{})
+	plain := New(Options{AllowInsecureNoAuth: true})
 	for _, path := range []string{"/v1/collections", "/v1/collections/x", "/v1/items", "/v1/items/X-1"} {
 		if w := getItems(plain, path); w.Code != 503 {
 			t.Fatalf("%s without source: %d %s", path, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestSearchPriceSortRequiresSingleCurrencyBasis(t *testing.T) {
+	fake := &fakeItemSource{}
+	s := New(Options{Items: fake, AllowInsecureNoAuth: true})
+	post := func(body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodPost, "/v1/items:search", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		s.ServeHTTP(w, req)
+		return w
+	}
+	cases := []struct {
+		name       string
+		body       string
+		wantStatus int
+		wantCurr   string
+	}{
+		{"usd sort rejected (no USD basis projected)", `{"sort":[{"field":"listing.price_usd","dir":"asc"}]}`, 400, ""},
+		{"native without currency rejected", `{"sort":[{"field":"listing.price_native","dir":"asc"}]}`, 400, ""},
+		{"bare price without currency rejected", `{"sort":[{"field":"price","dir":"desc"}]}`, 400, ""},
+		{"native with STARS currency", `{"sort":[{"field":"listing.price_native","dir":"asc","currency":"STARS"}]}`, 200, "STARS"},
+		{"stars field selects STARS", `{"sort":[{"field":"listing.price.stars","dir":"asc"}]}`, 200, "STARS"},
+		{"gram field selects GRAM", `{"sort":[{"field":"listing.price.gram","dir":"desc"}]}`, 200, "GRAM"},
+		{"derived from single currency filter", `{"where":{"listing.currency":{"eq":"GRAM"}},"sort":[{"field":"price","dir":"asc"}]}`, 200, "GRAM"},
+		{"derived from TON alias", `{"where":{"and":[{"listing.currency":{"eq":"TON"}},{"listed":{"eq":true}}]},"sort":[{"field":"price","dir":"asc"}]}`, 200, "GRAM"},
+		{"ambiguous multi-currency filter rejected", `{"where":{"listing.currency":{"in":["STARS","GRAM"]}},"sort":[{"field":"price","dir":"asc"}]}`, 400, ""},
+		{"currency under OR does not derive", `{"where":{"or":[{"listing.currency":{"eq":"STARS"}}]},"sort":[{"field":"price","dir":"asc"}]}`, 400, ""},
+		{"conflicting field and currency rejected", `{"sort":[{"field":"listing.price.stars","dir":"asc","currency":"GRAM"}]}`, 400, ""},
+		{"unknown currency rejected", `{"sort":[{"field":"price","dir":"asc","currency":"USD"}]}`, 400, ""},
+		{"currency on num sort rejected", `{"sort":[{"field":"num","dir":"asc","currency":"STARS"}]}`, 400, ""},
+	}
+	for _, tc := range cases {
+		fake.lastSearch = SearchQuery{}
+		w := post(tc.body)
+		if w.Code != tc.wantStatus {
+			t.Fatalf("%s: %d %s", tc.name, w.Code, w.Body.String())
+		}
+		if tc.wantStatus == 200 && fake.lastSearch.SortCurrency != tc.wantCurr {
+			t.Fatalf("%s: currency %q want %q (query %+v)", tc.name, fake.lastSearch.SortCurrency, tc.wantCurr, fake.lastSearch)
 		}
 	}
 }

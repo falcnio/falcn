@@ -1,0 +1,4 @@
+[
+  {"schema_version": 1, "source": "ton", "provider": "toncenter", "observed_at": "2026-12-12T00:00:00Z", "gift_id": "5000000000000000002", "slug": "TonBloom-2", "num": 2, "market": "getgems", "currency": "GRAM", "price_native": "2500000000", "listed_at": "2026-12-01T00:00:00Z", "price_changed_at": "2026-12-11T00:00:00Z"},
+  {"schema_version": 1, "source": "ton", "provider": "toncenter", "observed_at": "2026-12-12T00:00:00Z", "gift_id": "5000000000000000002", "slug": "TonBloom-1", "num": 1, "market": "getgems", "currency": "GRAM", "price_native": "1000000000", "listed_at": "2026-12-01T00:00:00Z", "price_changed_at": "2026-12-01T00:00:00Z"}
+]

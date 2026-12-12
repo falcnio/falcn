@@ -41,14 +41,21 @@ func main() {
 	}
 	options := gateway.Options{Logger: logger}
 	// API keys (comma-separated LOCHIN_API_KEYS, env only — never logged).
-	// When unset, data routes stay open in foundation/dev mode.
+	// When no keys are configured, data routes deny requests by default;
+	// LOCHIN_ALLOW_INSECURE_NO_AUTH=1 is the explicit dev-only opt-out.
 	for _, key := range strings.Split(os.Getenv("LOCHIN_API_KEYS"), ",") {
 		if key = strings.TrimSpace(key); key != "" {
 			options.APIKeys = append(options.APIKeys, key)
 		}
 	}
-	if len(options.APIKeys) > 0 {
+	options.AllowInsecureNoAuth = os.Getenv("LOCHIN_ALLOW_INSECURE_NO_AUTH") == "1"
+	switch {
+	case len(options.APIKeys) > 0:
 		logger.Info("api key auth enabled", "keys", len(options.APIKeys))
+	case options.AllowInsecureNoAuth:
+		logger.Warn("WARNING: LOCHIN_ALLOW_INSECURE_NO_AUTH=1 set with no API keys; data routes are UNAUTHENTICATED (dev only)")
+	default:
+		logger.Warn("no API keys configured (LOCHIN_API_KEYS unset); data routes will deny requests until keys are configured or LOCHIN_ALLOW_INSECURE_NO_AUTH=1 is set explicitly")
 	}
 	// Coverage is served only from a connected projection. Without
 	// LOCHIN_DATABASE_URL the gateway stays in foundation mode and coverage
@@ -57,6 +64,12 @@ func main() {
 	if dsn := os.Getenv("LOCHIN_DATABASE_URL"); dsn != "" {
 		db, err := sql.Open("postgres", dsn)
 		if err == nil {
+			// Bound the pool shared by coverage/items/names sources
+			// (mirrored in the gateway DB source constructors).
+			db.SetMaxOpenConns(25)
+			db.SetMaxIdleConns(5)
+			db.SetConnMaxLifetime(5 * time.Minute)
+			db.SetConnMaxIdleTime(5 * time.Minute)
 			pingCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			pingErr := db.PingContext(pingCtx)
 			cancel()

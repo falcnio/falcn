@@ -3,6 +3,8 @@ package gateway
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -15,7 +17,7 @@ import (
 )
 
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations
-// 001-004 applied).
+// 001-005 applied).
 func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
 	if dsn == "" {
@@ -170,9 +172,10 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 			{Op: "leaf", Leaf: &Leaf{Field: "listed", Op: "eq", Values: []string{"true"}}},
 			{Op: "leaf", Leaf: &Leaf{Field: "listing.price_native", Op: "gte", Values: []string{"100000"}}},
 		}},
-		Facets:    []FacetRequest{{Field: "model", Limit: 10}, {Field: "market", Limit: 10}},
-		SortField: "price",
-		Limit:     10,
+		Facets:       []FacetRequest{{Field: "model", Limit: 10}, {Field: "market", Limit: 10}},
+		SortField:    "price",
+		SortCurrency: "STARS",
+		Limit:        10,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -220,5 +223,191 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	}
 	if !foundMinted || !foundListing {
 		t.Fatalf("history missing events: %+v", history.Events)
+	}
+}
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set. Regression coverage for:
+// market filter alone (MEDIUM-6), DESC price keyset pagination across equal
+// prices (HIGH-3, old tuple "<" skipped item 2 below), currency-coherent
+// price sort + total (HIGH-4), and single-snapshot search reads.
+func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := projector.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewDBItemSource(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	title := "Price Bloom"
+	issued10, total100 := uint32(10), uint32(100)
+	collection := sources.Collection{GiftID: "5000000000000000007", Title: &title, Issued: &issued10, Total: &total100}
+	appendEvent := func(e events.Event, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, e, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendEvent(normalize.CollectionAdded(collection, observed, now))
+	permille15, backdrop77 := uint16(15), uint32(77)
+	listing := func(num int, market, currency, price string) sources.Listing {
+		return sources.Listing{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID, Slug: fmt.Sprintf("PriceBloom-%d", num), Num: uint32(num),
+			Market: market, Currency: currency, PriceNative: price,
+			ListedAt: observed.Add(-time.Hour), PriceChangedAt: observed.Add(-time.Minute),
+		}
+	}
+	for num := 1; num <= 4; num++ {
+		gift := sources.Gift{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID, Slug: fmt.Sprintf("PriceBloom-%d", num), Num: uint32(num),
+			Attributes: sources.Attributes{
+				Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: &permille15}, DocumentID: "6000000000000000001"},
+				Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+				Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop77, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+			},
+		}
+		appendEvent(normalize.ItemMinted(gift, events.OriginUpgrade, now))
+	}
+	// Items 1-2 share the STARS price 100 (equal-key pagination), item 3 is
+	// STARS 200, item 4 has only a GRAM listing whose native amount (1 nano)
+	// must never be compared against STARS minor units.
+	appendEvent(normalize.ListingCreated(listing(1, "telegram", "STARS", "100"), now))
+	appendEvent(normalize.ListingCreated(listing(2, "telegram", "STARS", "100"), now))
+	appendEvent(normalize.ListingCreated(listing(3, "telegram", "STARS", "200"), now))
+	appendEvent(normalize.ListingCreated(listing(4, "getgems", "GRAM", "1"), now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+
+	slugsOf := func(items []ItemSummary) []string {
+		out := make([]string, 0, len(items))
+		for _, item := range items {
+			out = append(out, item.Slug)
+		}
+		return out
+	}
+	equal := func(a, b []string) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+		return true
+	}
+
+	// Market alone (no listed predicate) must filter. Scoped to this
+	// collection: DB tests in this package share one database.
+	giftID := int64(5000000000000000007)
+	page, err := source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, MarketIDs: []int{1}, Limit: 10})
+	if err != nil || !equal(slugsOf(page.Items), []string{"PriceBloom-1", "PriceBloom-2", "PriceBloom-3"}) {
+		t.Fatalf("market=telegram alone: %v err=%v", slugsOf(page.Items), err)
+	}
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, MarketIDs: []int{3}, Limit: 10})
+	if err != nil || !equal(slugsOf(page.Items), []string{"PriceBloom-4"}) {
+		t.Fatalf("market=getgems alone: %v err=%v", slugsOf(page.Items), err)
+	}
+	listedFalse := false
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedFalse, MarketIDs: []int{1}, Limit: 10})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("listed=false+market conjunction: %v err=%v", slugsOf(page.Items), err)
+	}
+
+	searchPrice := func(currency string, desc bool, limit int, cursor *SearchCursor) SearchResult {
+		result, err := source.Search(ctx, SearchQuery{
+			Where:     &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"PriceBloom"}}},
+			SortField: "price", SortDesc: desc, SortCurrency: currency, Limit: limit, Cursor: cursor,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return result
+	}
+	nextCursor := func(result SearchResult) *SearchCursor {
+		if result.NextCursor == nil {
+			return nil
+		}
+		cursor, err := decodeSearchCursor(*result.NextCursor)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return cursor
+	}
+
+	// ASC pagination across the equal STARS price 100 key.
+	first := searchPrice("STARS", false, 2, nil)
+	if first.Total != 3 || !equal(slugsOf(first.Items), []string{"PriceBloom-1", "PriceBloom-2"}) {
+		t.Fatalf("asc page1 total=%d slugs=%v", first.Total, slugsOf(first.Items))
+	}
+	second := searchPrice("STARS", false, 2, nextCursor(first))
+	if second.Total != 3 || !equal(slugsOf(second.Items), []string{"PriceBloom-3"}) || second.NextCursor != nil {
+		t.Fatalf("asc page2 total=%d slugs=%v cursor=%v", second.Total, slugsOf(second.Items), second.NextCursor)
+	}
+
+	// DESC pagination: after (200) then (100, num=1) the next row is
+	// (100, num=2). The old tuple "< cursor" skipped it.
+	first = searchPrice("STARS", true, 2, nil)
+	if first.Total != 3 || !equal(slugsOf(first.Items), []string{"PriceBloom-3", "PriceBloom-1"}) {
+		t.Fatalf("desc page1 total=%d slugs=%v", first.Total, slugsOf(first.Items))
+	}
+	second = searchPrice("STARS", true, 2, nextCursor(first))
+	if second.Total != 3 || !equal(slugsOf(second.Items), []string{"PriceBloom-2"}) || second.NextCursor != nil {
+		t.Fatalf("desc page2 (equal-price skip regression) total=%d slugs=%v", second.Total, slugsOf(second.Items))
+	}
+
+	// GRAM basis sees only item 4; its native 1 is never ranked vs STARS.
+	gram := searchPrice("GRAM", false, 10, nil)
+	if gram.Total != 1 || !equal(slugsOf(gram.Items), []string{"PriceBloom-4"}) {
+		t.Fatalf("gram sort total=%d slugs=%v", gram.Total, slugsOf(gram.Items))
+	}
+
+	// No currency anywhere: validation error, not a cross-currency order.
+	if _, err := source.Search(ctx, SearchQuery{SortField: "price", Limit: 10}); !errors.Is(err, errSearchValidation) {
+		t.Fatalf("price sort without currency: err=%v", err)
+	}
+	// Currency derived from a single listing.currency filter.
+	derived, err := source.Search(ctx, SearchQuery{
+		Where: &BoolNode{Op: "and", Nodes: []*BoolNode{
+			{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"PriceBloom"}}},
+			{Op: "leaf", Leaf: &Leaf{Field: "listing.currency", Op: "eq", Values: []string{"STARS"}}},
+		}},
+		SortField: "price", Limit: 10,
+	})
+	if err != nil || derived.Total != 3 {
+		t.Fatalf("derived currency search total=%d err=%v", derived.Total, err)
+	}
+
+	// BatchGet stays aligned under the batched implementation, duplicates
+	// included.
+	batch, err := source.BatchGet(ctx, []string{"PriceBloom-2", "Nope-9", "PriceBloom-2"})
+	if err != nil || batch.Found != 2 || len(batch.Entries) != 3 ||
+		batch.Entries[0].Item == nil || batch.Entries[1].Item != nil || batch.Entries[2].Item == nil {
+		t.Fatalf("batch=%+v err=%v", batch, err)
+	}
+	if len(batch.Entries[0].Item.Listings) != 1 || batch.Entries[0].Item.Listings[0].Price.Decimal() != "100" ||
+		batch.Entries[0].Item.Collection.ListedCount != 4 {
+		t.Fatalf("batch item0=%+v", batch.Entries[0].Item)
 	}
 }

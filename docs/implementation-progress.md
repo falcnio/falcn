@@ -9,8 +9,14 @@ Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
 certification (2026-12-12 Lane 5 closeout; see
 [assessment addendum](verification/2026-12-11-phase0-assessment.md));
 Phase 1 platform v0 merged (PRs #19–#21); completeness planner + resale-sweep
-cores added 2026-12-11. Live ingestion, production pollers/backfill and full
-Phase 0 exit remain open.**
+cores added 2026-12-11. Phase 1 continuation (2026-12-12, stacked on the
+Phase 0 branch): projector runner + offline replay chain, projector
+quarantine/pending-owner correctness, gateway search fixes (cursor,
+currency-coherent price sort, market filter, SQL coverage, batching,
+fail-closed auth), migration 005 + migration runner + typed-payload
+enforcement + CI Postgres job, and a scheduler service wiring the pure
+cores to replay/fixture adapters. Live ingestion, production
+pollers/backfill and full Phase 0 exit remain open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
 Spike A baseline for current planning. Use one dedicated account/session and a
 shared configured 1-rps development cap; additional accounts are not a blocker.
@@ -1930,3 +1936,59 @@ See the [decision records](decisions/0001-foundation.md).
   adapters (Python resale-page source, persistent scheduler) before any
   live backfill claim; Spike D external certification when the test server
   is free and appropriately sized.
+
+## Phase 1 continuation checkpoint — 2026-12-12
+
+- Five parallel lanes with disjoint ownership on top of the Phase 0 branch
+  (PR #22); main agent integrated. Reread plan §5/§6.2/§6.9/§9/§11/§20.1
+  Phase 1. Applied migrations 001–004 unchanged; new additive 005 only.
+- **Pipeline runner** (`services/projector`): checkpointed projector loop,
+  `-once` drain, deterministic offline replay (recorded fixtures →
+  normalize → eventstore → projector; dry-run plans 153 events). No live
+  poller; `live_ingestion` still false. See
+  [evidence](verification/2026-12-12-phase1-pipeline-runner.md).
+- **Projector correctness** (`libs/projector`): typed-payload pre-validation
+  + per-event savepoints quarantining poison events into
+  `projection_quarantine` instead of wedging the checkpoint; pending owner
+  changes write only `pending_owner_*` (migration 005), final clears them;
+  slug-prefix mismatch quarantines; skipped/unprojected counted in
+  `Result`. Verified on a real throwaway Postgres (001–005, all projector
+  DB tests pass). DBs that already projected pending-as-current still need
+  a §8.6 shadow rebuild — not claimed fixed.
+- **Gateway read layer** (`services/api-gateway`): DESC cursor fixed;
+  price sort is currency-coherent (`listing.price.stars`/`.gram` or
+  `sort.currency`, ambiguous/USD → 400, never fabricated); `market=`
+  filter applies standalone; coverage is one SQL aggregate preserving
+  null-denominator semantics; BatchGet/collections/media batched;
+  search reads snapshot-consistent; pool bounds + 5s query timeouts;
+  checkpoint-based readiness; auth fails closed unless the explicit
+  `LOCHIN_ALLOW_INSECURE_NO_AUTH=1` dev opt-out is set (Prometheus
+  template must present a key — see gateway evidence doc).
+- **Storage/CI** (`libs/eventstore`, `services/migrate`, migration 005,
+  CI): strict per-family payload validation at `Append` (unknown fields
+  rejected before insert); checksum-verifying idempotent migration runner
+  (no reset capability); baseline-relative rollback-only constraints SQL;
+  new CI `postgres-integration` job running DB-gated tests per package on
+  disposable DBs (GitHub Actions itself not yet run).
+- **Scheduler** (`services/scheduler`): completeness plan → bounded resale
+  sweeps (1 rps limiter, backoff, page+item caps, partial sweeps never
+  emit removals) → normalize → sink. Telegram adapter is **replay-only**
+  (live MTProto gated on deployed session custody; no session persisted);
+  TON live fails closed (`ErrLiveEndpointMissing` — paged resale endpoint
+  absent from `libs/toncenter`, named in evidence). Scheduler→eventstore
+  production sink wiring and DB snapshot loader remain follow-ups.
+- **Verification (main agent, 2026-12-12)**: `gofmt` clean, `go vet ./...`
+  clean, `go test -count=1 ./...` all packages pass, pinned-venv Python
+  contracts 227 OK (1 skipped). Real-DB pass (throwaway PG 17 cluster,
+  migrations via the new runner, idempotent second run, constraints SQL):
+  eventstore/migrate/projector-service DB tests pass per-package on fresh
+  DBs; gateway DB tests initially failed on two test-isolation/semantics
+  issues, fixed at integration (explicit STARS basis; collection-scoped
+  queries) — the confirming gateway DB rerun was interrupted twice by the
+  owner, so gateway SQL paths are marked **pending CI disposable-DB run**
+  (the new CI job executes them). Linux `-race` still pending CI/server.
+- Next in plan order: merge PR #22 then this stacked PR; let CI DB job
+  prove gateway/projector DB paths; wire scheduler sink to
+  eventstore/projector runner in production; live backfill only after
+  session custody deployment + owner/counsel gates. No live-ingestion,
+  SLO, or Phase 1 exit claim is made.

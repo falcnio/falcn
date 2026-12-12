@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/lib/pq"
@@ -20,21 +21,76 @@ type DBItemSource struct {
 	db *sql.DB
 }
 
+// queryTimeout bounds every projected-state DB path (item, search, names,
+// collections) independently of the HTTP server write timeout, so a slow
+// projection query fails fast with an honest 503 instead of holding the
+// handler until the socket times out.
+const queryTimeout = 5 * time.Second
+
+func dbQueryCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, queryTimeout)
+}
+
+// configurePool bounds the shared *sql.DB used by all gateway DB sources.
+// Called by each source constructor with identical values (idempotent on
+// the shared pool) and mirrored in cmd/gateway startup.
+func configurePool(db *sql.DB) {
+	if db == nil {
+		return
+	}
+	db.SetMaxOpenConns(25)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(5 * time.Minute)
+	db.SetConnMaxIdleTime(5 * time.Minute)
+}
+
+// dbQuerier is satisfied by both *sql.DB and *sql.Tx, letting read paths run
+// either directly or inside a repeatable-read snapshot.
+type dbQuerier interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}
+
 func NewDBItemSource(db *sql.DB) (*DBItemSource, error) {
 	if db == nil {
 		return nil, errors.New("item source requires a database")
 	}
+	configurePool(db)
 	return &DBItemSource{db: db}, nil
+}
+
+// checkpointReady reports whether a catalog-items projection checkpoint row
+// exists. Ping alone would claim search readiness with the schema absent.
+func checkpointReady(ctx context.Context, q dbQuerier) error {
+	var ready bool
+	err := q.QueryRowContext(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM projection_checkpoints
+			WHERE projection='catalog-items' AND version=1 AND partition_key='all')`).Scan(&ready)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return errors.New("item projection checkpoint unavailable")
+	}
+	return nil
 }
 
 func (s *DBItemSource) Ready(ctx context.Context) error {
 	if s == nil || s.db == nil {
 		return errors.New("item projection unavailable")
 	}
-	return s.db.PingContext(ctx)
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	if err := s.db.PingContext(ctx); err != nil {
+		return err
+	}
+	return checkpointReady(ctx, s.db)
 }
 
 func (s *DBItemSource) IndexSeq(ctx context.Context) (uint64, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	var seq uint64
 	err := s.db.QueryRowContext(ctx, `
 		SELECT last_seq FROM projection_checkpoints
@@ -46,10 +102,30 @@ func (s *DBItemSource) IndexSeq(ctx context.Context) (uint64, error) {
 }
 
 func (s *DBItemSource) Collection(ctx context.Context, id string) (CollectionDetail, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	detail, err := s.collectionByID(ctx, s.db, id)
+	if err != nil {
+		return CollectionDetail{}, err
+	}
+	giftID, err := strconv.ParseInt(detail.GiftID, 10, 64)
+	if err != nil {
+		return CollectionDetail{}, err
+	}
+	if err := s.attachCollectionListings(ctx, giftID, &detail); err != nil {
+		return CollectionDetail{}, err
+	}
+	return detail, nil
+}
+
+// collectionByID resolves the base collection row (without listings) through
+// any querier, so search compilation can resolve collections inside its
+// repeatable-read transaction.
+func (s *DBItemSource) collectionByID(ctx context.Context, q dbQuerier, id string) (CollectionDetail, error) {
 	var giftID int64
 	var rowID, slugPrefix, title, tonCollection sql.NullString
 	var issued, total sql.NullInt64
-	err := s.db.QueryRowContext(ctx, `
+	err := q.QueryRowContext(ctx, `
 		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
 		FROM collections
 		WHERE id=$1 OR slug_prefix=$1 OR CAST(gift_id AS TEXT)=$1
@@ -60,11 +136,7 @@ func (s *DBItemSource) Collection(ctx context.Context, id string) (CollectionDet
 	if err != nil {
 		return CollectionDetail{}, err
 	}
-	detail := collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection)
-	if err := s.attachCollectionListings(ctx, giftID, &detail); err != nil {
-		return CollectionDetail{}, err
-	}
-	return detail, nil
+	return collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection), nil
 }
 
 func marketName(id int) string {
@@ -97,41 +169,92 @@ func currencyName(id int) string {
 	}
 }
 
+func currencyIDByName(name string) (int, bool) {
+	switch name {
+	case "STARS":
+		return 1, true
+	case "GRAM":
+		return 2, true
+	default:
+		return 0, false
+	}
+}
+
 // attachCollectionListings fills listed_count and per-currency floors
 // (cheapest active listing per currency; absent currencies have no floor).
 func (s *DBItemSource) attachCollectionListings(ctx context.Context, giftID int64, detail *CollectionDetail) error {
-	var count int
-	if err := s.db.QueryRowContext(ctx, `
-		SELECT count(*) FROM listings l JOIN items i ON i.item_id=l.item_id
-		WHERE i.gift_id=$1 AND l.status=1`, giftID).Scan(&count); err != nil {
-		return err
-	}
-	detail.ListedCount = count
-	detail.Floors = []ListingFloor{}
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT market, currency, price_text FROM (
-			SELECT l.market AS market, l.currency AS currency, l.price_native::text AS price_text,
-				ROW_NUMBER() OVER (PARTITION BY l.currency ORDER BY l.price_native ASC, l.market ASC) AS rn
-			FROM listings l JOIN items i ON i.item_id=l.item_id
-			WHERE i.gift_id=$1 AND l.status=1
-		) ranked WHERE rn=1 ORDER BY currency`, giftID)
+	counts, floors, err := s.batchCollectionListings(ctx, s.db, []int64{giftID})
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
-	for rows.Next() {
+	applyCollectionListings(detail, counts[giftID], floors[giftID])
+	return nil
+}
+
+func applyCollectionListings(detail *CollectionDetail, count int, floors []ListingFloor) {
+	detail.ListedCount = count
+	if floors == nil {
+		floors = []ListingFloor{}
+	}
+	detail.Floors = floors
+}
+
+// batchCollectionListings returns listed counts and per-currency floors for
+// many collections in two queries total (counts grouped by gift_id, floors
+// via one window query partitioned by gift_id+currency), replacing the
+// per-collection attach loop in Collections/BatchGet.
+func (s *DBItemSource) batchCollectionListings(ctx context.Context, q dbQuerier, giftIDs []int64) (map[int64]int, map[int64][]ListingFloor, error) {
+	counts := make(map[int64]int, len(giftIDs))
+	floors := make(map[int64][]ListingFloor, len(giftIDs))
+	if len(giftIDs) == 0 {
+		return counts, floors, nil
+	}
+	countRows, err := q.QueryContext(ctx, `
+		SELECT i.gift_id, count(*) FROM listings l JOIN items i ON i.item_id=l.item_id
+		WHERE i.gift_id = ANY($1) AND l.status=1 GROUP BY i.gift_id`, pq.Array(giftIDs))
+	if err != nil {
+		return nil, nil, err
+	}
+	for countRows.Next() {
+		var giftID int64
+		var count int
+		if err := countRows.Scan(&giftID, &count); err != nil {
+			countRows.Close()
+			return nil, nil, err
+		}
+		counts[giftID] = count
+	}
+	if err := countRows.Err(); err != nil {
+		countRows.Close()
+		return nil, nil, err
+	}
+	countRows.Close()
+
+	floorRows, err := q.QueryContext(ctx, `
+		SELECT gift_id, market, currency, price_text FROM (
+			SELECT i.gift_id AS gift_id, l.market AS market, l.currency AS currency, l.price_native::text AS price_text,
+				ROW_NUMBER() OVER (PARTITION BY i.gift_id, l.currency ORDER BY l.price_native ASC, l.market ASC) AS rn
+			FROM listings l JOIN items i ON i.item_id=l.item_id
+			WHERE i.gift_id = ANY($1) AND l.status=1
+		) ranked WHERE rn=1 ORDER BY gift_id, currency`, pq.Array(giftIDs))
+	if err != nil {
+		return nil, nil, err
+	}
+	defer floorRows.Close()
+	for floorRows.Next() {
+		var giftID int64
 		var market, currencyID int
 		var priceText string
-		if err := rows.Scan(&market, &currencyID, &priceText); err != nil {
-			return err
+		if err := floorRows.Scan(&giftID, &market, &currencyID, &priceText); err != nil {
+			return nil, nil, err
 		}
 		amount, err := money.FromMinor(currencyName(currencyID), priceText)
 		if err != nil {
-			return err
+			return nil, nil, err
 		}
-		detail.Floors = append(detail.Floors, ListingFloor{Market: marketName(market), Price: amount})
+		floors[giftID] = append(floors[giftID], ListingFloor{Market: marketName(market), Price: amount})
 	}
-	return rows.Err()
+	return counts, floors, floorRows.Err()
 }
 
 func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, issued, total sql.NullInt64, tonCollection sql.NullString) CollectionDetail {
@@ -165,6 +288,8 @@ func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, iss
 }
 
 func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, limit int) (CollectionPage, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
 		FROM collections WHERE ($1::bigint IS NULL OR gift_id > $1)
@@ -172,8 +297,8 @@ func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, lim
 	if err != nil {
 		return CollectionPage{}, err
 	}
-	defer rows.Close()
 	page := CollectionPage{Collections: []CollectionDetail{}}
+	var giftIDs []int64
 	var lastGiftID int64
 	count := 0
 	for rows.Next() {
@@ -181,6 +306,7 @@ func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, lim
 		var rowID, slugPrefix, title, tonCollection sql.NullString
 		var issued, total sql.NullInt64
 		if err := rows.Scan(&giftID, &rowID, &slugPrefix, &title, &issued, &total, &tonCollection); err != nil {
+			rows.Close()
 			return CollectionPage{}, err
 		}
 		count++
@@ -190,16 +316,50 @@ func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, lim
 			break
 		}
 		lastGiftID = giftID
-		detail := collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection)
-		if err := s.attachCollectionListings(ctx, giftID, &detail); err != nil {
-			return CollectionPage{}, err
-		}
-		page.Collections = append(page.Collections, detail)
+		giftIDs = append(giftIDs, giftID)
+		page.Collections = append(page.Collections, collectionDetail(giftID, rowID, slugPrefix, title, issued, total, tonCollection))
 	}
-	return page, rows.Err()
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return CollectionPage{}, err
+	}
+	rows.Close()
+	// One batched counts+floors pass for the whole page instead of two
+	// queries per collection.
+	counts, floors, err := s.batchCollectionListings(ctx, s.db, giftIDs)
+	if err != nil {
+		return CollectionPage{}, err
+	}
+	for i := range page.Collections {
+		applyCollectionListings(&page.Collections[i], counts[giftIDs[i]], floors[giftIDs[i]])
+	}
+	return page, nil
 }
 
-func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error) {
+// itemDetailFrom selects one projected item with its collection and
+// attribute rows. Callers append the slug predicate ($1 equality for Item,
+// ANY($1) for BatchGet) so both paths share scanItemDetailRow.
+const itemDetailFrom = `
+		SELECT i.item_id, i.gift_id, i.num, i.slug, i.state, i.owner_kind, i.owner_wallet,
+			i.nft_address, i.crafted, i.has_theme, i.offer_min_stars::text, i.last_seq,
+			i.checked_at, i.updated_at,
+			c.id, c.slug_prefix, c.title, c.issued, c.total, c.ton_collection,
+			ma.name, ma.rarity_permille, ma.rarity_tier, ma.doc_id, ma.empirical_permille,
+			pa.name, pa.rarity_permille, pa.rarity_tier, pa.doc_id, pa.empirical_permille,
+			ba.name, ba.rarity_permille, ba.rarity_tier, ba.backdrop_id, ba.colors, ba.empirical_permille
+		FROM items i
+		JOIN collections c ON c.gift_id = i.gift_id
+		JOIN attributes ma ON ma.attr_id = i.model_id
+		JOIN attributes pa ON pa.attr_id = i.pattern_id
+		JOIN attributes ba ON ba.attr_id = i.backdrop_id`
+
+type itemScan struct {
+	detail ItemDetail
+	itemID int32
+	giftID int64
+}
+
+func scanItemDetailRow(scan func(...any) error) (itemScan, error) {
 	var detail ItemDetail
 	var giftID int64
 	var rowID, slugPrefix, title, tonCollection sql.NullString
@@ -219,20 +379,7 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 	var backdropID sql.NullInt64
 	var backdropColors []byte
 	var modelEmpirical, patternEmpirical, backdropEmpirical sql.NullFloat64
-	err := s.db.QueryRowContext(ctx, `
-		SELECT i.item_id, i.gift_id, i.num, i.slug, i.state, i.owner_kind, i.owner_wallet,
-			i.nft_address, i.crafted, i.has_theme, i.offer_min_stars::text, i.last_seq,
-			i.checked_at, i.updated_at,
-			c.id, c.slug_prefix, c.title, c.issued, c.total, c.ton_collection,
-			ma.name, ma.rarity_permille, ma.rarity_tier, ma.doc_id, ma.empirical_permille,
-			pa.name, pa.rarity_permille, pa.rarity_tier, pa.doc_id, pa.empirical_permille,
-			ba.name, ba.rarity_permille, ba.rarity_tier, ba.backdrop_id, ba.colors, ba.empirical_permille
-		FROM items i
-		JOIN collections c ON c.gift_id = i.gift_id
-		JOIN attributes ma ON ma.attr_id = i.model_id
-		JOIN attributes pa ON pa.attr_id = i.pattern_id
-		JOIN attributes ba ON ba.attr_id = i.backdrop_id
-		WHERE i.slug = $1`, slug).Scan(
+	err := scan(
 		&itemID, &giftID, &num, &detail.Slug, &state, &ownerKind, &ownerWallet,
 		&nftAddress, &crafted, &hasTheme, &offerMinStars, &lastSeq,
 		&checkedAt, &updatedAt,
@@ -240,11 +387,8 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 		&modelName, &modelPermille, &modelTier, &modelDoc, &modelEmpirical,
 		&patternName, &patternPermille, &patternTier, &patternDoc, &patternEmpirical,
 		&backdropName, &backdropPermille, &backdropTier, &backdropID, &backdropColors, &backdropEmpirical)
-	if errors.Is(err, sql.ErrNoRows) {
-		return ItemDetail{}, ErrNotFound
-	}
 	if err != nil {
-		return ItemDetail{}, err
+		return itemScan{}, err
 	}
 	detail.AssetType = "gift"
 	detail.ID = uint32(itemID)
@@ -270,18 +414,32 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 		v := offerMinStars.String
 		detail.OfferMinStars = &v
 	}
-	if err := s.attachCollectionListings(ctx, giftID, &detail.Collection); err != nil {
-		return ItemDetail{}, err
-	}
 	detail.Seq = uint64(lastSeq)
 	detail.CheckedAt = checkedAt
 	detail.UpdatedAt = updatedAt
 	media := hotlinkMedia(detail.Slug)
 	detail.Media = &media
 	detail.Listings = []ListingDetail{}
+	return itemScan{detail: detail, itemID: itemID, giftID: giftID}, nil
+}
+
+func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	scanned, err := scanItemDetailRow(s.db.QueryRowContext(ctx, itemDetailFrom+` WHERE i.slug = $1`, slug).Scan)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ItemDetail{}, ErrNotFound
+	}
+	if err != nil {
+		return ItemDetail{}, err
+	}
+	detail := scanned.detail
+	if err := s.attachCollectionListings(ctx, scanned.giftID, &detail.Collection); err != nil {
+		return ItemDetail{}, err
+	}
 	listingRows, err := s.db.QueryContext(ctx, `
 		SELECT market, currency, price_native::text, listed_at, price_changed_at
-		FROM listings WHERE item_id=$1 AND status=1 ORDER BY market ASC, price_native ASC`, itemID)
+		FROM listings WHERE item_id=$1 AND status=1 ORDER BY market ASC, price_native ASC`, scanned.itemID)
 	if err != nil {
 		return ItemDetail{}, err
 	}
@@ -379,8 +537,13 @@ func tierName(n int) string {
 	}
 }
 
-func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error) {
-	query := `
+// itemsListQuery applies listed and market as independent predicates:
+// market alone filters by listings on that market, listed alone by any
+// active listing, and both together are their conjunction
+// (listed=false with a market therefore matches nothing, since a market
+// listing is a listing). The previous combined clause made the market
+// predicate unreachable unless listed was also set.
+const itemsListQuery = `
 		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name
 		FROM items i
 		JOIN attributes ma ON ma.attr_id = i.model_id
@@ -392,9 +555,16 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		  AND ($4::text[] IS NULL OR ba.name = ANY($4))
 		  AND ($5::bigint IS NULL OR (i.gift_id, i.num) > ($5, $6))
 		  AND ($8::boolean IS NULL OR (($8) = EXISTS (
+				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1)))
+		  AND ($9::int[] IS NULL OR EXISTS (
 				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1
-				  AND ($9::int[] IS NULL OR l.market = ANY($9)))))
+				  AND l.market = ANY($9)))
 		ORDER BY i.gift_id, i.num LIMIT $7`
+
+func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	query := itemsListQuery
 	rows, err := s.db.QueryContext(ctx, query,
 		nullableInt64(q.CollectionGiftID),
 		nullableStrings(q.Models), nullableStrings(q.Patterns), nullableStrings(q.Backdrops),

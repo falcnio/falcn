@@ -337,8 +337,8 @@ func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
 
 	searchPrice := func(currency string, desc bool, limit int, cursor *SearchCursor) SearchResult {
 		result, err := source.Search(ctx, SearchQuery{
-			Where:        &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"PriceBloom"}}},
-			SortField:    "price", SortDesc: desc, SortCurrency: currency, Limit: limit, Cursor: cursor,
+			Where:     &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"PriceBloom"}}},
+			SortField: "price", SortDesc: desc, SortCurrency: currency, Limit: limit, Cursor: cursor,
 		})
 		if err != nil {
 			t.Fatal(err)

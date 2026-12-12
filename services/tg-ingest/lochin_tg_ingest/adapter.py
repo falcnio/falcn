@@ -260,11 +260,27 @@ class Adapter:
     def sanitize_listing(self, obj):
         """Extract resale price facts from a starGiftUnique object.
 
-        Returns [] when the gift carries no resell_amount (not listed), or a
-        single-element wire list. Currency is determined by the amount
-        constructor type: starsAmount -> STARS (whole stars only; fractional
-        nanostars fail closed), starsTonAmount -> GRAM (nano-GRAM integer).
-        Multi-entry vectors fail closed rather than guessing an order.
+        Returns [] when the gift carries no resell_amount (None or an empty
+        list: not listed), or a single-element wire list. Currency is
+        determined by the amount constructor type: starsAmount -> STARS
+        (whole stars only; fractional nanostars fail closed),
+        starsTonAmount -> GRAM (nano-GRAM integer).
+
+        Live resale gifts carry TWO resell_amount entries on every gift --
+        one StarsAmount and one StarsTonAmount expressing the same offer
+        in both currencies (dual representation, not two offers; observed
+        server-side 2026-12-12 at a consistent ~51 STARS/TON ratio). When
+        both types are present (one each), StarsAmount is preferred
+        deterministically as the STARS wire; entry order is never used.
+
+        Validation precedes preference: every entry is fully validated
+        first (constructor id via expect(), integer amount range,
+        amount >= 1, and nanos == 0 for StarsAmount), including the
+        non-chosen entry, so a corrupt dual still fails closed rather
+        than silently passing on the chosen entry alone. Duplicate entries
+        of the same type (2x StarsAmount or 2x StarsTonAmount) are
+        ambiguous and fail closed, as does any unknown entry type.
+
         Listed/changed times are not observable on the object; the
         normalize stage stamps them with observation time (first-seen
         semantics), never an invented listing creation time.
@@ -275,31 +291,51 @@ class Adapter:
         amounts = field(obj, "resell_amount")
         if amounts is None:
             return []
-        if not isinstance(amounts, list) or len(amounts) != 1:
+        if not isinstance(amounts, list):
             raise AdapterError()
-        entry = amounts[0]
-        entry_name = type(entry).__name__
-        if entry_name == "StarsAmount":
+        if len(amounts) == 0:
+            return []
+
+        def validated_stars(entry):
             amount_id = self.expect(entry, "starsAmount")
             amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
             nanos = integer(field(entry, "nanos"), -999_999_999, 999_999_999)
             if nanos != 0 or amount < 1:
                 raise AdapterError()
-            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
-                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
-                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
-                    "currency": "STARS", "price_native": str(amount)}
-        elif entry_name == "StarsTonAmount":
+            return amount_id, amount
+
+        def validated_ton(entry):
             amount_id = self.expect(entry, "starsTonAmount")
             amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
             if amount < 1:
                 raise AdapterError()
-            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
-                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
-                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
-                    "currency": "GRAM", "price_native": str(amount)}
-        else:
+            return amount_id, amount
+
+        stars_entries, ton_entries = [], []
+        for entry in amounts:
+            entry_name = type(entry).__name__
+            if entry_name == "StarsAmount":
+                stars_entries.append(entry)
+            elif entry_name == "StarsTonAmount":
+                ton_entries.append(entry)
+            else:
+                raise AdapterError()
+        if len(stars_entries) > 1 or len(ton_entries) > 1:
             raise AdapterError()
+        # Validation-before-preference: validate every entry (chosen and
+        # non-chosen alike) before selecting the wire currency.
+        stars_validated = [validated_stars(entry) for entry in stars_entries]
+        ton_validated = [validated_ton(entry) for entry in ton_entries]
+        if stars_validated:
+            amount_id, amount = stars_validated[0]
+            currency = "STARS"
+        else:
+            amount_id, amount = ton_validated[0]
+            currency = "GRAM"
+        wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
+                "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
+                "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
+                "currency": currency, "price_native": str(amount)}
         return [wire]
 
     def normalize_listing(self, wire, observed_at):

@@ -40,6 +40,7 @@ from lochin_tg_ingest.resale_adapter import (
     TelethonResaleClient,
     TokenBucket,
 )
+from lochin_tg_ingest.adapter import Adapter, AdapterError
 from lochin_tg_ingest.session_store import SessionStore
 
 OBSERVED = "2026-12-12T00:00:00Z"
@@ -452,6 +453,27 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
             await source.resale_page(GIFT_ID, "", 5)
         self.assertNotIn("PRIVATE_SECRET", str(raised.exception))
 
+    async def test_dual_currency_gift_yields_one_stars_listing_via_source(self):
+        # Live gifts carry both representations of one offer; the page must
+        # surface exactly one listing (no duplicate slug+market), STARS.
+        gift = make_gift(1, listed=False)
+        gift.resell_amount = [types.StarsTonAmount(amount=9000000000),
+                              types.StarsAmount(amount=459, nanos=0)]
+        source, _ = make_source(FakeResaleClient([RawPage([gift])]))
+        page = await source.resale_page(GIFT_ID, "", 5)
+        self.assertEqual(len(page["listings"]), 1)
+        self.assertEqual(page["listings"][0]["currency"], "STARS")
+        self.assertEqual(page["listings"][0]["price_native"], "459")
+
+    async def test_duplicate_stars_amount_fails_sanitization_via_source(self):
+        gift = make_gift(1, listed=False)
+        gift.resell_amount = [types.StarsAmount(amount=459, nanos=0),
+                              types.StarsAmount(amount=460, nanos=0)]
+        source, _ = make_source(FakeResaleClient([RawPage([gift])]))
+        with self.assertRaises(ResaleSanitizationError) as raised:
+            await source.resale_page(GIFT_ID, "", 5)
+        self.assertNotIn("PRIVATE_SECRET", str(raised.exception))
+
     async def test_invalid_requests_rejected_before_any_upstream_call(self):
         client = FakeResaleClient([RawPage([make_gift(1)])])
         source, _ = make_source(client)
@@ -529,6 +551,82 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
                               text=True, timeout=60, cwd=str(ROOT), env=env)
         self.assertEqual(proc.returncode, 0, proc.stderr)
         self.assertEqual(proc.stdout, "")
+
+
+class SanitizeListingDualCurrencyTests(unittest.TestCase):
+    """Adapter.sanitize_listing dual-representation semantics (offline).
+
+    Live resale gifts carry one StarsAmount and one StarsTonAmount for the
+    same offer (server diagnostic 2026-12-12: e.g. 459 STARS alongside
+    9_000_000_000 nanoGRAM). Exactly one wire per gift must survive, and
+    a corrupt non-chosen entry must still fail closed.
+    """
+
+    def _gift_with_amounts(self, amounts):
+        gift = make_gift(1, listed=False)
+        gift.resell_amount = amounts
+        return gift
+
+    def test_dual_entries_prefer_stars_regardless_of_order(self):
+        stars = types.StarsAmount(amount=459, nanos=0)
+        ton = types.StarsTonAmount(amount=9000000000)
+        for amounts in ([ton, stars], [stars, ton]):
+            with self.subTest(order=[type(entry).__name__ for entry in amounts]):
+                wires = Adapter().sanitize_listing(self._gift_with_amounts(amounts))
+                self.assertEqual(len(wires), 1)
+                self.assertEqual(wires[0]["currency"], "STARS")
+                self.assertEqual(wires[0]["price_native"], "459")
+
+    def test_only_stars_amount_yields_stars_wire(self):
+        wires = Adapter().sanitize_listing(
+            self._gift_with_amounts([types.StarsAmount(amount=396, nanos=0)]))
+        self.assertEqual(len(wires), 1)
+        self.assertEqual(wires[0]["currency"], "STARS")
+        self.assertEqual(wires[0]["price_native"], "396")
+
+    def test_only_stars_ton_amount_yields_gram_wire(self):
+        wires = Adapter().sanitize_listing(
+            self._gift_with_amounts([types.StarsTonAmount(amount=7770000000)]))
+        self.assertEqual(len(wires), 1)
+        self.assertEqual(wires[0]["currency"], "GRAM")
+        self.assertEqual(wires[0]["price_native"], "7770000000")
+
+    def test_none_and_empty_amounts_yield_no_wire(self):
+        for amounts in (None, []):
+            with self.subTest(amounts=amounts):
+                self.assertEqual(
+                    Adapter().sanitize_listing(self._gift_with_amounts(amounts)), [])
+
+    def test_duplicate_same_type_entries_fail_closed(self):
+        duplicates = [
+            [types.StarsAmount(amount=459, nanos=0), types.StarsAmount(amount=460, nanos=0)],
+            [types.StarsTonAmount(amount=9000000000), types.StarsTonAmount(amount=9000000001)],
+        ]
+        for amounts in duplicates:
+            with self.subTest(types=[type(entry).__name__ for entry in amounts]):
+                with self.assertRaises(AdapterError):
+                    Adapter().sanitize_listing(self._gift_with_amounts(amounts))
+
+    def test_unknown_entry_type_alongside_valid_fails_closed(self):
+        class UnknownAmount:
+            CONSTRUCTOR_ID = 0
+            amount = 1
+
+        gift = self._gift_with_amounts(
+            [types.StarsAmount(amount=459, nanos=0), UnknownAmount()])
+        with self.assertRaises(AdapterError):
+            Adapter().sanitize_listing(gift)
+
+    def test_corrupt_non_chosen_entry_fails_closed(self):
+        # Validation-before-preference: the StarsTonAmount would not be
+        # chosen (StarsAmount wins the dual), but its wrong constructor id
+        # must still fail the whole gift closed.
+        ton = types.StarsTonAmount(amount=9000000000)
+        ton.CONSTRUCTOR_ID = 1
+        gift = self._gift_with_amounts(
+            [types.StarsAmount(amount=459, nanos=0), ton])
+        with self.assertRaises(AdapterError):
+            Adapter().sanitize_listing(gift)
 
 
 class BrokerModeTests(unittest.IsolatedAsyncioTestCase):

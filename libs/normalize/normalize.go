@@ -10,8 +10,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 var (

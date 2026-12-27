@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/api"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/api"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // AuctionABIReference is a catalog match only. It cannot prove which code ran

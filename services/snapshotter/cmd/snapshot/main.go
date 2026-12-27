@@ -16,7 +16,7 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/snapshotstats"
+	"github.com/falcnio/falcn/libs/snapshotstats"
 )
 
 func main() {

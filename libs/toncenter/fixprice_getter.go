@@ -1,7 +1,7 @@
 package toncenter
 
 import (
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // FixPriceGetterState is the numeric projection of

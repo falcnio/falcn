@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/freshness"
+	"github.com/falcnio/falcn/libs/freshness"
 )
 
 // assessFreshness is the plan 13.5 classifier wired into item/listing

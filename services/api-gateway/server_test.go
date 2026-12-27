@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/coverage"
+	"github.com/falcnio/falcn/libs/coverage"
 )
 
 type fixtureSource struct{ fail bool }
@@ -41,7 +41,7 @@ func TestFoundationDoesNotClaimDataReadiness(t *testing.T) {
 		if w.Code != status {
 			t.Fatalf("%s: %d %s", path, w.Code, w.Body.String())
 		}
-		if len(w.Header().Get("Lochin-Request-Id")) != 32 {
+		if len(w.Header().Get("Falcn-Request-Id")) != 32 {
 			t.Fatal("missing request identity")
 		}
 		if status >= 400 && w.Header().Get("Content-Type") != "application/problem+json" {
@@ -72,7 +72,7 @@ func TestCoverageFeatureGateAndSourceFailure(t *testing.T) {
 	s := New(Options{EnableCoverage: true, Coverage: fixtureSource{}, AllowInsecureNoAuth: true})
 	w := request(s, "GET", "/v1/coverage")
 	var report coverage.Report
-	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known == nil || *report.Totals.Known != 2 || report.Totals.GapCount == nil || *report.Totals.GapCount != 1 || w.Header().Get("Lochin-Index-Seq") != "42" {
+	if err := json.Unmarshal(w.Body.Bytes(), &report); err != nil || w.Code != 200 || report.Totals.Known == nil || *report.Totals.Known != 2 || report.Totals.GapCount == nil || *report.Totals.GapCount != 1 || w.Header().Get("Falcn-Index-Seq") != "42" {
 		t.Fatalf("%s (%v)", w.Body.String(), err)
 	}
 	if request(s, "GET", "/health/ready").Code != 200 {
@@ -160,7 +160,7 @@ func TestAuthDeniesDataRoutesWhenNoKeysConfigured(t *testing.T) {
 func TestWebAppRootServesEmbeddedPage(t *testing.T) {
 	s := New(Options{})
 	w := request(s, "GET", "/")
-	if w.Code != 200 || w.Header().Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(w.Body.String(), "Lochin") || !strings.Contains(w.Body.String(), "/v1/collections") {
+	if w.Code != 200 || w.Header().Get("Content-Type") != "text/html; charset=utf-8" || !strings.Contains(w.Body.String(), "Falcn") || !strings.Contains(w.Body.String(), "/v1/collections") {
 		t.Fatalf("web root: %d %s", w.Code, strings.TrimSpace(w.Body.String())[:80])
 	}
 }

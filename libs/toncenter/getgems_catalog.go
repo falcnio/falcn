@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/api"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/api"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // Getgems contract families pinned from the official TON catalog.

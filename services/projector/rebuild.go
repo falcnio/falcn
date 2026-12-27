@@ -9,7 +9,7 @@ import (
 	"os"
 	"strings"
 
-	libsprojector "github.com/lochin-app/lochin/libs/projector"
+	libsprojector "github.com/falcnio/falcn/libs/projector"
 )
 
 // Guarded in-place projection rebuild (plan section 8.6, completable

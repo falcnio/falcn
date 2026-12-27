@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/tonapi"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/tonapi"
 )
 
 // Fake sale fetcher serving synthetic-from-docs sale facts (official

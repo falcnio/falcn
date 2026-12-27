@@ -24,7 +24,7 @@ func ReadExternalProviderKey(path, provider string) (string, error) {
 	}
 	wd, _ := os.Getwd()
 	for root := wd; ; root = filepath.Dir(root) {
-		if data, err := os.ReadFile(filepath.Join(root, "go.mod")); err == nil && strings.Contains(string(data), "module github.com/lochin-app/lochin") {
+		if data, err := os.ReadFile(filepath.Join(root, "go.mod")); err == nil && strings.Contains(string(data), "module github.com/falcnio/falcn") {
 			if strings.EqualFold(filepath.VolumeName(root), filepath.VolumeName(absolute)) {
 				rel, err := filepath.Rel(root, absolute)
 				if err != nil || rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)) && !filepath.IsAbs(rel) {

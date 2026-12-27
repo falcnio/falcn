@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // GiftValue is Telegram's localized estimate and market summary. It is not a

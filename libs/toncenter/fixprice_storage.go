@@ -4,7 +4,7 @@ import (
 	"math/big"
 	"math/bits"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // FixPriceStorageState is the numeric projection of the on-chain

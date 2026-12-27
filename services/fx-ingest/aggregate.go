@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // Aggregation policy defaults. All three are provisional configuration,

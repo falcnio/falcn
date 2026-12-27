@@ -9,7 +9,7 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
+	"github.com/falcnio/falcn/libs/events"
 )
 
 // DB-free decision / classification tests. DB-gated behaviour (actual

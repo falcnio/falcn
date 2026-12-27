@@ -15,8 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 const observedUnix int64 = 1796083200

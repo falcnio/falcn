@@ -8,7 +8,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/coverage"
+	"github.com/falcnio/falcn/libs/coverage"
 )
 
 // DBcoverageSource reads coverage from the projected current state in one

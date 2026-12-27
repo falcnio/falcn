@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // AuctionBinding uses the same independent contract/NFT binding as fixed-price

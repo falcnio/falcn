@@ -12,7 +12,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/lochin-app/lochin/tests/fakes"
+	"github.com/falcnio/falcn/tests/fakes"
 )
 
 func main() {

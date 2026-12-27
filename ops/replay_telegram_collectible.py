@@ -9,8 +9,8 @@ from capture_telegram import bundle_digest, load_bundle
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
-from lochin_tg_ingest.adapter import AdapterError, closed, integer
-from lochin_tg_ingest.collectibles import CollectibleAdapter
+from falcn_tg_ingest.adapter import AdapterError, closed, integer
+from falcn_tg_ingest.collectibles import CollectibleAdapter
 
 
 def replay(bundle, adapter=None):

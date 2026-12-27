@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
+	"github.com/falcnio/falcn/libs/events"
 )
 
 // Integration test: runs only with LOCHIN_TEST_DATABASE_URL pointing at a

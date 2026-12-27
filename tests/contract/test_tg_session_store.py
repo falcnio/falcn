@@ -20,7 +20,7 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 
-from lochin_tg_ingest.session_store import (
+from falcn_tg_ingest.session_store import (
     EncryptedSessionFile,
     SessionStore,
     SessionStoreError,

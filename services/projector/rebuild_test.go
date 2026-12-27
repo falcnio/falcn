@@ -12,11 +12,11 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/eventstore"
-	"github.com/lochin-app/lochin/libs/normalize"
-	libsprojector "github.com/lochin-app/lochin/libs/projector"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/eventstore"
+	"github.com/falcnio/falcn/libs/normalize"
+	libsprojector "github.com/falcnio/falcn/libs/projector"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 func TestValidateRebuildGuards(t *testing.T) {

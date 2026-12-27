@@ -10,7 +10,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // BoundGetgemsAuctionGetter retains numeric slots and the provider block only.

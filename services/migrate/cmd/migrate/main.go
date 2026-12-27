@@ -18,7 +18,7 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/services/migrate"
+	"github.com/falcnio/falcn/services/migrate"
 )
 
 var errUsage = errors.New("usage error")

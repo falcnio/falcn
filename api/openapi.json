@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "info": {
-    "title": "Lochin API",
+    "title": "Falcn API",
     "version": "0.1.0",
     "description": "Phase 0 spikes complete; Phase 1 v0 API. Search and hotlink media (upstream Fragment poster/Lottie URLs only; no artwork is fetched, mirrored or transformed until media rights clear) are implemented against a connected projection. Live ingestion is not implemented (live_ingestion: false) and media mirroring is not implemented (media_mirroring: false); without a connected data source data endpoints return 503. Partner feeds and writes are not implemented. Planned endpoints are added with their implementation, rather than presented as working APIs."
   },
@@ -21,7 +21,7 @@
           "200": {
             "description": "Process is alive.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -40,7 +40,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -71,7 +71,7 @@
           "200": {
             "description": "Process is alive.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -90,7 +90,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -123,7 +123,7 @@
           "200": {
             "description": "Projection is ready.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -142,7 +142,7 @@
           "503": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -167,7 +167,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -198,7 +198,7 @@
           "200": {
             "description": "Projection is ready.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -217,7 +217,7 @@
           "503": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -242,7 +242,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -275,7 +275,7 @@
           "200": {
             "description": "Service state. Degraded is explicit when projections are absent.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -294,7 +294,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -325,7 +325,7 @@
           "200": {
             "description": "Service state. Degraded is explicit when projections are absent.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -344,7 +344,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -377,20 +377,20 @@
           "200": {
             "description": "Consistent coverage observation.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
                   "pattern": "^[a-f0-9]{32}$"
                 }
               },
-              "Lochin-Index-Seq": {
+              "Falcn-Index-Seq": {
                 "schema": {
                   "type": "integer",
                   "minimum": 0
                 }
               },
-              "Lochin-Index-Lag-Ms": {
+              "Falcn-Index-Lag-Ms": {
                 "schema": {
                   "type": "integer",
                   "minimum": 0
@@ -408,7 +408,7 @@
           "503": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -433,7 +433,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -464,20 +464,20 @@
           "200": {
             "description": "Consistent coverage observation.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
                   "pattern": "^[a-f0-9]{32}$"
                 }
               },
-              "Lochin-Index-Seq": {
+              "Falcn-Index-Seq": {
                 "schema": {
                   "type": "integer",
                   "minimum": 0
                 }
               },
-              "Lochin-Index-Lag-Ms": {
+              "Falcn-Index-Lag-Ms": {
                 "schema": {
                   "type": "integer",
                   "minimum": 0
@@ -495,7 +495,7 @@
           "503": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -520,7 +520,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -554,7 +554,7 @@
           {"name": "currency", "in": "query", "description": "Comma-separated and/or repeated currency list, at most 16 tokens (e.g. GRAM,STARS); case-insensitive, TON canonicalizes to GRAM. Unknown values, USD, and empty tokens are 400.", "schema": {"type": "string"}}
         ],
         "responses": {
-          "200": {"description": "Latest tick per currency; empty when no admissible tick exists.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FxResponse"}}}},
+          "200": {"description": "Latest tick per currency; empty when no admissible tick exists.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FxResponse"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
@@ -570,7 +570,7 @@
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
         "responses": {
-          "200": {"description": "Collection page.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionPage"}}}},
+          "200": {"description": "Collection page.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionPage"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -582,7 +582,7 @@
         "summary": "One projected collection by id, slug prefix, or gift_id.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
-          "200": {"description": "One collection.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionDetail"}}}},
+          "200": {"description": "One collection.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionDetail"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -603,7 +603,7 @@
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
         "responses": {
-          "200": {"description": "Item page.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemPage"}}}},
+          "200": {"description": "Item page.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemPage"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
@@ -616,7 +616,7 @@
         "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.currency/listing.price_native/num). Price sorts are per currency basis (plan 9.5): use listing.price.stars/listing.price.gram/listing.price.usd, or listing.price_native/price with sort.currency (STARS, GRAM or USD), or a single listing.currency filter (native bases). The USD basis sorts by the projected USD price (price_usd_micro, NULL where no fresh FX tick existed at listing time); items without a price in the sort basis are excluded from the page and total.",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchRequest"}}}},
         "responses": {
-          "200": {"description": "Search result page with facets.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResult"}}}},
+          "200": {"description": "Search result page with facets.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResult"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
@@ -657,7 +657,7 @@
         "summary": "Batch resolve hotlink media URLs by slug (up to 500), aligned entries with null media for missing or invalid-format slugs. No artwork is fetched, mirrored or transformed (hotlink mode, ADR 0035).",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "required": ["slugs"], "additionalProperties": false, "properties": {"slugs": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 500}}}}}},
         "responses": {
-          "200": {"description": "Batch media resolve result.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaResolveResult"}}}},
+          "200": {"description": "Batch media resolve result.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaResolveResult"}}}},
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -686,7 +686,7 @@
         "summary": "Hotlink media URLs for one projected item by exact case-sensitive slug. URL construction only; no artwork is fetched or mirrored (ADR 0035).",
         "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
-          "200": {"description": "Hotlink media for one item.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaHotlink"}}}},
+          "200": {"description": "Hotlink media for one item.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/MediaHotlink"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -756,7 +756,7 @@
         "summary": "One projected item by exact case-sensitive slug (v0 fields only).",
         "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
         "responses": {
-          "200": {"description": "One item.", "headers": {"Lochin-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Lochin-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemDetail"}}}},
+          "200": {"description": "One item.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ItemDetail"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
@@ -779,7 +779,7 @@
           "200": {
             "description": "OpenAPI 3.1 JSON.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -808,7 +808,7 @@
           "304": {
             "description": "The supplied ETag matches.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -825,7 +825,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -865,7 +865,7 @@
           "200": {
             "description": "OpenAPI 3.1 JSON.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -894,7 +894,7 @@
           "304": {
             "description": "The supplied ETag matches.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -911,7 +911,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -944,7 +944,7 @@
           "200": {
             "description": "Prometheus text exposition.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -963,7 +963,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -994,7 +994,7 @@
           "200": {
             "description": "Prometheus text exposition.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",
@@ -1013,7 +1013,7 @@
           "default": {
             "description": "RFC 9457 problem.",
             "headers": {
-              "Lochin-Request-Id": {
+              "Falcn-Request-Id": {
                 "description": "Server-generated request identifier.",
                 "schema": {
                   "type": "string",

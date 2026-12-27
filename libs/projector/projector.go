@@ -48,8 +48,8 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 var ErrInvalid = errors.New("invalid event for projection")

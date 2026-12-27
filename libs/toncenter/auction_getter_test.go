@@ -9,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/lochin-app/lochin/api"
+	"github.com/falcnio/falcn/api"
 )
 
 const telemintCatalogHash = "a7a2616a4d639a076c2f67e7cce0423fd2a1c2ee550ad651c1eda16ee13bcaca"

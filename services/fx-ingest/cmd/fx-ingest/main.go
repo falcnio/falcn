@@ -35,7 +35,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/lochin-app/lochin/services/fx-ingest"
+	"github.com/falcnio/falcn/services/fx-ingest"
 	// Writer lives in the fxingest package; importing it registers
 	// nothing by itself, but the blank pq import inside writer.go
 	// registers the "postgres" driver.

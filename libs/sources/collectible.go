@@ -4,8 +4,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 var cryptoCode = regexp.MustCompile(`^[A-Z][A-Z0-9]{0,15}$`)

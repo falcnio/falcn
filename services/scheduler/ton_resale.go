@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/listingdiff"
-	"github.com/lochin-app/lochin/libs/resalepoll"
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/toncenter"
+	"github.com/falcnio/falcn/libs/listingdiff"
+	"github.com/falcnio/falcn/libs/resalepoll"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 // ErrLiveEndpointMissing is returned by a LiveTONSource with no

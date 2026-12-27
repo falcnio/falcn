@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/toncenter"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 const (

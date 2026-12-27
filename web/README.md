@@ -1,4 +1,4 @@
-# Lochin web (v0)
+# Falcn web (v0)
 
 Professional web app per plan §19.1 + [ADR 0041](../docs/decisions/0041-web-app-framework.md):
 Next.js App Router + TypeScript, server-side rendered, API-first thin
@@ -61,4 +61,4 @@ and media reads, and proxy bounds. `npm run smoke -- --serve` keeps that
 synthetic preview running for browser interaction checks. No live data,
 database or external source is needed.
 
-Docker: `docker build -t lochin-web .` (standalone output, port 3000).
+Docker: `docker build -t falcn-web .` (standalone output, port 3000).

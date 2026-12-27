@@ -47,7 +47,7 @@ async function forward(request: NextRequest, context: Context): Promise<Response
       redirect: "error",
     });
     const outgoing = new Headers({ "Cache-Control": "no-store" });
-    for (const name of ["content-type", "lochin-index-seq", "lochin-index-lag-ms", "retry-after"]) {
+    for (const name of ["content-type", "falcn-index-seq", "falcn-index-lag-ms", "retry-after"]) {
       const value = upstream.headers.get(name);
       if (value) outgoing.set(name, value);
     }

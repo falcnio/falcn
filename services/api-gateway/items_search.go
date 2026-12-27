@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lochin-app/lochin/libs/events"
+	"github.com/falcnio/falcn/libs/events"
 )
 
 // SearchQuery is the parsed v0 search DSL (plan section 9.3 subset):
@@ -263,7 +263,7 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 	if result.indexSeq != nil {
 		// Same-snapshot checkpoint from the DB source, so the header cannot
 		// describe a newer projection than the page it labels.
-		w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(*result.indexSeq, 10))
+		w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(*result.indexSeq, 10))
 	} else {
 		s.withIndexSeq(w, r, source)
 	}

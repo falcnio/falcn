@@ -1,4 +1,4 @@
-# Lochin
+# Falcn
 
 An API-first collectibles data platform for gifts, usernames and +888 numbers.
 The [project plan](lochin-project-plan.md) is the source of requirements. Work is
@@ -214,7 +214,7 @@ On Linux, also run `go test -race ./...`. The Python suite builds a temporary
 gateway, validates the OpenAPI document, and checks real HTTP responses against
 JSON Schema. Python is a development dependency only. GitHub Actions prepares
 Windows/Linux unit and contract checks and full-platform integration checks,
-configured for pushes and PRs in the [private repository](https://github.com/lochin-app/lochin).
+configured for pushes and PRs in the [private repository](https://github.com/falcnio/falcn).
 
 The [2026-12-04 crypto review](docs/security/2026-12-04-crypto-review.md)
 records current PQC guidance and the [crypto inventory](docs/security/cryptography-inventory.md).

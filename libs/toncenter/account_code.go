@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 const accountCodeEndpoint = "/api/v2/getAddressInformation"

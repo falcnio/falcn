@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 const saleEndpoint = "/api/v3/nft/sales"

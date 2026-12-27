@@ -11,8 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 const MaxPageSize = 200

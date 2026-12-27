@@ -89,7 +89,7 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 	s := New(Options{Items: fake, AllowInsecureNoAuth: true})
 
 	w := getItems(s, "/v1/collections/gift-5000000000000000001")
-	if w.Code != 200 || w.Header().Get("Lochin-Index-Seq") != "42" {
+	if w.Code != 200 || w.Header().Get("Falcn-Index-Seq") != "42" {
 		t.Fatalf("collection: %d %s", w.Code, w.Body.String())
 	}
 	if w := getItems(s, "/v1/collections/nope"); w.Code != 404 || !strings.Contains(w.Body.String(), "COLLECTION_NOT_FOUND") {

@@ -18,8 +18,8 @@ from telethon import errors, types
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 sys.path.insert(0, str(ROOT / "ops"))
-from lochin_tg_ingest.adapter import AdapterError
-from lochin_tg_ingest.auctions import AuctionAdapter, MAX_LEVELS, MAX_ROUNDS
+from falcn_tg_ingest.adapter import AdapterError
+from falcn_tg_ingest.auctions import AuctionAdapter, MAX_LEVELS, MAX_ROUNDS
 import capture_telegram_auction as capture
 from capture_telegram import bundle_digest, load_bundle, load_bundle_bytes
 import telegram_schema_watch as watch

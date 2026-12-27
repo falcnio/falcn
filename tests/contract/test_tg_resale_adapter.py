@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 
 from telethon import types
 
-from lochin_tg_ingest.resale_adapter import (
+from falcn_tg_ingest.resale_adapter import (
     GIFT_KEYS,
     BrokerSessionProvider,
     MemorySessionProvider,
@@ -41,7 +41,7 @@ from lochin_tg_ingest.resale_adapter import (
     TelethonResaleClient,
     TokenBucket,
 )
-from lochin_tg_ingest.session_store import SessionStore
+from falcn_tg_ingest.session_store import SessionStore
 
 OBSERVED = "2026-12-12T00:00:00Z"
 GIFT_ID = "5000000000000000001"
@@ -536,7 +536,7 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
 
     def test_import_does_not_import_telethon(self):
         code = ("import sys; sys.path.insert(0, r'%s'); "
-                "import lochin_tg_ingest.resale_adapter; "
+                "import falcn_tg_ingest.resale_adapter; "
                 "assert 'telethon' not in sys.modules, sorted(sys.modules)\n"
                 % str(ROOT / "services/tg-ingest"))
         env = {k: v for k, v in os.environ.items()

@@ -15,7 +15,7 @@ is missing:
 - ``--output`` inside ``--results-dir`` (exclusive create).
 
 Live behaviour: resale pages come from
-``lochin_tg_ingest.resale_adapter.ResalePageSource`` (shared 1 rps
+``falcn_tg_ingest.resale_adapter.ResalePageSource`` (shared 1 rps
 token bucket, one request in flight, adapter-enforced).  Only
 aggregates are accumulated and written: per-collection page/listing
 counts, distinct counts, typed error counts, coverage-gap estimate
@@ -50,7 +50,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 
-from lochin_tg_ingest.resale_adapter import (  # noqa: E402
+from falcn_tg_ingest.resale_adapter import (  # noqa: E402
     BrokerSessionProvider,
     MemorySessionProvider,
     ResaleAdapterError,

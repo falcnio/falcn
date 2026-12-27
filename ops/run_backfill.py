@@ -64,7 +64,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 sys.path.insert(0, str(ROOT / "ops"))
 
-from lochin_tg_ingest.resale_adapter import (  # noqa: E402
+from falcn_tg_ingest.resale_adapter import (  # noqa: E402
     BrokerSessionProvider,
     MemorySessionProvider,
     ResaleAdapterError,

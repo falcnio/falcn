@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // CaptureNFTSale makes exactly one bounded, no-redirect, no-retry GET

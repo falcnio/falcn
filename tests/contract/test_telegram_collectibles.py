@@ -18,8 +18,8 @@ from telethon.tl.alltlobjects import LAYER
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 sys.path.insert(0, str(ROOT / "ops"))
-from lochin_tg_ingest.adapter import AdapterError
-from lochin_tg_ingest.collectibles import CollectibleAdapter, collectible_value
+from falcn_tg_ingest.adapter import AdapterError
+from falcn_tg_ingest.collectibles import CollectibleAdapter, collectible_value
 from capture_telegram import bundle_digest, load_bundle, load_bundle_bytes
 import replay_telegram_collectible as replay_tool
 

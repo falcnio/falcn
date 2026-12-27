@@ -20,7 +20,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 var ErrInvalid = errors.New("invalid completeness snapshot")

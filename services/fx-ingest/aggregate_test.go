@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 var aggT0 = time.Date(2026, 12, 12, 12, 0, 0, 0, time.UTC)

@@ -9,7 +9,7 @@ import (
 	"io"
 	"log/slog"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // MaxSealsPerKey is the standard library's random-GCM-nonce key usage limit.

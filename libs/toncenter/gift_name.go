@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 // GiftNameMatch is the typed outcome of comparing a chain token name

@@ -12,8 +12,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // GiftReference is exported only after Python replays the public Telegram bundle.

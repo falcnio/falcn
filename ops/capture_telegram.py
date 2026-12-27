@@ -13,8 +13,8 @@ import probe_sources as probe
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
-from lochin_tg_ingest.adapter import Adapter, AdapterError, decimal_id, integer
-from lochin_tg_ingest.values import ValueAdapter
+from falcn_tg_ingest.adapter import Adapter, AdapterError, decimal_id, integer
+from falcn_tg_ingest.values import ValueAdapter
 
 MAX_BUNDLE_BYTES = 1024 * 1024
 

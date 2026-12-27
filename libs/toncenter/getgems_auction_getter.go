@@ -3,7 +3,7 @@ package toncenter
 import (
 	"math/big"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // Getgems auction contracts whose getter layouts are pinned (ADR 0040).

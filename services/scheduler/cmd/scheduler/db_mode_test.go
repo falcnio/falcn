@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lochin-app/lochin/services/scheduler"
+	"github.com/falcnio/falcn/services/scheduler"
 )
 
 // DB flags without LOCHIN_DATABASE_URL fail loud at usage exit — DB mode

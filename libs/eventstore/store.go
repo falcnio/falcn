@@ -16,7 +16,7 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
+	"github.com/falcnio/falcn/libs/events"
 )
 
 var (

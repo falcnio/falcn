@@ -28,7 +28,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/filterbench"
+	"github.com/falcnio/falcn/libs/filterbench"
 )
 
 type stats struct {

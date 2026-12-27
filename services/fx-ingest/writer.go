@@ -11,7 +11,7 @@ import (
 
 	_ "github.com/lib/pq" // PostgreSQL driver ("postgres").
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // EnvDatabaseURL is the only DSN source. It is fail-loud when unset

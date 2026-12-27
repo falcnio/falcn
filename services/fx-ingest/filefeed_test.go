@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 const tickLineA = `{"currency":"GRAM","usd_micro_per_major_unit":"1950000","observed_at":"2026-12-12T12:00:00Z","source":"feed-a"}`

@@ -8,8 +8,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // TelemintBinding is independent request context, not ownership, collection

@@ -11,9 +11,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lochin-app/lochin/libs/money"
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/tonapi"
+	"github.com/falcnio/falcn/libs/money"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/tonapi"
 )
 
 // TON sale enrichment (plan 6.3.1/6.3.4).

@@ -47,7 +47,7 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/services/typesense-indexer"
+	"github.com/falcnio/falcn/services/typesense-indexer"
 )
 
 const (

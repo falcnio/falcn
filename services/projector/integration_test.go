@@ -8,8 +8,8 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/eventstore"
-	libsprojector "github.com/lochin-app/lochin/libs/projector"
+	"github.com/falcnio/falcn/libs/eventstore"
+	libsprojector "github.com/falcnio/falcn/libs/projector"
 )
 
 // TestReplayRecordedFixturesAgainstTestDB is the database-backed proof

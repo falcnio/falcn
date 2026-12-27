@@ -534,8 +534,13 @@ func TestDBFloorsExcludeStaleListings(t *testing.T) {
 	if starsFloor() != "200" {
 		t.Fatalf("stale cheapest listing still floors the collection: %q (%+v)", starsFloor(), detail.Floors)
 	}
+	// Scoped to StaleBloom: DB tests in this package share one database
+	// (earlier tests also mint Model="Alpha" at 100 STARS).
 	result, err := source.Search(ctx, SearchQuery{
-		Where:  &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "model", Op: "eq", Values: []string{"Alpha"}}},
+		Where: &BoolNode{Op: "and", Nodes: []*BoolNode{
+			{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"StaleBloom"}}},
+			{Op: "leaf", Leaf: &Leaf{Field: "model", Op: "eq", Values: []string{"Alpha"}}},
+		}},
 		Facets: []FacetRequest{{Field: "model", Limit: 10}},
 		Limit:  10,
 	})

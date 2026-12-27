@@ -36,10 +36,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/completeness"
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/resalepoll"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/completeness"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/resalepoll"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 var (

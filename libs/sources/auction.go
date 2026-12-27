@@ -3,7 +3,7 @@ package sources
 import (
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // AuctionStars bounds a source TL long to exact, canonical whole Stars. It does

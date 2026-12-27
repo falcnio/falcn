@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/eventstore"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/eventstore"
 )
 
 // DefaultSinkBatchSize bounds one EmitBatch group. MaxSinkBatchSize is the

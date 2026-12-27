@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // DefaultCollection matches the gateway Typesense client's default

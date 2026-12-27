@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // Read-only usernames/+888 numbers (plan Phase 1: read-only v0). Values are
@@ -148,7 +148,7 @@ func (s *Server) withNameSeq(w http.ResponseWriter, r *http.Request, source Name
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if seq, err := source.IndexSeq(ctx); err == nil {
-		w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(seq, 10))
+		w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(seq, 10))
 	}
 }
 

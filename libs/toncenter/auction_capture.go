@@ -7,7 +7,7 @@ import (
 	"math"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // BoundAuctionGetter retains numeric slots and the provider's returned block,

@@ -17,7 +17,7 @@ from telethon import types
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 sys.path.insert(0, str(ROOT / "ops"))
-from lochin_tg_ingest.adapter import Adapter, AdapterError, raw_address
+from falcn_tg_ingest.adapter import Adapter, AdapterError, raw_address
 from capture_telegram import Capture, bundle_digest, load_bundle, replay
 
 OBSERVED = "2026-12-01T00:00:00Z"

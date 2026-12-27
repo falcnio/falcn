@@ -4,7 +4,7 @@ import { getDictionary } from "@/lib/i18n";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Lochin — Telegram collectibles",
+  title: "Falcn — Telegram collectibles",
   description:
     "API-first data for Telegram collectible gifts, usernames and +888 numbers.",
 };
@@ -16,7 +16,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         <header className="mx-auto flex w-full max-w-6xl flex-wrap items-center gap-4 px-4 py-4">
           <Link href="/" className="text-xl font-bold">
-            Lochin
+            Falcn
           </Link>
           <nav className="flex gap-4 text-sm" aria-label="Primary">
             <Link href="/">{t.collections}</Link>

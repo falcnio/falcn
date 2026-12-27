@@ -47,7 +47,7 @@ proxy, attribute floors, exact decimal prices and recorded item activity.
 Build/typecheck + synthetic HTTP/browser flow pass; evidence in
 [web MVP verification](verification/2026-12-12-web-mvp-browse.md).
 The [test site](https://lochin.trqsh.uz/) now runs the web tree from
-[PR #33](https://github.com/lochin-app/lochin/pull/33) at `355bcd4`.
+[PR #33](https://github.com/falcnio/falcn/pull/33) at `355bcd4`.
 Earlier audit defects remain tracked. Listings are saved observations.
 
 **Latest independent server audit — 2026-12-12 23:21–23:29 Asia/Tashkent:**
@@ -134,8 +134,8 @@ checkpoint record in order; present-tense claims there are superseded by
 this paragraph and the final sections where they conflict.
 
 The first executable foundation was published and merged through
-[PR #1](https://github.com/lochin-app/lochin/pull/1), with successful Windows,
-Ubuntu and platform GitHub checks. [PR #2](https://github.com/lochin-app/lochin/pull/2)
+[PR #1](https://github.com/falcnio/falcn/pull/1), with successful Windows,
+Ubuntu and platform GitHub checks. [PR #2](https://github.com/falcnio/falcn/pull/2)
 merged the typed catalog/gift/transfer observations and isolated synthetic source
 servers as `d286d87`. PR #3 merged schema pinning, drift review and source probes
 as `8aa6b57`. PR #4 merged the public-fact Telegram parser and sanitized replay
@@ -268,12 +268,12 @@ testing. See [`ops/server-testing.md`](../ops/server-testing.md).
   The server-side `verify-final.exit` was 0. This records foundation checks,
   not the Phase 0 upstream measurements or production acceptance criteria.
 
-Foundation CI passed on [the PR run](https://github.com/lochin-app/lochin/actions/runs/47046425781)
+Foundation CI passed on [the PR run](https://github.com/falcnio/falcn/actions/runs/47046425781)
 and the branch-push run. Source checkpoint `ff24d77` also passed its
-[branch workflow](https://github.com/lochin-app/lochin/actions/runs/47051152002),
+[branch workflow](https://github.com/falcnio/falcn/actions/runs/47051152002),
 including Linux race checks and the 8-service platform. Each subsequent change
 still requires its own checks; current PR status is available on
-[PR #2](https://github.com/lochin-app/lochin/pull/2).
+[PR #2](https://github.com/falcnio/falcn/pull/2).
 Prometheus/Grafana templates are supplied; monitoring servers are not deployed.
 No full-universe latency, production availability, coverage or live freshness
 target is inferred from these foundation checks.
@@ -363,12 +363,12 @@ See the [decision records](decisions/0001-foundation.md).
   creation/approval setting was enabled for `lochin-app` and this repository;
   default token permissions remain read-only. `LOCHIN_SCHEMA_AUTOPR=true` is set.
   The workflow only creates draft PRs; live drift publication is not yet verified.
-- Implementation `94688ef` passed [PR #3 CI](https://github.com/lochin-app/lochin/actions/runs/47057262529)
+- Implementation `94688ef` passed [PR #3 CI](https://github.com/falcnio/falcn/actions/runs/47057262529)
   on Windows, Ubuntu (including race detector) and the full 8-service platform.
   The diagnostic implementation `7455bdb` also passed
-  [all three PR jobs](https://github.com/lochin-app/lochin/actions/runs/47058171134),
+  [all three PR jobs](https://github.com/falcnio/falcn/actions/runs/47058171134),
   including all 21 Python contracts. Later evidence-only commits change no code;
-  their current-head status is available on [PR #3](https://github.com/lochin-app/lochin/pull/3).
+  their current-head status is available on [PR #3](https://github.com/falcnio/falcn/pull/3).
 - Server verification of `94688ef` exited 0 at `2026-12-03T07:24:08Z`: 16 Python
   source/schema tests, Go vet and Linux race tests in an isolated SDK container,
   deployed HTTP/fixture checks, existing/fresh database integrity checks and all
@@ -383,7 +383,7 @@ See the [decision records](decisions/0001-foundation.md).
 
 - Reread §6.2, §7.2/§7.7, §16 and §18 for this slice. PR #3 was merged as
   `8aa6b57`; this slice targets `main`. Its schema-watch workflow was manually
-  dispatched successfully after merge in [run 47061351240](https://github.com/lochin-app/lochin/actions/runs/47061351240).
+  dispatched successfully after merge in [run 47061351240](https://github.com/falcnio/falcn/actions/runs/47061351240).
   The live check was unchanged; automatic publication on real drift remains untested.
 - Added a constructor-ID-gated MTProto boundary for catalog and unique gifts,
   including gifts returned by a one-item resale sample. It selects fields before
@@ -413,7 +413,7 @@ See the [decision records](decisions/0001-foundation.md).
 - Remaining method families, broader recorded compatibility, sustained budgets,
   encrypted persistent sessions, runtime quarantine/event publication and the
   Phase 0 exit criteria remain open. No production ingest is claimed.
-- Implementation `8c48df1` passed [PR #4 CI](https://github.com/lochin-app/lochin/actions/runs/47061912243):
+- Implementation `8c48df1` passed [PR #4 CI](https://github.com/falcnio/falcn/actions/runs/47061912243):
   Windows, Ubuntu/race and the 8-service platform. The server verifier exited 0
   at `2026-12-03T07:56:19Z`, including 28 source/schema Python tests, recorded replay,
   Go vet/race, image builds, existing/fresh database integrity and loopback checks.
@@ -424,8 +424,8 @@ See the [decision records](decisions/0001-foundation.md).
   checks pass. Revision `b3a67f2` passed all 28 source/schema Python tests and the
   recorded replay on Ubuntu; see [the follow-up log](verification/2026-12-03-telegram-adapter-update-server.txt).
   Go sources, migrations and gateway behavior are unchanged by this refinement.
-  [Its CI run](https://github.com/lochin-app/lochin/actions/runs/47062422733) and
-  [PR #4](https://github.com/lochin-app/lochin/pull/4) retain implementation and
+  [Its CI run](https://github.com/falcnio/falcn/actions/runs/47062422733) and
+  [PR #4](https://github.com/falcnio/falcn/pull/4) retain implementation and
   current-head results respectively.
 
 ## Toncenter decoder checkpoint
@@ -463,13 +463,13 @@ See the [decision records](decisions/0001-foundation.md).
 - Generic NFT-to-gift mapping, sale/auction/P2P ABIs, pending streaming, TonAPI
   integration, sustained budgets, on-chain share, encrypted ownership persistence
   and all complete Phase 0 spikes remain open. No new public route is introduced.
-  Implementation `ed64ba9` passed [Windows, Ubuntu/race and platform CI](https://github.com/lochin-app/lochin/actions/runs/47103000038).
+  Implementation `ed64ba9` passed [Windows, Ubuntu/race and platform CI](https://github.com/falcnio/falcn/actions/runs/47103000038).
   Dedicated-server verification exited 0 at `2026-12-03T12:12:16Z`: 32 Python
   source/schema checks, Go vet/race, both recorded replays in a network-disabled
   SDK container, full image builds, existing/fresh database integrity and all
   eight loopback-bound services. See [the server log](verification/2026-12-03-toncenter-decoder-server.txt).
   No live credentials, wallets or message bodies were uploaded. Later evidence-only
-  commits change no code; [PR #5](https://github.com/lochin-app/lochin/pull/5)
+  commits change no code; [PR #5](https://github.com/falcnio/falcn/pull/5)
   retains current-head results.
 
 ## Telegram value-info checkpoint
@@ -500,13 +500,13 @@ See the [decision records](decisions/0001-foundation.md).
 - No new public route, applied migration, pricing model, FX feed or durable data
   publication is introduced. Auction/name families, richer resale observations,
   encrypted persistent sessions and full Phase 0 budget/coverage/ABI gates remain
-  open. Implementation `4585502` passed [Windows, Ubuntu/race and full-platform CI](https://github.com/lochin-app/lochin/actions/runs/47106222224).
+  open. Implementation `4585502` passed [Windows, Ubuntu/race and full-platform CI](https://github.com/falcnio/falcn/actions/runs/47106222224).
   Dedicated-server verification exited 0 at `2026-12-03T12:31:49Z`: 39 Python
   source/schema checks, v2 recorded replay, Go vet/race in a network-disabled
   SDK container, full image builds, existing/fresh database integrity and all
   eight loopback service bindings. See [the server log](verification/2026-12-03-telegram-values-server.txt).
   No credentials or sessions were uploaded and no volume was reset. Later
-  evidence-only commits change no code; [PR #6](https://github.com/lochin-app/lochin/pull/6)
+  evidence-only commits change no code; [PR #6](https://github.com/falcnio/falcn/pull/6)
   retains current-head results.
 
 ## Telegram budget measurement checkpoint
@@ -567,7 +567,7 @@ See the [decision records](decisions/0001-foundation.md).
   integrity and all eight services with loopback publication. See
   [the server log](verification/2026-12-03-telegram-budget-server.txt).
   Credentials and sessions stayed on the workstation; no volume was reset.
-  [Implementation CI](https://github.com/lochin-app/lochin/actions/runs/47109390975)
+  [Implementation CI](https://github.com/falcnio/falcn/actions/runs/47109390975)
   passed Windows, Ubuntu/race and full-platform checks. The later pacing
   correction's verification is recorded separately below.
 - The pacing correction and recorded-report privacy checks passed all 62 local
@@ -577,7 +577,7 @@ See the [decision records](decisions/0001-foundation.md).
   offline report validation and an eight-start pacing check at
   `2026-12-03T12:54:43Z` (minimum gap 334.326 ms at a 333.333 ms target, no provider
   calls). See [the follow-up log](verification/2026-12-03-telegram-budget-update-server.txt)
-  and [its CI results](https://github.com/lochin-app/lochin/actions/runs/47110165675).
+  and [its CI results](https://github.com/falcnio/falcn/actions/runs/47110165675).
   Later evidence-only commits change no runtime code. Current-head workflow
   results remain available on the branch/PR; no complete Phase 0 claim is made.
 
@@ -639,7 +639,7 @@ See the [decision records](decisions/0001-foundation.md).
   recorded replays in a network-disabled SDK container, full Docker image builds,
   existing/fresh database integrity and all eight loopback-bound services.
   See [the server log](verification/2026-12-03-gift-discovery-server.txt) and
-  [implementation CI](https://github.com/lochin-app/lochin/actions/runs/47115364396).
+  [implementation CI](https://github.com/falcnio/falcn/actions/runs/47115364396).
   No credentials/sessions were uploaded, no data volume was reset and the applied
   migrations remain unchanged. Later evidence-only commits change no runtime code;
   branch/PR checks retain the final-head results.
@@ -1321,7 +1321,7 @@ See the [decision records](decisions/0001-foundation.md).
 
 - Published the preserved source/privacy/verification work as `98834dd` on
   `codex/phase-0-validation-checkpoint`, based on current `main` after PR #9.
-  [Draft PR #10](https://github.com/lochin-app/lochin/pull/10) targets `main`.
+  [Draft PR #10](https://github.com/falcnio/falcn/pull/10) targets `main`.
   Both push/PR workflow runs passed Windows, Ubuntu/race and full-platform jobs.
   No PR was merged. Publication checked 410 candidate files against the three
   configured secret values with zero matches and no forbidden credential/session
@@ -1380,7 +1380,7 @@ See the [decision records](decisions/0001-foundation.md).
   login input. The report SHA-256 is
   `c3a28221f6666dc9fe7935dddd74a357923af947d444e3eab61dfac925663721`.
 - Implementation `3924faa` is in
-  [draft PR #11](https://github.com/lochin-app/lochin/pull/11), stacked on #10.
+  [draft PR #11](https://github.com/falcnio/falcn/pull/11), stacked on #10.
   Its push and PR CI runs passed Windows, Ubuntu/race and full-platform checks.
   The implementation had 198 passing local contracts; an evidence replay test
   was then added for the saved campaign. No production deployment, dedicated-

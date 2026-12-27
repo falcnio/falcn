@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lochin-app/lochin/libs/privacy"
+	"github.com/falcnio/falcn/libs/privacy"
 )
 
 const testCustodyToken = "test-token-0123456789abcdef0123456789"

@@ -684,7 +684,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -695,7 +695,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -719,7 +719,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -730,7 +730,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -754,7 +754,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -765,7 +765,7 @@ export interface operations {
             503: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -778,7 +778,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -802,7 +802,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -813,7 +813,7 @@ export interface operations {
             503: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -826,7 +826,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -850,7 +850,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -861,7 +861,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -885,7 +885,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -896,7 +896,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -920,9 +920,9 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
-                    "Lochin-Index-Lag-Ms"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
+                    "Falcn-Index-Lag-Ms"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -933,7 +933,7 @@ export interface operations {
             503: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -946,7 +946,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -970,9 +970,9 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
-                    "Lochin-Index-Lag-Ms"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
+                    "Falcn-Index-Lag-Ms"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -983,7 +983,7 @@ export interface operations {
             503: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -996,7 +996,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -1022,7 +1022,7 @@ export interface operations {
             /** @description Latest tick per currency; empty when no admissible tick exists. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1073,8 +1073,8 @@ export interface operations {
             /** @description Collection page. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1115,8 +1115,8 @@ export interface operations {
             /** @description One collection. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1165,8 +1165,8 @@ export interface operations {
             /** @description Item page. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1218,8 +1218,8 @@ export interface operations {
             /** @description Search result page with facets. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1368,8 +1368,8 @@ export interface operations {
             /** @description Batch media resolve result. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1462,8 +1462,8 @@ export interface operations {
             /** @description Hotlink media for one item. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1686,8 +1686,8 @@ export interface operations {
             /** @description One item. */
             200: {
                 headers: {
-                    "Lochin-Request-Id"?: string;
-                    "Lochin-Index-Seq"?: number;
+                    "Falcn-Request-Id"?: string;
+                    "Falcn-Index-Seq"?: number;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1729,7 +1729,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -1741,7 +1741,7 @@ export interface operations {
             304: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -1751,7 +1751,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -1777,7 +1777,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -1789,7 +1789,7 @@ export interface operations {
             304: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     ETag?: string;
                     [name: string]: unknown;
                 };
@@ -1799,7 +1799,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -1823,7 +1823,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1834,7 +1834,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;
@@ -1858,7 +1858,7 @@ export interface operations {
             200: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -1869,7 +1869,7 @@ export interface operations {
             default: {
                 headers: {
                     /** @description Server-generated request identifier. */
-                    "Lochin-Request-Id"?: string;
+                    "Falcn-Request-Id"?: string;
                     /** @description Seconds before retrying a temporarily unavailable service. */
                     "Retry-After"?: string;
                     [name: string]: unknown;

@@ -30,10 +30,10 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/eventstore"
-	libsprojector "github.com/lochin-app/lochin/libs/projector"
-	projectorrunner "github.com/lochin-app/lochin/services/projector"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/eventstore"
+	libsprojector "github.com/falcnio/falcn/libs/projector"
+	projectorrunner "github.com/falcnio/falcn/services/projector"
 )
 
 type pathList []string

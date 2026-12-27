@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/freshness"
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/freshness"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // Phase 1 v0 items API (plan section 11, Appendix A subset). Only fields the
@@ -199,7 +199,7 @@ func (s *Server) withIndexSeq(w http.ResponseWriter, r *http.Request, source Ite
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 	defer cancel()
 	if seq, err := source.IndexSeq(ctx); err == nil {
-		w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(seq, 10))
+		w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(seq, 10))
 	}
 }
 

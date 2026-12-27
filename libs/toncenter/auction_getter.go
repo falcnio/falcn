@@ -1,6 +1,6 @@
 package toncenter
 
-import "github.com/lochin-app/lochin/libs/sources"
+import "github.com/falcnio/falcn/libs/sources"
 
 // AuctionGetterState excludes stack slot zero (bidder identity) entirely.
 // uint32-max deadlines remain raw values, including gift relative-time sentinels.

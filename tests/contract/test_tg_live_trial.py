@@ -25,7 +25,7 @@ sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 from telethon import types
 
 import run_telegram_trial as trial
-from lochin_tg_ingest.resale_adapter import ResalePageSource
+from falcn_tg_ingest.resale_adapter import ResalePageSource
 
 GIFT_ID = "5000000000000000001"
 OTHER_GIFT_ID = "5000000000000000009"

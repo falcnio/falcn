@@ -8,12 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/coverage"
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/eventstore"
-	"github.com/lochin-app/lochin/libs/normalize"
-	"github.com/lochin-app/lochin/libs/projector"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/coverage"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/eventstore"
+	"github.com/falcnio/falcn/libs/normalize"
+	"github.com/falcnio/falcn/libs/projector"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, migrations

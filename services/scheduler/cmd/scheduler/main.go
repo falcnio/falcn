@@ -72,9 +72,9 @@ import (
 
 	_ "github.com/lib/pq" // PostgreSQL driver for DB mode.
 
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/tonapi"
-	"github.com/lochin-app/lochin/services/scheduler"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/tonapi"
+	"github.com/falcnio/falcn/services/scheduler"
 )
 
 const (

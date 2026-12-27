@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/services/scheduler"
+	"github.com/falcnio/falcn/services/scheduler"
 )
 
 const replaySnapshotJSON = `{

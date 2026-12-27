@@ -12,9 +12,9 @@ import (
 	"sort"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/normalize"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/normalize"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // Offline replay: recorded fixtures -> normalize -> eventstore.Append ->

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 var observed = time.Date(2026, 12, 1, 0, 0, 10, 0, time.UTC)

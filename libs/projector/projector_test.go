@@ -10,10 +10,10 @@ import (
 
 	_ "github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/eventstore"
-	"github.com/lochin-app/lochin/libs/normalize"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/eventstore"
+	"github.com/falcnio/falcn/libs/normalize"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 func uptr[T any](v T) *T { return &v }

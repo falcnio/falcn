@@ -9,7 +9,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 // MaxPayloadBytes bounds one canonical event payload. Payloads are small typed

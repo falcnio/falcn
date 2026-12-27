@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 type fakeFxSource struct {

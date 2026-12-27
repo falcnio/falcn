@@ -11,8 +11,8 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/freshness"
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/freshness"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // DBItemSource reads projected collections/items from PostgreSQL. It is the

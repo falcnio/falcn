@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/events"
+	"github.com/falcnio/falcn/libs/events"
 )
 
 const syntheticGiftObservation = `{

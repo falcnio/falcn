@@ -15,8 +15,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lochin-app/lochin/api"
-	"github.com/lochin-app/lochin/libs/coverage"
+	"github.com/falcnio/falcn/api"
+	"github.com/falcnio/falcn/libs/coverage"
 )
 
 type CoverageSnapshot struct {
@@ -175,7 +175,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "request identity unavailable", http.StatusServiceUnavailable)
 		return
 	}
-	w.Header().Set("Lochin-Request-Id", hex.EncodeToString(requestID))
+	w.Header().Set("Falcn-Request-Id", hex.EncodeToString(requestID))
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
@@ -184,7 +184,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if recovered := recover(); recovered != nil {
 			// Log neither request bodies, URLs nor panic values: upstream errors
 			// can contain session strings, peer identifiers or credentials.
-			s.options.Logger.Error("request panic", "request_id", w.Header().Get("Lochin-Request-Id"))
+			s.options.Logger.Error("request panic", "request_id", w.Header().Get("Falcn-Request-Id"))
 			if tracked.status == 0 {
 				s.problem(tracked, 500, "INTERNAL_ERROR", "The request could not be completed.")
 			}
@@ -317,8 +317,8 @@ func (s *Server) coverage(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "A consistent coverage observation is unavailable.")
 		return
 	}
-	w.Header().Set("Lochin-Index-Seq", strconv.FormatUint(snapshot.IndexSeq, 10))
-	w.Header().Set("Lochin-Index-Lag-Ms", strconv.FormatInt(snapshot.LagMS, 10))
+	w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(snapshot.IndexSeq, 10))
+	w.Header().Set("Falcn-Index-Lag-Ms", strconv.FormatInt(snapshot.LagMS, 10))
 	s.json(w, 200, snapshot.Report)
 }
 
@@ -356,7 +356,7 @@ func (s *Server) problem(w http.ResponseWriter, status int, code, detail string)
 	_ = json.NewEncoder(w).Encode(map[string]any{
 		"type":  "urn:lochin:problem:" + strings.ToLower(strings.ReplaceAll(code, "_", "-")),
 		"title": http.StatusText(status), "status": status, "detail": detail, "code": code,
-		"request_id": w.Header().Get("Lochin-Request-Id"),
+		"request_id": w.Header().Get("Falcn-Request-Id"),
 	})
 }
 

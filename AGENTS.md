@@ -1,4 +1,4 @@
-# Working on Lochin
+# Working on Falcn
 
 - Read `lochin-project-plan.md` carefully before implementing. It is the project
   requirements source. Use `docs/implementation-progress.md` to find the current

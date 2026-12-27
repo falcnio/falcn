@@ -26,7 +26,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // Tick is one observed FX rate. It is money.FxRate exactly: constructing

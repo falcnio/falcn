@@ -39,7 +39,7 @@ const en = {
   stopAnimation: "Stop animation",
   loadMore: "Load more",
   loading: "Loading…",
-  footer: "Lochin · Explore collectible gifts. Listing prices reflect saved observations and may have changed.",
+  footer: "Falcn · Explore collectible gifts. Listing prices reflect saved observations and may have changed.",
   search: "Search",
   searchPlaceholder: "Collection name or item slug, e.g. ChillFlame-28811",
   openItem: "Open item",

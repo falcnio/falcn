@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 
 from telethon import types
 
-from lochin_tg_ingest.resale_adapter import (
+from falcn_tg_ingest.resale_adapter import (
     GIFT_KEYS,
     ResalePageSource,
     ResaleProtocolError,

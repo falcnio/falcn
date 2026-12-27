@@ -23,8 +23,8 @@ func TestItemMediaHotlinkWithFakeSource(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("item media: %d %s", w.Code, w.Body.String())
 	}
-	if w.Header().Get("Lochin-Index-Seq") != "42" {
-		t.Fatalf("item media index-seq header: %q", w.Header().Get("Lochin-Index-Seq"))
+	if w.Header().Get("Falcn-Index-Seq") != "42" {
+		t.Fatalf("item media index-seq header: %q", w.Header().Get("Falcn-Index-Seq"))
 	}
 	var media MediaHotlink
 	if err := json.Unmarshal(w.Body.Bytes(), &media); err != nil {
@@ -69,8 +69,8 @@ func TestMediaResolveWithFakeSource(t *testing.T) {
 	if w.Code != 200 {
 		t.Fatalf("media resolve: %d %s", w.Code, w.Body.String())
 	}
-	if w.Header().Get("Lochin-Index-Seq") != "42" {
-		t.Fatalf("media resolve index-seq header: %q", w.Header().Get("Lochin-Index-Seq"))
+	if w.Header().Get("Falcn-Index-Seq") != "42" {
+		t.Fatalf("media resolve index-seq header: %q", w.Header().Get("Falcn-Index-Seq"))
 	}
 	var result MediaResolveResult
 	if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil {

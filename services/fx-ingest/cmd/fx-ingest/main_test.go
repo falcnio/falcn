@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lochin-app/lochin/services/fx-ingest"
+	"github.com/falcnio/falcn/services/fx-ingest"
 )
 
 func testLogger(buf *bytes.Buffer) *slog.Logger {

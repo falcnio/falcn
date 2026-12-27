@@ -9,9 +9,9 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/lochin-app/lochin/libs/completeness"
-	"github.com/lochin-app/lochin/libs/resalepoll"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/completeness"
+	"github.com/falcnio/falcn/libs/resalepoll"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 // ErrNoFixtureData distinguishes "the replay fixture has no page for

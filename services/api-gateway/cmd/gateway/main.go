@@ -16,7 +16,7 @@ import (
 
 	_ "github.com/lib/pq"
 
-	gateway "github.com/lochin-app/lochin/services/api-gateway"
+	gateway "github.com/falcnio/falcn/services/api-gateway"
 )
 
 func main() {

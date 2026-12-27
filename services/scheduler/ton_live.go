@@ -9,8 +9,8 @@ import (
 	"io"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/tonapi"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/tonapi"
 )
 
 // Live TON enumeration wiring (plan 6.3.1/6.3.4).

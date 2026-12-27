@@ -4,7 +4,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 // Listing is one observed marketplace listing fact for a gift slug. Prices

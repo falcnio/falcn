@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/services/typesense-indexer"
+	"github.com/falcnio/falcn/services/typesense-indexer"
 )
 
 func envOf(values map[string]string) func(string) string {

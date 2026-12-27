@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/completeness"
-	"github.com/lochin-app/lochin/libs/events"
-	"github.com/lochin-app/lochin/libs/resalepoll"
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/toncenter"
+	"github.com/falcnio/falcn/libs/completeness"
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/resalepoll"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 var testNow = time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)

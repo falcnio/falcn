@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "ops"))
 from telethon import types  # noqa: E402
 
 import run_backfill  # noqa: E402
-from lochin_tg_ingest.resale_adapter import (  # noqa: E402
+from falcn_tg_ingest.resale_adapter import (  # noqa: E402
     ResaleFloodWaitError,
     ResalePageSource,
     ResaleSanitizationError,
@@ -575,7 +575,7 @@ class RunnerLogicTests(unittest.IsolatedAsyncioTestCase):
                          [coll_ids[2], coll_ids[5]])
 
     async def test_sweep_collection_error_kinds(self):
-        from lochin_tg_ingest.resale_adapter import (
+        from falcn_tg_ingest.resale_adapter import (
             ResaleProtocolError,
             ResaleSourceError,
             ResaleTimeoutError,

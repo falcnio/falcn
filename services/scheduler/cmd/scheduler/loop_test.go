@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/completeness"
-	"github.com/lochin-app/lochin/services/scheduler"
+	"github.com/falcnio/falcn/libs/completeness"
+	"github.com/falcnio/falcn/services/scheduler"
 )
 
 func sampleReport() scheduler.Report {

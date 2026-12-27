@@ -111,7 +111,7 @@ class APIContract(unittest.TestCase):
             with self.subTest(path=path):
                 status, headers, body = self.fetch(path, method="HEAD")
                 self.assertEqual(body, b"")
-                self.assertIn("Lochin-Request-Id", headers)
+                self.assertIn("Falcn-Request-Id", headers)
 
     def test_metrics_are_real_and_do_not_contain_query_identifiers(self):
         self.fetch("/unknown-private-peer")

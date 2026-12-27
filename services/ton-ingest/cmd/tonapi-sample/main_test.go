@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lochin-app/lochin/libs/tonapi"
+	"github.com/falcnio/falcn/libs/tonapi"
 )
 
 func TestReplayIsOfflineAndSummariesOmitAssetAndPrivateData(t *testing.T) {

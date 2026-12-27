@@ -12,8 +12,8 @@ from capture_telegram import MAX_BUNDLE_BYTES, bundle_digest, encoded, load_bund
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
-from lochin_tg_ingest.adapter import Adapter, AdapterError, closed, decimal_id, integer
-from lochin_tg_ingest.auctions import AuctionAdapter
+from falcn_tg_ingest.adapter import Adapter, AdapterError, closed, decimal_id, integer
+from falcn_tg_ingest.auctions import AuctionAdapter
 
 
 def replay(bundle, adapter=None):

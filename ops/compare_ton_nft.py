@@ -19,7 +19,7 @@ except ModuleNotFoundError:
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'services/tg-ingest'))
 # Reuse the existing mainnet/CRC16 address parser; no Telegram client is constructed.
-from lochin_tg_ingest.adapter import raw_address, AdapterError
+from falcn_tg_ingest.adapter import raw_address, AdapterError
 
 NFTError = provider.ComparisonError
 

@@ -14,8 +14,8 @@ from telethon import types
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 sys.path.insert(0, str(ROOT / "ops"))
-from lochin_tg_ingest.adapter import Adapter, AdapterError
-from lochin_tg_ingest.values import ValueAdapter
+from falcn_tg_ingest.adapter import Adapter, AdapterError
+from falcn_tg_ingest.values import ValueAdapter
 from capture_telegram import Capture, bundle_digest, replay
 from test_telegram_adapter import OBSERVED, sdk_objects, synthetic_bundle
 

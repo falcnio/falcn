@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lochin-app/lochin/libs/toncenter"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 func TestExternalCredentialFileAndProviderValidation(t *testing.T) {

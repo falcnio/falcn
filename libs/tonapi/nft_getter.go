@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 var ErrInvalid = errors.New("invalid or unsupported TonAPI getter observation")

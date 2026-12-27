@@ -6,7 +6,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/lochin-app/lochin/libs/ids"
+	"github.com/falcnio/falcn/libs/ids"
 )
 
 // slugBatchSource is an optional interface a ItemSource may implement to

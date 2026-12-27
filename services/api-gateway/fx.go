@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // GET /v1/fx (plan sections 6.7, 6.11, 11.3): the latest FX tick per

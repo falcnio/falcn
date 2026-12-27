@@ -13,8 +13,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lochin-app/lochin/libs/sources"
-	"github.com/lochin-app/lochin/libs/toncenter"
+	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 func credentialsPath() string {

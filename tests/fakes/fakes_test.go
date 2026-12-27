@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lochin-app/lochin/libs/coverage"
-	"github.com/lochin-app/lochin/libs/ids"
-	"github.com/lochin-app/lochin/libs/sources"
+	"github.com/falcnio/falcn/libs/coverage"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/sources"
 )
 
 func fixtureClient(t *testing.T, kind, provider, fault string) (*Client, *httptest.Server) {

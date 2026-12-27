@@ -1,4 +1,4 @@
-module github.com/lochin-app/lochin
+module github.com/falcnio/falcn
 
 go 1.26.12
 

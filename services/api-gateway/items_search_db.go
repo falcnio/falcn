@@ -10,7 +10,7 @@ import (
 
 	"github.com/lib/pq"
 
-	"github.com/lochin-app/lochin/libs/money"
+	"github.com/falcnio/falcn/libs/money"
 )
 
 // resolvePriceCurrency returns the single currency basis and, for native
@@ -68,7 +68,7 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	// One repeatable-read snapshot for checkpoint, total, page and facets
 	// (the coverage_db.go pattern), so a single response cannot mix totals
 	// from before a projection write with a page from after it, and the
-	// Lochin-Index-Seq header describes the snapshot actually read.
+	// Falcn-Index-Seq header describes the snapshot actually read.
 	tx, err := s.db.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return SearchResult{}, err

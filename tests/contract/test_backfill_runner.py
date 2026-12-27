@@ -710,6 +710,69 @@ class DetailProbeTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(Exception):
             await source.gift_detail("TestBloom-1")
 
+    async def test_new_only_skips_replaying_done_collections(self):
+        id_a, id_b = "5000000000000000001", "5000000000000000002"
+        catalog = [
+            {"gift_id": id_a, "title": "First", "issued": None, "total": 5},
+            {"gift_id": id_b, "title": "Second", "issued": None, "total": 5},
+        ]
+        g1 = {**gift_fact(1), "gift_id": id_a, "slug": "First-1", "issued": 1, "total": 5}
+        g2 = {**gift_fact(1), "gift_id": id_b, "slug": "Second-1", "issued": 1, "total": 5}
+        l1 = {**listing_fact(1), "gift_id": id_a, "slug": "First-1"}
+        l2 = {**listing_fact(1), "gift_id": id_b, "slug": "Second-1"}
+
+        class TwoCollSource:
+            def __init__(self):
+                self.calls = []
+            async def resale_page(self, gift_id, offset="", limit=100, sort_by_price=False):
+                self.calls.append(gift_id)
+                if gift_id == id_a:
+                    return {"gifts": [g1], "listings": [l1], "next_offset": "", "has_more": False, "count": 1}
+                return {"gifts": [g2], "listings": [l2], "next_offset": "", "has_more": False, "count": 1}
+            async def gift_detail(self, slug):
+                raise AssertionError("no gaps expected")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            jdir = Path(tmp)
+            src1 = TwoCollSource()
+            b1 = await run_backfill.run_backfill(
+                src1, catalog, max_collections=1, journal_dir=jdir, replay_done=False)
+            self.assertEqual([c["gift_id"] for c in b1["collections"]], [id_a])
+            self.assertEqual([g["slug"] for g in b1["gifts"]], ["First-1"])
+
+            src2 = TwoCollSource()
+            b2 = await run_backfill.run_backfill(
+                src2, catalog, max_collections=1, journal_dir=jdir, replay_done=False)
+            # Collection A is done in journal and omitted (not replayed); only B is emitted.
+            self.assertEqual(src2.calls, [id_b])
+            self.assertEqual([c["gift_id"] for c in b2["collections"]], [id_b])
+            self.assertEqual([g["slug"] for g in b2["gifts"]], ["Second-1"])
+            self.assertFalse(b2["complete"])
+
+    async def test_priority_collections_processed_first(self):
+        id_a, id_b, id_c = "5000000000000000001", "5000000000000000002", "5000000000000000003"
+        catalog = [
+            {"gift_id": id_a, "title": "Alpha", "issued": None, "total": 5},
+            {"gift_id": id_b, "title": "Plush Pepe", "issued": None, "total": 5},
+            {"gift_id": id_c, "title": "Durov Cap", "issued": None, "total": 5},
+        ]
+        order = []
+
+        class OrderSource:
+            async def resale_page(self, gift_id, offset="", limit=100, sort_by_price=False):
+                order.append(gift_id)
+                slug = {"1": "Alpha-1", "2": "PlushPepe-1", "3": "DurovCap-1"}[gift_id[-1]]
+                g = {**gift_fact(1), "gift_id": gift_id, "slug": slug, "issued": 1, "total": 5}
+                return {"gifts": [g], "listings": [], "next_offset": "", "has_more": False, "count": 1}
+            async def gift_detail(self, slug):
+                raise AssertionError("no gaps")
+
+        bundle = await run_backfill.run_backfill(
+            OrderSource(), catalog, max_collections=2,
+            priority_collections=["plush pepe", id_c])
+        self.assertEqual(order, [id_b, id_c])
+        self.assertEqual([c["gift_id"] for c in bundle["collections"]], [id_b, id_c])
+
 
 if __name__ == "__main__":
     unittest.main()

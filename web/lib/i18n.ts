@@ -56,6 +56,18 @@ const en = {
   lastChecked: "Item last checked",
   notDisclosed: "Not disclosed",
   observedFloor: "Lowest observed price",
+  usernames: "Usernames",
+  numbers: "+888 Numbers",
+  usernamePlaceholder: "Lookup exact username, e.g. katrinakaif",
+  numberPlaceholder: "Lookup exact +888 number, e.g. 88800001314",
+  forSale: "For sale",
+  owned: "Owned",
+  auction: "Auction",
+  price: "Price",
+  updated: "Updated",
+  nextPage: "Next page",
+  noNames: "No entries found for this filter yet.",
+  nameNotFound: "Not found in indexed on-chain records.",
 } as const;
 
 export type Dictionary = { [K in keyof typeof en]: string };
@@ -71,6 +83,8 @@ const ru: Partial<Dictionary> = {
   floors: "Флоры",
   filters: "Фильтры",
   clearFilters: "Сбросить фильтры",
+  usernames: "Юзернеймы",
+  numbers: "Номера +888",
 };
 
 const uz: Partial<Dictionary> = {
@@ -82,6 +96,8 @@ const uz: Partial<Dictionary> = {
   floors: "Floorlar",
   filters: "Filtrlar",
   clearFilters: "Filtrlarni tozalash",
+  usernames: "Username'lar",
+  numbers: "+888 Raqamlar",
 };
 
 const dicts: Record<Locale, Partial<Dictionary>> = { en, ru, uz };

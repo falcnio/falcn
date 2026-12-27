@@ -104,11 +104,11 @@ func TestLoadPlanSyntheticFixtures(t *testing.T) {
 	if plan.Files != 3 || plan.CatalogRecords != 1 || plan.CollectionObservations != 2 ||
 		plan.GiftRecords != 3 || plan.BurnedGifts != 1 || plan.UnsupportedRecords != 1 ||
 		plan.TonBundles != 2 || len(plan.TonSkips) != 2 || plan.DuplicateObservations != 1 ||
-		plan.MintOriginAssumed != 2 {
+		plan.MintOriginAssumed != 3 {
 		t.Fatalf("unexpected plan counts: %+v skips=%v", plan, plan.TonSkips)
 	}
-	if len(plan.Events) != 3 || plan.EventsByType["catalog.collection_added"] != 2 || plan.EventsByType["item.minted"] != 1 {
-		t.Fatalf("events=%d byType=%v, want 2 collection_added + 1 minted", len(plan.Events), plan.EventsByType)
+	if len(plan.Events) != 4 || plan.EventsByType["catalog.collection_added"] != 2 || plan.EventsByType["item.minted"] != 2 {
+		t.Fatalf("events=%d byType=%v, want 2 collection_added + 2 minted (incl. burned)", len(plan.Events), plan.EventsByType)
 	}
 	for _, event := range plan.Events {
 		if event.Seq != 0 {
@@ -129,7 +129,7 @@ func TestLoadPlanSyntheticFixtures(t *testing.T) {
 		t.Fatalf("unchecked ton skip reasons=%v, want %v", plan.TonSkips[1].Reasons, wantUnchecked)
 	}
 	summary := plan.Summary()
-	if summary.PlannedEvents != 3 || summary.EventsAppended != 0 || summary.ProjectorApplied != 0 {
+	if summary.PlannedEvents != 4 || summary.EventsAppended != 0 || summary.ProjectorApplied != 0 {
 		t.Fatalf("dry-run summary must have zero execution counters: %+v", summary)
 	}
 }
@@ -275,7 +275,7 @@ func TestReplayAppendsInPlanOrderThenDrains(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if summary.PlannedEvents != 3 || summary.EventsAppended != 2 || summary.EventsDeduped != 1 ||
+	if summary.PlannedEvents != 4 || summary.EventsAppended != 3 || summary.EventsDeduped != 1 ||
 		summary.ProjectorApplied != 3 || summary.ProjectorSkipped != 0 {
 		t.Fatalf("summary=%+v", summary)
 	}

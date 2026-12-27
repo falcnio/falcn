@@ -252,3 +252,11 @@ cores exist; the persistent scheduler and live adapters do not), the
 Typesense stopgap/Hot Index search engines, Memory snapshots with `as_of`,
 media mirroring, partner plane and deployment operations. No Phase 0
 throughput or production SLO is claimed from these foundation tests.
+
+Full-universe capture path (ADR 0042): `ops/run_backfill.py` sweeps each
+collection's resale list to exhaustion, probes every missing number
+1..issued, and writes a bundle that `scheduler -mode bundle -db-sink`
+applies in minted-before-listing order — see
+[the backfill runbook](ops/runbooks/backfill.md). A live run still needs
+an operator-authorized Telegram session; bundles carry an explicit
+`complete` flag and partial bundles never fabricate removals.

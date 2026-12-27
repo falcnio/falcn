@@ -145,6 +145,32 @@ complexity (mitigated by the spike gate + CDN-level cache headers from
 the Go API as the baseline), and ecosystem gravity toward Vercel
 (mitigated by standalone-Docker deployment as a hard requirement).
 
+## Spike outcome (2026-12-12, branch `web-app-v0`)
+
+Implemented under `web/`: Next.js 16.5.1 App Router + React 19 +
+TypeScript strict + Tailwind v4, standalone output. Routes `/`,
+`/collections/[id]`, `/items/[slug]`, `/coverage` (all SSR against
+the public API only, OpenAPI types generated in CI-checkable form via
+`openapi-typescript`), URL-driven facet filters, TanStack Virtual
+grid with cursor loading over the same-origin `/backend` rewrite,
+poster-first MediaViewer with lazy/dynamic Lottie (reduced-motion
+honoured), and `POST /api/revalidate` for tag-based on-demand ISR.
+The gateway's embedded shell is **not** retired yet — it stays until
+the remaining §19.1 pages (owner, usernames/numbers, auctions,
+history, docs) reach parity in this app.
+
+Gate evidence (light, local): `npm run typecheck` clean,
+`npm run build` succeeds (home/coverage ISR-prerendered, collection/
+item dynamic on-demand), and a fixture-gateway smoke passed all
+checks — home/collection/item/coverage SSR content, exact-money
+formatting (`140,000 STARS`), `/backend` rewrite, and the
+revalidate webhook's fail-closed 503 without a secret. Not yet
+proven: Docker image build/run, real-data performance (LCP/INP/JS
+budgets on the test server), locale routing (strings centralized in
+`lib/i18n.ts` with EN active; RU/UZ dictionaries stubbed), and any
+page beyond the four above. Versions pinned in `web/package-lock.json`
+at scaffold time per this ADR.
+
 ## Sources (accessed 2026-12-12)
 
 - Next.js docs — Server and Client Components; Caching; ISR and

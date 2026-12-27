@@ -66,6 +66,22 @@
           ],
           "minimum": 0,
           "maximum": 2147483647
+        },
+        "availability_resale": {
+          "description": "Catalog resale stock count, or null when the optional field is absent. Queue-ordering fact only, never a supply denominator. Optional for pre-field recorded bundles.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "resell_min_stars": {
+          "description": "Catalog minimum resale price in Stars, or null when absent. Optional for pre-field recorded bundles.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
         }
       },
       "required": [
@@ -366,6 +382,28 @@
         },
         "burned": {
           "type": "boolean"
+        },
+        "custody": {
+          "type": "string",
+          "enum": [
+            "in_telegram",
+            "hosted",
+            "on_chain",
+            "burned"
+          ],
+          "description": "Presence-derived custody (adapter). Optional: recorded bundles predating the field validate without it; the Go validator enforces flag/address consistency when present."
+        },
+        "issued": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647,
+          "description": "Collection issued supply observed on this gift. Optional for pre-field recorded bundles."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647,
+          "description": "Collection total supply observed on this gift. Optional for pre-field recorded bundles."
         }
       },
       "required": [

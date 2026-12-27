@@ -5,7 +5,8 @@ consumes through ``libs/resalepoll.Source``::
 
     Go:  ResalePage(ctx, giftID, offset, limit) -> Page{Listings, NextOffset, HasMore}
     Python (here): resale_page(gift_id, offset, limit) ->
-        {"listings": [...], "next_offset": str, "has_more": bool}
+        {"listings": [...], "gifts": [...], "skipped_gifts": int,
+         "next_offset": str, "has_more": bool}
 
 Each listing is exactly the ``sources.Listing`` JSON shape carried by
 ``services/scheduler/telegram_replay.go`` and its testdata
@@ -18,6 +19,20 @@ there, so this adapter fails closed here first: nothing outside
 ``gifts``/``next_offset`` of the upstream envelope is ever traversed,
 and ``OriginalDetails`` attributes are skipped by the existing
 sanitizer without inspecting their values.
+
+Per-gift isolation on pages (``_page_from_raw``): a gift whose
+``sanitize_gift``/``normalize_gift``/``sanitize_listing``/
+``normalize_listing`` raises (``AdapterError`` or any other exception
+from those calls) is skipped and counted in ``skipped_gifts`` -- a
+count only, never the failed gift's slug or payload, and nothing is
+logged -- so one malformed gift (burned flag, multi-entry
+``resell_amount``, fractional Stars, ...) cannot block its whole
+page/backfill shard.  An all-gifts-failed page still returns with
+empty listings/gifts and the upstream paging cursor.  Scope/protocol
+violations after successful normalization (wrong ``gift_id``,
+duplicate slug/listing in the page, normalized shape mismatch)
+remain hard ``ResaleProtocolError``.  ``gift_detail`` stays
+fail-closed with no skipping.
 
 Session discipline (plan 6.2.2, one account / one session):
 
@@ -89,7 +104,19 @@ HARD_MAX_RPS = 1.0
 LISTING_KEYS = frozenset({
     "schema_version", "source", "provider", "observed_at",
     "gift_id", "slug", "num", "market", "currency", "price_native",
+    "currency_2", "price_native_2",
     "listed_at", "price_changed_at",
+})
+
+#: The exact closed gift field set of sources.Gift JSON (adapter
+#: normalize_gift output), carried alongside listings in pages/details
+#: for the backfill bundle (ADR 0042): a resale/detail observation is a
+#: complete gift object upstream, and discarding its attributes/custody/
+#: supply facts is what forced the minted-before-listing recovery hacks.
+GIFT_KEYS = frozenset({
+    "schema_version", "source", "provider", "observed_at",
+    "gift_id", "slug", "num", "nft_address", "attributes",
+    "crafted", "burned", "custody", "issued", "total",
 })
 
 #: Custody broker minimum (services/custody/cmd/broker tokenDigest).
@@ -136,6 +163,19 @@ class ResaleSourceError(ResaleAdapterError):
 
 class ResaleTimeoutError(ResaleSourceError):
     """The per-call timeout expired; the attempt was abandoned."""
+
+
+class ResaleSlugInvalidError(ResaleSourceError):
+    """Upstream answered STARGIFT_SLUG_INVALID for a probed slug.
+
+    This is a first-class backfill outcome (plan 6.9 absent-attempt
+    schedule), not a transport failure: the number may be unissued yet,
+    burned-side hidden, or not yet visible. Bucket parking does not
+    apply beyond normal pacing.
+    """
+
+    def __init__(self):
+        super().__init__("Telegram slug invalid; number not yet observable")
 
 
 class ResaleFloodWaitError(ResaleSourceError):
@@ -241,6 +281,25 @@ def _valid_api_credentials(api_id, api_hash):
     return int(api_id), api_hash
 
 
+def _is_slug_invalid(error):
+    """Duck-typed STARGIFT_SLUG_INVALID detection by exception type name.
+
+    Telethon's generated error class name embeds the RPC error; the
+    upstream message is never read or echoed.
+    """
+    return "sluginvalid" in type(error).__name__.lower().replace("_", "")
+
+
+_SLUG_RE = re.compile(r"[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*")
+
+
+def _valid_slug(value):
+    if (not isinstance(value, str) or len(value) > 256
+            or _SLUG_RE.fullmatch(value) is None):
+        raise ResaleValidationError("slug must be a canonical gift slug")
+    return value
+
+
 def _flood_wait_seconds(error):
     """Provider wait seconds for known flood-wait error types, else None.
 
@@ -259,7 +318,9 @@ def _wrap_client(client):
     """Normalize an injected client to the fetch_resale_page protocol."""
     if client is None:
         raise ResaleConfigError("a Telegram resale client is required")
-    if callable(getattr(client, "fetch_resale_page", None)):
+    if (callable(getattr(client, "fetch_resale_page", None))
+            or callable(getattr(client, "fetch_gift_detail", None))
+            or callable(getattr(client, "fetch_catalog", None))):
         return client
     if callable(client):
         return TelethonResaleClient(client)
@@ -373,11 +434,38 @@ class TelethonResaleClient:
             raise ResaleConfigError("a callable Telethon client is required")
         self._client = client
 
-    async def fetch_resale_page(self, gift_id, offset, limit):
+    # Opt-in capability flag: ResalePageSource passes sort_by_price only
+    # to clients advertising it (duck-typed fakes keep the 3-arg call).
+    supports_sort_by_price = True
+
+    async def fetch_resale_page(self, gift_id, offset, limit, sort_by_price=False):
         from telethon import functions
 
+        # sort_by_num: full reads walk in num order so price changes
+        # cannot shift the page window mid-sweep (owner direction
+        # 2026-12-13). sort_by_price (floor pass): Telegram sorts by
+        # price ascending (official method docs, verified 2026-12-13);
+        # the two are mutually exclusive. The Go resalepoll early-stop
+        # path consumes replay/fixture pages, not this client, so its
+        # repriced-first assumption is unaffected.
         request = functions.payments.GetResaleStarGiftsRequest(
-            gift_id=int(gift_id), offset=offset, limit=limit, attributes_hash=0)
+            gift_id=int(gift_id), offset=offset, limit=limit, attributes_hash=0,
+            sort_by_price=True if sort_by_price else None,
+            sort_by_num=None if sort_by_price else True)
+        return await self._client(request)
+
+    async def fetch_gift_detail(self, slug):
+        """One getUniqueStarGift call (plan 6.9 gap probing)."""
+        from telethon import functions
+
+        request = functions.payments.GetUniqueStarGiftRequest(slug=slug)
+        return await self._client(request)
+
+    async def fetch_catalog(self):
+        """One unconditional getStarGifts call (hash=0: full catalog)."""
+        from telethon import functions
+
+        request = functions.payments.GetStarGiftsRequest(hash=0)
         return await self._client(request)
 
     async def connect(self):
@@ -650,14 +738,21 @@ class ResalePageSource:
 
     # -- one page ------------------------------------------------------------
 
-    async def resale_page(self, gift_id, offset="", limit=DEFAULT_PAGE_SIZE):
-        """Fetch one resale page: ``{listings, next_offset, has_more}``.
+    async def resale_page(self, gift_id, offset="", limit=DEFAULT_PAGE_SIZE,
+                          sort_by_price=False):
+        """Fetch one resale page: ``{listings, gifts, skipped_gifts, next_offset, has_more}``.
 
         ``next_offset`` is the upstream opaque cursor passed through
         verbatim (``""`` with ``has_more=False`` when exhausted) --
         exactly the Go ``Page{Listings, NextOffset, HasMore}`` shape
-        after snake-casing.  One upstream attempt; any failure raises
-        a typed ``ResaleAdapterError`` and returns no partial page.
+        after snake-casing.  One upstream attempt; transport,
+        envelope and protocol failures raise a typed
+        ``ResaleAdapterError`` and return no partial page.  The one
+        exception is per-gift sanitization: a gift failing
+        ``sanitize_*``/``normalize_*`` is skipped and counted in
+        ``skipped_gifts`` (count only) while the rest of the page
+        returns successfully, so paging can progress even when every
+        gift on the page was skipped.
         """
         gift_id = _valid_gift_id(gift_id)
         limit = _valid_limit(limit)
@@ -666,9 +761,11 @@ class ResalePageSource:
         async with self._inflight:
             await self._bucket.wait()
             try:
-                raw = await asyncio.wait_for(
-                    client.fetch_resale_page(int(gift_id), offset, limit),
-                    timeout=self._call_timeout)
+                if sort_by_price and getattr(client, "supports_sort_by_price", False):
+                    fetch = client.fetch_resale_page(int(gift_id), offset, limit, True)
+                else:
+                    fetch = client.fetch_resale_page(int(gift_id), offset, limit)
+                raw = await asyncio.wait_for(fetch, timeout=self._call_timeout)
             except TimeoutError:
                 self._bucket.record_failure()
                 raise ResaleTimeoutError("Telegram resale call timed out") from None
@@ -692,6 +789,153 @@ class ResalePageSource:
 
     # Go-name mirror (resalepoll.Source.ResalePage).
     ResalePage = resale_page
+
+    # -- catalog (backfill step 0: collection universe + titles) ----------
+
+    async def catalog(self):
+        """Fetch the full base-gift catalog: normalized catalog dict.
+
+        Same pacing/inflight discipline as pages/details (one shared
+        Telegram budget). The normalized form carries gift_id/title/total
+        per collection with issued=None: catalog objects expose no
+        collectible issued count, and availability_remains must never
+        become a denominator (plan 6.9); issued comes from gift objects.
+        """
+        client = self._resolve_client()
+        fetch = getattr(client, "fetch_catalog", None)
+        if not callable(fetch):
+            raise ResaleConfigError("injected Telegram client does not expose a catalog call")
+        async with self._inflight:
+            await self._bucket.wait()
+            try:
+                raw = await asyncio.wait_for(
+                    fetch(), timeout=self._call_timeout)
+            except TimeoutError:
+                self._bucket.record_failure()
+                raise ResaleTimeoutError("Telegram catalog call timed out") from None
+            except ResaleAdapterError:
+                self._bucket.record_failure()
+                raise
+            except Exception as exc:
+                seconds = _flood_wait_seconds(exc)
+                if seconds is not None:
+                    self._bucket.record_failure(retry_after_seconds=seconds)
+                    raise ResaleFloodWaitError(seconds) from None
+                self._bucket.record_failure()
+                raise ResaleSourceError("Telegram catalog call failed") from None
+            try:
+                observed_at = self._observed_at()
+                wire = self._adapter.sanitize_catalog(raw)
+                result = self._adapter.normalize_catalog(wire, observed_at)
+            except AdapterError:
+                self._bucket.record_failure()
+                raise ResaleSanitizationError(
+                    "upstream catalog failed sanitization") from None
+            except Exception:
+                self._bucket.record_failure()
+                raise ResaleSanitizationError(
+                    "upstream catalog failed sanitization") from None
+            if not isinstance(result, dict) or not isinstance(result.get("collections"), list):
+                self._bucket.record_failure()
+                raise ResaleProtocolError("normalized catalog left the closed shape")
+            self._bucket.record_success()
+            return result
+
+    # -- one detail probe (backfill gap enumeration, plan 6.9 step 3) ------
+
+    async def gift_detail(self, slug):
+        """Probe one slug: ``{"gift": ..., "listing": ... | None}``.
+
+        Shares the page pacing bucket/inflight lock (one Telegram budget
+        across methods, plan 6.2.2). A STARGIFT_SLUG_INVALID answer raises
+        ResaleSlugInvalidError (a recorded backfill outcome, not a fetch
+        failure); flood waits park the bucket for the full provider wait.
+        The returned listing is the telegram-market resale fact carried
+        by the same object, or None when unlisted/burned.
+        """
+        slug = _valid_slug(slug)
+        client = self._resolve_client()
+        fetch = getattr(client, "fetch_gift_detail", None)
+        if not callable(fetch):
+            raise ResaleConfigError("injected Telegram client does not expose a gift detail call")
+        async with self._inflight:
+            await self._bucket.wait()
+            try:
+                raw = await asyncio.wait_for(
+                    fetch(slug), timeout=self._call_timeout)
+            except TimeoutError:
+                self._bucket.record_failure()
+                raise ResaleTimeoutError("Telegram detail call timed out") from None
+            except ResaleAdapterError:
+                self._bucket.record_failure()
+                raise
+            except Exception as exc:
+                if _is_slug_invalid(exc):
+                    self._bucket.record_success()
+                    raise ResaleSlugInvalidError() from None
+                seconds = _flood_wait_seconds(exc)
+                if seconds is not None:
+                    self._bucket.record_failure(retry_after_seconds=seconds)
+                    raise ResaleFloodWaitError(seconds) from None
+                self._bucket.record_failure()
+                raise ResaleSourceError("Telegram detail call failed") from None
+            try:
+                result = self._detail_from_raw(raw, slug)
+            except ResaleAdapterError:
+                self._bucket.record_failure()
+                raise
+            self._bucket.record_success()
+            return result
+
+    def _detail_from_raw(self, raw, slug):
+        observed_at = self._observed_at()
+        inner = raw
+        if type(raw).__name__ == "UniqueStarGift" and callable(getattr(self._adapter, "expect", None)):
+            try:
+                self._adapter.expect(raw, "payments.uniqueStarGift")
+            except Exception:
+                raise ResaleSanitizationError(
+                    "upstream detail envelope failed its constructor check") from None
+            inner = _raw_field(raw, "gift")
+        try:
+            gift_wire = self._adapter.sanitize_gift(inner)
+            normalized_gift = self._adapter.normalize_gift(gift_wire, observed_at)
+        except AdapterError:
+            raise ResaleSanitizationError(
+                "upstream detail gift failed sanitization") from None
+        except Exception:
+            raise ResaleSanitizationError(
+                "upstream detail gift failed sanitization") from None
+        if not isinstance(normalized_gift, dict) or set(normalized_gift) != GIFT_KEYS:
+            raise ResaleProtocolError("normalized detail gift left the closed Go shape")
+        if normalized_gift["slug"] != slug:
+            raise ResaleProtocolError("detail gift does not match the probed slug")
+        listing = None
+        if not normalized_gift["burned"]:
+            try:
+                wires = self._adapter.sanitize_listing(inner)
+            except AdapterError:
+                raise ResaleSanitizationError(
+                    "upstream detail gift failed sanitization") from None
+            except Exception:
+                raise ResaleSanitizationError(
+                    "upstream detail gift failed sanitization") from None
+            if not isinstance(wires, list) or len(wires) > 1:
+                raise ResaleProtocolError("sanitizer returned an invalid listing set")
+            for wire in wires:
+                try:
+                    listing = self._adapter.normalize_listing(wire, observed_at)
+                except AdapterError:
+                    raise ResaleSanitizationError(
+                        "upstream detail gift failed normalization") from None
+                except Exception:
+                    raise ResaleSanitizationError(
+                        "upstream detail gift failed normalization") from None
+                if not isinstance(listing, dict) or set(listing) != LISTING_KEYS:
+                    raise ResaleProtocolError("normalized listing left the closed Go shape")
+                if listing["slug"] != slug or listing["market"] != "telegram":
+                    raise ResaleProtocolError("detail listing is outside the probed scope")
+        return {"gift": normalized_gift, "listing": listing}
 
     def _observed_at(self):
         value = self._wall_now()
@@ -718,6 +962,11 @@ class ResalePageSource:
                     "upstream resale envelope failed its constructor check") from None
         gifts = _raw_field(raw, "gifts")
         next_raw = _raw_field(raw, "next_offset")
+        # Upstream total-count reported for this resale list (public
+        # catalog fact): journaled for later DB comparison. Absent or
+        # malformed counts stay None instead of failing the page.
+        raw_count = getattr(raw, "count", None)
+        page_count = raw_count if (type(raw_count) is int and raw_count >= 0) else None
         if not isinstance(gifts, list):
             raise ResaleProtocolError("upstream resale gifts must be a list")
         if len(gifts) > limit:
@@ -737,37 +986,67 @@ class ResalePageSource:
         if has_more and next_offset == offset:
             raise ResaleProtocolError("upstream resale page made no paging progress")
         listings = []
+        gift_facts = []
         seen = set()
+        seen_gifts = set()
+        skipped_gifts = 0
         for gift in gifts:
+            # Complete gift facts ride along with the listing (ADR 0042):
+            # the same upstream object carries attributes/custody/supply.
+            # Per-gift isolation: a sanitize/normalize failure skips only
+            # this gift (counted below; its slug/payload never enter the
+            # page, logs or exceptions).  Protocol/scope violations after
+            # successful normalization still fail the whole page closed.
+            try:
+                gift_wire = self._adapter.sanitize_gift(gift)
+                normalized_gift = self._adapter.normalize_gift(gift_wire, observed_at)
+            except Exception:
+                skipped_gifts += 1
+                continue
+            if not isinstance(normalized_gift, dict) or set(normalized_gift) != GIFT_KEYS:
+                raise ResaleProtocolError("normalized gift left the closed Go shape")
+            if normalized_gift["gift_id"] != gift_id:
+                raise ResaleProtocolError("resale gift is outside the requested collection scope")
+            if normalized_gift["slug"] in seen_gifts:
+                raise ResaleProtocolError("duplicate resale gift within one page")
             try:
                 wires = self._adapter.sanitize_listing(gift)
-            except AdapterError:
-                raise ResaleSanitizationError(
-                    "upstream resale gift failed sanitization") from None
             except Exception:
-                raise ResaleSanitizationError(
-                    "upstream resale gift failed sanitization") from None
+                skipped_gifts += 1
+                continue
             if not isinstance(wires, list) or len(wires) > 1:
                 raise ResaleProtocolError("sanitizer returned an invalid listing set")
+            candidate_listings = []
+            candidate_keys = []
+            skip_gift = False
             for wire in wires:
                 try:
                     listing = self._adapter.normalize_listing(wire, observed_at)
-                except AdapterError:
-                    raise ResaleSanitizationError(
-                        "upstream resale gift failed normalization") from None
                 except Exception:
-                    raise ResaleSanitizationError(
-                        "upstream resale gift failed normalization") from None
+                    skipped_gifts += 1
+                    skip_gift = True
+                    break
                 if not isinstance(listing, dict) or set(listing) != LISTING_KEYS:
                     raise ResaleProtocolError("normalized listing left the closed Go shape")
                 if listing["gift_id"] != gift_id or listing["market"] != "telegram":
                     raise ResaleProtocolError("resale listing is outside the requested collection scope")
                 key = listing["slug"] + "\x00" + listing["market"]
-                if key in seen:
+                if key in seen or key in candidate_keys:
                     raise ResaleProtocolError("duplicate resale listing within one page")
+                candidate_listings.append(listing)
+                candidate_keys.append(key)
+            if skip_gift:
+                continue
+            # Commit only once gift + listing both sanitized cleanly, so a
+            # skipped gift contributes neither a fact nor a seen-slug.
+            seen_gifts.add(normalized_gift["slug"])
+            gift_facts.append(normalized_gift)
+            for key, listing in zip(candidate_keys, candidate_listings):
                 seen.add(key)
                 listings.append(listing)
-        return {"listings": listings, "next_offset": next_offset, "has_more": has_more}
+        return {"listings": listings, "gifts": gift_facts,
+                "skipped_gifts": skipped_gifts, "count": page_count,
+                "next_offset": next_offset, "has_more": has_more}
 
     # -- bounded whole sweep (convenience; Go owns sweep/diff semantics) -----
 
@@ -782,6 +1061,10 @@ class ResalePageSource:
         with no removals implied (on the Go side ``resalepoll.Sweep``
         likewise returns the error and the scheduler emits no events,
         so ``listing.removed`` can never result from a partial sweep).
+        Per-gift sanitization skips are not sweep errors: they are
+        aggregated into the result as ``skipped_gifts``, so the
+        caller can treat a sweep with ``skipped_gifts > 0`` as
+        incomplete even though it completed paging.
         """
         gift_id = _valid_gift_id(gift_id)
         page_size = _valid_limit(page_size)
@@ -790,7 +1073,11 @@ class ResalePageSource:
             max_items = page_size * max_pages
         max_items = _valid_positive_int(max_items, "max_items")
         listings = []
+        gifts = []
+        skipped_gifts = 0
+        last_count = None
         seen = set()
+        seen_gifts = set()
         offset = ""
         pages = 0
         while True:
@@ -798,6 +1085,14 @@ class ResalePageSource:
                 raise ResaleProtocolError("resale sweep exceeded the page bound")
             page = await self.resale_page(gift_id, offset, page_size)
             pages += 1
+            skipped_gifts += page.get("skipped_gifts", 0)
+            if page.get("count") is not None:
+                last_count = page["count"]
+            for gift_fact in page.get("gifts", []):
+                if gift_fact["slug"] in seen_gifts:
+                    raise ResaleProtocolError("duplicate resale gift within one sweep")
+                seen_gifts.add(gift_fact["slug"])
+                gifts.append(gift_fact)
             for listing in page["listings"]:
                 key = listing["slug"] + "\x00" + listing["market"]
                 if key in seen:
@@ -809,16 +1104,17 @@ class ResalePageSource:
             if not page["has_more"]:
                 break
             offset = page["next_offset"]
-        return {"listings": listings, "complete": True, "pages": pages}
+        return {"listings": listings, "gifts": gifts, "complete": True,
+                "pages": pages, "skipped_gifts": skipped_gifts, "count": last_count}
 
 
 __all__ = [
     "Adapter", "BrokerSessionProvider", "MemorySessionProvider",
     "ResaleAdapterError", "ResaleConfigError", "ResaleFloodWaitError",
     "ResalePageSource", "ResaleProtocolError", "ResaleSanitizationError",
-    "ResaleSourceError", "ResaleTimeoutError", "ResaleValidationError",
-    "TelethonResaleClient", "TokenBucket",
+    "ResaleSlugInvalidError", "ResaleSourceError", "ResaleTimeoutError",
+    "ResaleValidationError", "TelethonResaleClient", "TokenBucket",
     "DEFAULT_CALL_TIMEOUT_SECONDS", "DEFAULT_MAX_ITEMS_PER_SWEEP",
     "DEFAULT_MAX_PAGES_PER_SWEEP", "DEFAULT_MAX_RPS", "DEFAULT_PAGE_SIZE",
-    "HARD_MAX_RPS", "LISTING_KEYS", "MAX_PAGE_SIZE",
+    "GIFT_KEYS", "HARD_MAX_RPS", "LISTING_KEYS", "MAX_PAGE_SIZE",
 ]

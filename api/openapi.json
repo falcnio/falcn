@@ -1308,6 +1308,17 @@
         },
         "required": ["on_chain", "hosted", "crafted", "burned", "has_theme"]
       },
+      "Freshness": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Plan 13.5 freshness classification of the underlying observation (age vs the data-class target; stale beyond 5x). age_ms is null only when unavailable.",
+        "properties": {
+          "state": {"type": "string", "enum": ["fresh", "delayed", "stale", "unavailable"]},
+          "source": {"type": "string"},
+          "age_ms": {"type": ["integer", "null"], "minimum": 0}
+        },
+        "required": ["state", "source", "age_ms"]
+      },
       "ItemDetail": {
         "type": "object",
         "additionalProperties": false,
@@ -1327,7 +1338,8 @@
           "offer_min_stars": {"type": ["string", "null"]},
           "seq": {"type": "integer", "minimum": 0},
           "checked_at": {"type": "string", "format": "date-time"},
-          "updated_at": {"type": "string", "format": "date-time"}
+          "updated_at": {"type": "string", "format": "date-time"},
+          "freshness": {"$ref": "#/components/schemas/Freshness"}
         },
         "required": ["asset_type", "slug", "id", "num", "collection", "attributes", "owner", "state", "nft_address", "flags", "media", "listings", "offer_min_stars", "seq", "checked_at", "updated_at"]
       },
@@ -1378,10 +1390,13 @@
         "properties": {
           "market": {"type": "string"},
           "price": {"$ref": "#/components/schemas/Money"},
+          "price_2": {"anyOf": [{"$ref": "#/components/schemas/Money"}, {"type": "null"}], "description": "Second observed price of the same listing (dual-currency Telegram listings); null for single-currency listings. Floors/search price filters use the primary price."},
           "listed_at": {"type": "string", "format": "date-time"},
-          "price_changed_at": {"type": "string", "format": "date-time"}
+          "price_changed_at": {"type": "string", "format": "date-time"},
+          "freshness": {"$ref": "#/components/schemas/Freshness"},
+          "is_stale": {"type": "boolean"}
         },
-        "required": ["market", "price", "listed_at", "price_changed_at"]
+        "required": ["market", "price", "price_2", "listed_at", "price_changed_at", "is_stale"]
       },
       "ListingFloor": {
         "type": "object",

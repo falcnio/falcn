@@ -5,6 +5,67 @@ Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
+**2026-12-13 — Full-universe backfill wiring (ADR 0042), owner-directed
+Phase 0/1 completion pass.** Fixed the three audit defects that blocked
+the plan's "every issued gift 1..end" requirement: (1) supply
+denominators now flow end-to-end (adapter `issued/total` on every gift
+object → `catalog.supply_changed` → projected `collections.issued/total`
+→ real `/v1/coverage` denominators and planner input; previously dropped
+in `normalize_gift`); (2) custody is presence-derived without identity
+values (`burned/hosted/on_chain/in_telegram` from burned flag,
+`gift_address`, host presence) through `sources.Gift` →
+`item.minted` payload → projector `items.state` (legacy fallback
+documented; `market_escrow` never Telegram-derived); (3) discovery
+order enforced by construction — new `ops/run_backfill.py` (catalog →
+resale sweep to exhaustion retaining gift objects → gap probing
+1..issued with observed slug prefixes, shared 1 rps bucket,
+slug-invalid recorded as absent facts) emits one closed bundle, and
+`scheduler -mode bundle` converts it in
+collection/supply → minted → listing-diff order, failing closed on any
+listing without its gift (the projector unknown-item loss path) and
+never emitting removals from partial bundles (partial-dump defect).
+Projector `listing.created` now updates price on newer seq instead of
+freezing first-seen prices (337-mismatch defect). Gateway item/listing
+details carry plan §13.5 `freshness` + `is_stale` (libs/freshness,
+targets 60s/15s). Burned gifts project as known `state=burned` items.
+Verified 2026-12-13: `go vet ./...`, `go test -count=1 ./...` (all
+packages), pinned-venv Python contract suite 274 tests OK (1 skipped),
+`govulncheck` clean, scheduler bundle-mode CLI smoke (4 events in
+order). **Not claimed:** no live backfill has been run (needs the
+operator's authorized session — see `ops/runbooks/backfill.md`), so
+top-5 100% coverage, Phase 1 exit, and the Phase 0 external gates
+(counsel/trademark/partners/sized-hardware load certification) remain
+open exactly as the assessment addendum lists them. Existing projected
+rows keep first-seen state/price until bundle re-emission/rebuild.
+
+**Current delivery direction — owner-approved MVP scope, 2026-12-12:**
+long-running backfill/load certification is deferred from the critical
+path; build the gift-browsing user flow with existing data and APIs.
+[Scope](mvp-scope.md). First slice now implemented: searchable catalog,
+hotlinked poster grid, explicit cursor loading/retry, keyed browser
+proxy, attribute floors, exact decimal prices and recorded item activity.
+Build/typecheck + synthetic HTTP/browser flow pass; evidence in
+[web MVP verification](verification/2026-12-12-web-mvp-browse.md).
+The [test site](https://lochin.trqsh.uz/) now runs the web tree from
+[PR #33](https://github.com/lochin-app/lochin/pull/33) at `355bcd4`.
+Earlier audit defects remain tracked. Listings are saved observations.
+
+**Latest independent server audit — 2026-12-12 23:21–23:29 Asia/Tashkent:**
+25,018 events / checkpoint 25,018, 11,067 items, 10,763 active Telegram
+STARS listings; 50 collections populated (49 × 200 plus Chill Flame
+1,267), 101 without items. These bounded live captures supersede the
+older 20-item recorded-sample server count below. Continuous ingest is
+not running and all issued denominators remain null. Reconciliation
+found 304 known-item listings missing from projection, 757 latest
+listing observations with unknown items, and 337 projected prices
+different from the latest retained observation; tail checkpoint and
+zero quarantine do not establish complete projection. All listings were
+older than five minutes with no stale flags exposed. Linux vet/race and
+rollback-only DB integrity pass; server Python contracts run 264 tests
+with one existing StarsAmount failure. Partial dump → replay falsely
+claims completeness in a synthetic probe. See the complete evidence and
+next steps in [the live-state audit](verification/2026-12-12-phase1-live-state-audit.md).
+
 **Phase 0 engineering-complete, exit pending owner/counsel + sized-hardware
 certification (2026-12-12 Lane 5 closeout; see
 [assessment addendum](verification/2026-12-11-phase0-assessment.md));
@@ -30,7 +91,10 @@ ingest service (median-of-feeds writer), and Typesense search adapter
 (stopgap, unsupported constructs rejected). Round 4 (2026-12-12):
 broker cross-container bind (opt-in, token-gated), TON sale-price
 client + scheduler enrichment (slug binding still missing), `/v1/fx`
-endpoint, Typesense indexer, and server workers smoke script. Live
+endpoint, Typesense indexer, and server workers smoke script. Web
+app v0 slice built on branch `web-app-v0` (Next.js per ADR 0041:
+home/collection/item/coverage SSR, facets in URL, virtualized grid;
+embedded gateway shell retained until page parity). Live
 ingestion, production pollers/backfill and full Phase 0 exit remain
 open.**
 Current scope amendment (2026-12-05): the owner accepts the recorded single-account
@@ -2265,3 +2329,160 @@ See the [decision records](decisions/0001-foundation.md).
   chain → this round); server workers smoke run; operator decisions
   (TON slug binding + live sale verification, FX provider, broker
   deployment on host). No live-ingestion or Phase 1 exit claim.
+
+## Web app v0 slice checkpoint — 2026-12-12
+
+- Owner direction: start building the professional web app per plan
+  §19.1/§20.2 and ADR 0041. Reread §5.2/§11.1/§19.1 + ADR 0041 spike
+  gate; plan unchanged. New branch `web-app-v0` (from
+  `phase1-round4` HEAD `65e61e2`); all changes are new files under
+  `web/` plus this log and the ADR spike-outcome note — the gateway's
+  embedded shell is retained until page parity.
+- Built: Next.js 16.5.1 (App Router) + React 19 + TypeScript strict +
+  Tailwind v4, standalone output + Dockerfile. Routes `/` (collections
+  + coverage summary, ISR 60 s), `/collections/[id]` (SSR facet
+  sidebar with counts/floors, URL-driven model/pattern/backdrop/listed
+  filters, TanStack Virtual grid with cursor pages over the
+  same-origin `/backend` rewrite), `/items/[slug]` (poster-first
+  MediaViewer with lazy dynamic Lottie + reduced-motion guard,
+  attributes/rarity/backdrop colors, owner, listings, exact-money
+  formatting, freshness seq/checked/updated), `/coverage`, and
+  `POST /api/revalidate` (tag ISR webhook, fail-closed without
+  secret). Types generated from `../api/openapi.json`
+  (`npm run types`); server fetches use runtime `LOCHIN_API_URL`
+  (+ optional server-only key), browser never sees a key.
+  UI strings centralized in `lib/i18n.ts` (EN active; RU/UZ partial
+  with explicit EN fallback — locale routing is follow-up).
+- Verification (light, local): `npm run typecheck` clean after fixing
+  4 real API-shape mismatches (embedded collection object,
+  `offer_min_stars` string, Next 16 `revalidateTag` signature, i18n
+  literal types); `npm run build` succeeds (home/coverage
+  ISR-prerendered; collection/item dynamic on-demand); fixture-gateway
+  smoke (throwaway loopback API, not committed) passed all checks:
+  SSR content on all four pages, `140,000 STARS` exact formatting,
+  `/backend` rewrite, revalidate 503 without secret. Home/coverage
+  prerendered while the API was down correctly served the honest
+  unavailable state until revalidation (rebuild with API up served
+  data) — ISR behaviour, not a silent-stale bug.
+- Not proven / deferred: Docker image build+run, real-data
+  LCP/INP/JS budgets on the test server, remaining §19.1 pages
+  (owner/portfolio, usernames/numbers, auctions, history/time-travel,
+  API docs), locale routing, compare tool, dark-mode toggle (system
+  scheme only). No gateway/API/plan behaviour changed; Go tree
+  untouched by this slice (concurrent `ops/dump_catalog_mints.py`
+  preserved as-is). Next: review/commit this branch, then build the
+  remaining pages against the same API client.
+
+## Web Docker + tunnel server checkpoint — 2026-12-12
+
+- Owner sequence executed: Docker run → commit/push/PR → server UI →
+  Cloudflare Tunnel. Local workstation has no Docker, so the image
+  was built/run on the test server with the same `web/Dockerfile`
+  (deviation recorded in the evidence doc). Committed `b55a683`,
+  pushed `web-app-v0`, PR #32 opened against `phase1-round4`.
+- Server (`18.192.122.16`): allow-listed `git archive` sync (no
+  `.env`/`node_modules`), `lochin-web:v0` built, container running
+  on `lochin-testing_default` at loopback `127.0.0.1:3000`
+  (`--restart unless-stopped`); `GET /` and `/coverage` → 200.
+  Server gateway still runs foundation mode (no DB env), so data
+  routes show the honest unavailable state until gateway DB wiring
+  per the workers runbook — recorded, not hidden.
+- Tunnel: `cloudflared` container (`--restart unless-stopped`,
+  token via env from a 600 file, both copies deleted after start,
+  **token never in git/logs/PR**) registered 4 QUIC connections
+  (fra03/07/10/19) with all pre-checks PASS. Public hostname follows
+  the dashboard ingress (must target `http://127.0.0.1:3000`);
+  owner action recorded: rotate the chat-exposed token in Cloudflare
+  and update the container env. Evidence:
+  [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).
+
+## Web data enablement checkpoint — 2026-12-12
+
+- Owner chose "enable real data" after the tunnel fix. Root cause
+  was server-side only: the running gateway container predated its
+  DB env (foundation mode, data routes 404) while `.env` and the DB
+  (migrations 001–006, 151 projected collections from the recorded
+  catalog sample) were already correct.
+- Applied on the test server: `LOCHIN_ALLOW_INSECURE_NO_AUTH=1`
+  added to server `.env` (documented dev opt-out; gateway remains
+  loopback-only), gateway image rebuilt + container recreated
+  (`/v1/status` → coverage/search `true`), migrate idempotent,
+  scheduler fixture pass + projector drain (0 new — already
+  projected). DB now serving: 151 collections, 20 items,
+  20 listings, 2171 events; `issued` denominators null and shown
+  unavailable. Public site (`/`, `/coverage`, item pages) verified
+  serving this recorded-sample data with valid TLS via the tunnel.
+  Live ingestion remains false; live backfill stays operator-gated.
+  Evidence appended to
+  [verification/2026-12-12-web-docker-tunnel.md](verification/2026-12-12-web-docker-tunnel.md).
+
+## MVP gift-browsing slice — 2026-12-12
+
+- Owner explicitly deferred long-running/load-heavy work to focus on a
+  usable MVP. Added `docs/mvp-scope.md`; preserved the original plan and
+  kept unmet coverage/load/production gates explicit.
+- Built the core web flow using existing public API contracts: catalog
+  search + populated collections first; URL attribute/listed filters;
+  hotlinked posters; reliable manual cursor pagination with retry;
+  item activity and exact saved prices. Runtime server-key proxy replaces
+  the keyless broad rewrite. No new domain API, source, DB or infrastructure.
+- Verified: typecheck/build; synthetic authenticated HTTP smoke; browser
+  100→200→205 pages, filter reset and failed-page retry 100→103; exact
+  decimal money/activity. Go vet/test pass; local Python real HTTP/OpenAPI
+  suite 264 OK (1 skipped). No heavy/live runs or deployment in this slice.
+- Evidence/limits: [web MVP verification](verification/2026-12-12-web-mvp-browse.md).
+  Next product work follows the bounded MVP scope; full backfill and
+  production certification remain deferred, not silently accepted.
+
+## MVP test deployment — 2026-12-12
+
+- Published the MVP in draft PR #33 on top of #32. Fetched the GitHub PR
+  head and verified the web-only archive and all 30 deployed Git blobs.
+  Both GitHub Actions runs passed at the deployed revision.
+- Checked a loopback candidate, switched only the web container, then
+  verified the same browsing flow on loopback and public HTTPS. Retained
+  the previous container and source for rollback. The database, gateway,
+  ingestion and tunnel configuration were unchanged.
+- [Deployment evidence and limitations](verification/2026-12-12-web-mvp-browse.md#test-deployment).
+
+## Read-only monitor/backfill status checkpoint — 2026-12-14
+
+- Owner requested an independent check of the quoted one-hour monitor.
+  Reread plan sections 6.2.3–6.2.4, 13 and 17; no implementation, deployment,
+  configuration or database changes. The monitor completed at 04:48:45 UTC
+  (09:48:45 Asia/Tashkent), samples 0–12 present: +17,952 items and +31,232
+  logged listings; final sequence/checkpoint 1,129,379, unknown-item
+  quarantine zero, shard-1 rolling-hour flood counter two.
+- At the 05:50:21 UTC database snapshot: 567,148 items, 557,822 distinct
+  actively listed items, 86 with inactive listings only, 9,240 with no
+  listing row; sequence/checkpoint 1,171,521, all quarantine and committed
+  projector backlog zero. Both campaign summaries remain incomplete and
+  both workers are applying pending bundles; repeated snapshot fallback
+  and event conflicts are observed, not fixed or certified safe here.
+- Anonymous public `/v1/...` reads return 404 HTML, but the bounded
+  `/backend/v1/items` web proxy returns 200 JSON without a client API key.
+  The public coverage page still shows a December 12 timestamp and
+  unavailable denominators. Neither internet isolation of all API data
+  nor full coverage/freshness is claimed.
+- [Evidence and limitations](verification/2026-12-14-monitor-1h-status.md),
+  including historical gap-classification query timeouts. No code/storage
+  changes; application test suites not rerun for this read-only check.
+
+## Owner-authorized temporary web containment — 2026-12-14
+
+- Browser use of `/backend` confirmed. Stopped only `lochin-web` at
+  05:57:47 UTC (10:57:47 Asia/Tashkent), retaining the container. Anonymous
+  external home/coverage/backend items/backend media/direct-status probes
+  all return 502. Gateway, tunnel, stores, workers and other hosts were
+  not changed; worker/projector PIDs remain identical and active.
+- Retained web/gateway logs do not contain HTTP access events; the three
+  backend tunnel error lines match our post-closure probes. Unknown
+  visitors' request count is unavailable, not assumed zero.
+- Current bundles each have a failed snapshot invocation and a running
+  fallback invocation (two scheduler invocations, wrapper retry count 0).
+  Completed historical sink reports record conflicts on `item.minted`
+  and `listing.created`; exact occurrence totals and counting limits are
+  in [the audit](verification/2026-12-14-web-containment-and-apply-audit.md).
+- A read-only observer is waiting for both original pending bundles to
+  finish before a distinct-item no-listing recount. That recount is
+  pending; no retry/conflict/scheduler code or configuration was changed.

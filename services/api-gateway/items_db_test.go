@@ -88,6 +88,9 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 		item.Owner.Kind != "hidden" || item.State != "in_telegram" {
 		t.Fatalf("item=%+v", item)
 	}
+	if item.Freshness == nil || item.Freshness.AgeMS == nil {
+		t.Fatalf("item freshness missing: %+v", item.Freshness)
+	}
 	if _, err := source.Item(ctx, "itemsbloom-1"); err == nil {
 		t.Fatal("case-insensitive slug accepted")
 	}
@@ -134,6 +137,9 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	}
 	if len(item.Listings) != 1 || item.Listings[0].Market != "telegram" || item.Listings[0].Price.Decimal() != "140000" || string(item.Listings[0].Price.Currency()) != "STARS" {
 		t.Fatalf("item listings=%+v", item.Listings)
+	}
+	if item.Listings[0].Freshness == nil || item.Listings[0].Freshness.AgeMS == nil {
+		t.Fatalf("listing freshness missing: %+v", item.Listings[0].Freshness)
 	}
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
@@ -432,5 +438,132 @@ func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
 	if len(batch.Entries[0].Item.Listings) != 1 || batch.Entries[0].Item.Listings[0].Price.Decimal() != "100" ||
 		batch.Entries[0].Item.Collection.ListedCount != 4 {
 		t.Fatalf("batch item0=%+v", batch.Entries[0].Item)
+	}
+}
+
+// TestDBFloorsExcludeStaleListings proves collection floors and facet
+// floors ignore is_stale listings (floor-pass stale marking must never
+// become the advertised floor). Runs only with LOCHIN_TEST_DATABASE_URL.
+func TestDBFloorsExcludeStaleListings(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := projector.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewDBItemSource(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	title := "Stale Bloom"
+	issued10, total100 := uint32(10), uint32(100)
+	collection := sources.Collection{GiftID: "5000000000000000061", Title: &title, Issued: &issued10, Total: &total100}
+	appendEvent := func(e events.Event, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, e, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	appendEvent(normalize.CollectionAdded(collection, observed, now))
+	permille15, backdrop77 := uint16(15), uint32(77)
+	mkGift := func(num uint32) sources.Gift {
+		return sources.Gift{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID, Slug: "StaleBloom-" + string(rune('0'+num)), Num: num,
+			Attributes: sources.Attributes{
+				Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: &permille15}, DocumentID: "6000000000000000001"},
+				Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+				Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop77, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+			},
+		}
+	}
+	appendEvent(normalize.ItemMinted(mkGift(1), events.OriginUpgrade, now))
+	appendEvent(normalize.ItemMinted(mkGift(2), events.OriginUpgrade, now))
+	mkListing := func(num uint32, price string) sources.Listing {
+		return sources.Listing{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID,
+			Slug:   "StaleBloom-" + string(rune('0'+num)), Num: num, Market: "telegram", Currency: "STARS", PriceNative: price,
+			ListedAt:       observed.Add(-time.Hour),
+			PriceChangedAt: observed.Add(-time.Minute),
+		}
+	}
+	appendEvent(normalize.ListingCreated(mkListing(1, "100"), now))
+	appendEvent(normalize.ListingCreated(mkListing(2, "200"), now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	detail, err := source.Collection(ctx, "StaleBloom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	starsFloor := func() string {
+		for _, f := range detail.Floors {
+			if string(f.Price.Currency()) == "STARS" {
+				return f.Price.Decimal()
+			}
+		}
+		return ""
+	}
+	if starsFloor() != "100" {
+		t.Fatalf("pre-stale STARS floor=%q floors=%+v", starsFloor(), detail.Floors)
+	}
+	if _, err := db.ExecContext(ctx, `UPDATE listings SET is_stale=true WHERE item_id IN (SELECT item_id FROM items WHERE slug='StaleBloom-1')`); err != nil {
+		t.Fatal(err)
+	}
+	detail, err = source.Collection(ctx, "StaleBloom")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if starsFloor() != "200" {
+		t.Fatalf("stale cheapest listing still floors the collection: %q (%+v)", starsFloor(), detail.Floors)
+	}
+	// Scoped to StaleBloom: DB tests in this package share one database
+	// (earlier tests also mint Model="Alpha" at 100 STARS).
+	result, err := source.Search(ctx, SearchQuery{
+		Where: &BoolNode{Op: "and", Nodes: []*BoolNode{
+			{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{"StaleBloom"}}},
+			{Op: "leaf", Leaf: &Leaf{Field: "model", Op: "eq", Values: []string{"Alpha"}}},
+		}},
+		Facets: []FacetRequest{{Field: "model", Limit: 10}},
+		Limit:  10,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, facet := range result.Facets {
+		for _, v := range facet.Values {
+			if v.Value != "Alpha" {
+				continue
+			}
+			for _, f := range v.Floors {
+				if string(f.Price.Currency()) == "STARS" {
+					found = true
+					if f.Price.Decimal() != "200" {
+						t.Fatalf("facet STARS floor=%q, want 200 (stale excluded)", f.Price.Decimal())
+					}
+				}
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("STARS facet floor missing after stale exclusion: %+v", result.Facets)
 	}
 }

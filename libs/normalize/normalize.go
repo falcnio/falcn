@@ -132,15 +132,13 @@ func optUint32(value *uint32) string {
 	return fmt.Sprint(*value)
 }
 
-// ItemMinted builds item.minted from one observed gift. A burned gift is not a
-// mint and is rejected as ErrUnsupported. The gift DTO carries no owner facts,
-// so the payload carries none either.
+// ItemMinted builds item.minted from one observed gift, including a burned
+// one (payload Burned/Custody=burned; the projector stores state=burned so
+// the number counts as known for coverage, per plan 6.9). The gift DTO
+// carries no owner identity facts, so the payload carries none either.
 func ItemMinted(g sources.Gift, origin string, now time.Time) (events.Event, error) {
 	if g.Validate(now) != nil {
 		return events.Event{}, sources.ErrInvalidObservation
-	}
-	if g.Burned {
-		return events.Event{}, ErrUnsupported
 	}
 	envelope, err := telegramEnvelope("item.minted", "item.minted:"+g.Slug, g.ObservedAt)
 	if err != nil {
@@ -148,6 +146,7 @@ func ItemMinted(g sources.Gift, origin string, now time.Time) (events.Event, err
 	}
 	payload := events.ItemMintedPayload{
 		GiftID: g.GiftID, Slug: g.Slug, Num: g.Num, NFTAddress: g.NFTAddress, Origin: origin,
+		Custody: g.Custody, Burned: g.Burned,
 		Attributes: events.MintedAttributes{
 			Model:    mintAttribute(g.Attributes.Model),
 			Pattern:  mintAttribute(g.Attributes.Pattern),

@@ -15,6 +15,10 @@
 // scheduler.ResalePriceUnavailableDetail).
 //
 // Modes:
+//   - bundle: full-universe backfill bundle (-bundle file, ADR 0042):
+//     catalog/supply + minted + listing-diff events in order. Previous
+//     supply/listings come from -db-snapshot or -snapshot when given
+//     (empty = first observation). One-shot only (no -loop/-interval).
 //   - replay (default): telegram resale pages from -fixture JSON
 //     (normalized listing observations, tg-ingest output shape).
 //   - ton-fixture: TON resale pages from -fixture JSON.
@@ -114,8 +118,9 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 	}
 	flags := flag.NewFlagSet("scheduler", flag.ContinueOnError)
 	flags.SetOutput(io.Discard)
-	mode := flags.String("mode", "replay", "replay | ton-fixture | live-ton")
+	mode := flags.String("mode", "replay", "replay | ton-fixture | live-ton | bundle")
 	fixturePath := flags.String("fixture", "", "Listing fixture JSON (required for replay/ton-fixture)")
+	bundlePath := flags.String("bundle", "", "Backfill bundle JSON (required for mode=bundle)")
 	snapshotPath := flags.String("snapshot", "", "Optional snapshot JSON (collections/attempts/previous listings)")
 	maxRPS := flags.Float64("max-rps", 1, "Shared start-rate cap (default 1)")
 	maxWork := flags.Int("max-work", 100, "Planner work limit per pass")
@@ -141,6 +146,11 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 		return nil, exitUsage, scheduler.ErrInvalid
 	}
 	if *tonPricesRequired && *mode != "live-ton" {
+		return nil, exitUsage, scheduler.ErrInvalid
+	}
+	if *mode == "bundle" && (*loopMode || *interval > 0 || *fixturePath != "") {
+		// One-shot conversion of one bundle file; looping would only
+		// re-emit deduplicated events.
 		return nil, exitUsage, scheduler.ErrInvalid
 	}
 	if *dbSnapshot && *snapshotPath != "" {
@@ -174,7 +184,23 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 	tonEnumerationConfigured := false
 	tonCredentialsConfigured := false
 	tonSaleConfigured := false
+	var bundle scheduler.BackfillBundle
+	bundleLoaded := false
 	switch *mode {
+	case "bundle":
+		if *bundlePath == "" {
+			return nil, exitUsage, scheduler.ErrInvalid
+		}
+		data, err := readBounded(*bundlePath, scheduler.MaxBundleBytes)
+		if err != nil {
+			return nil, exitUsage, scheduler.ErrInvalid
+		}
+		loaded, err := scheduler.LoadBackfillBundle(data)
+		if err != nil {
+			return nil, exitUsage, err
+		}
+		bundle = loaded
+		bundleLoaded = true
 	case "replay":
 		if *fixturePath == "" {
 			return nil, exitUsage, scheduler.ErrInvalid
@@ -289,6 +315,48 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 			}
 			deps.Snapshots = dbSnapshotInst
 		}
+	}
+
+	if bundleLoaded {
+		// Previous supply/listings from the configured snapshot source
+		// (DB snapshot, snapshot file, or empty first-observation). The
+		// snapshot load itself is read-only; the sink appends events.
+		ctx := context.Background()
+		snap, err := deps.Snapshots.Snapshot(ctx)
+		if err != nil {
+			return nil, exitPassError, err
+		}
+		previousSupply := make(map[string]sources.Collection, len(snap.Collections))
+		for _, c := range snap.Collections {
+			previousSupply[c.GiftID] = sources.Collection{GiftID: c.GiftID, Issued: c.Issued, Total: c.Total}
+		}
+		var previousListings []sources.Listing
+		for _, set := range snap.PreviousTelegram {
+			previousListings = append(previousListings, set...)
+		}
+		report, outcome, err := scheduler.EmitBackfillBundle(ctx, deps.Sink, bundle, previousSupply, previousListings, time.Now().UTC())
+		if err != nil {
+			return nil, exitPassError, err
+		}
+		out := map[string]any{
+			"mode":           *mode,
+			"bundle":         report,
+			"events_emitted": outcome.Emitted,
+			"sink_deduped":   outcome.Deduped,
+			"sink_rejected":  outcome.Rejected,
+		}
+		if dbSinkInst != nil {
+			out["sink"] = dbSinkInst.Stats()
+			out["events_emitted"] = dbSinkInst.Stats().Emitted
+		}
+		if dbSnapshotInst != nil {
+			out["db_snapshot"] = dbSnapshotInst.LastInfo()
+		}
+		code := exitOK
+		if outcome.Rejected > 0 && !bundleBenignConflicts(outcome) {
+			code = exitPassError
+		}
+		return out, code, nil
 	}
 
 	cfg := scheduler.Config{
@@ -414,6 +482,31 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 		}
 	}
 	return out, code, lastErr
+}
+
+// bundleBenignConflicts reports whether every sink rejection was a
+// same-ID/different-payload conflict on an entity or listing event for
+// an item that already exists in the log (journal-replay re-emission
+// with newer payload fields, e.g. custody/secondary price; or the same
+// bundle re-applied after an interrupted first attempt whose appends
+// already landed). The projector's seq + price_changed_at guards keep
+// final state correct, so the apply is a success; any non-conflict
+// rejection kind fails the pass.
+func bundleBenignConflicts(outcome scheduler.SinkBatchResult) bool {
+	if outcome.Rejected == 0 || outcome.Emitted == 0 || len(outcome.Errors) == 0 {
+		return false
+	}
+	for _, e := range outcome.Errors {
+		if e.Kind != "conflict" {
+			return false
+		}
+		switch e.EventType {
+		case "item.minted", "catalog.collection_added", "listing.created", "listing.price_changed":
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // passSummary builds the counts-only per-pass loop summary: pass

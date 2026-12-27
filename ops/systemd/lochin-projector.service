@@ -1,0 +1,18 @@
+[Unit]
+Description=Lochin projector loop (host, drains backfill events)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/lochin-testing
+EnvironmentFile=/home/ubuntu/lochin-testing/.env
+ExecStart=/bin/bash /home/ubuntu/lochin-testing/ops/projector-host.sh
+Restart=on-failure
+RestartSec=10
+StandardOutput=append:/home/ubuntu/lochin-backfill/projector.log
+StandardError=append:/home/ubuntu/lochin-backfill/projector.log
+
+[Install]
+WantedBy=multi-user.target

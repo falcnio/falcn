@@ -36,6 +36,33 @@ func validMintedPayload(t *testing.T) []byte {
 	return data
 }
 
+// itemStateForMinted is the custody -> items.state mapping (plan 7.5):
+// explicit custody wins, burned always wins, legacy payloads fall back to
+// NFT presence and never to hosted.
+func TestItemStateForMinted(t *testing.T) {
+	nft := "0:" + strings.Repeat("1", 64)
+	cases := []struct {
+		name    string
+		payload events.ItemMintedPayload
+		want    int
+	}{
+		{"explicit in_telegram", events.ItemMintedPayload{Custody: events.CustodyInTelegram}, 1},
+		{"explicit hosted", events.ItemMintedPayload{Custody: events.CustodyHosted, NFTAddress: &nft}, 2},
+		{"explicit on_chain", events.ItemMintedPayload{Custody: events.CustodyOnChain, NFTAddress: &nft}, 3},
+		{"explicit burned", events.ItemMintedPayload{Custody: events.CustodyBurned, Burned: true}, 5},
+		{"legacy burned flag", events.ItemMintedPayload{Burned: true}, 5},
+		{"legacy with nft", events.ItemMintedPayload{NFTAddress: &nft}, 3},
+		{"legacy plain", events.ItemMintedPayload{}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := itemStateForMinted(tc.payload); got != tc.want {
+				t.Fatalf("state=%d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
 func validOwnerPayload(t *testing.T) []byte {
 	t.Helper()
 	wallet := "0:" + strings.Repeat("3", 64)

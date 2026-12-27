@@ -49,6 +49,7 @@ class GiftReferenceTests(unittest.TestCase):
         bundle = synthetic_bundle()
         for record in bundle["records"][1:3]:
             record["wire"]["gift_address"] = None
+            record["wire"]["custody"] = "in_telegram"
         self.refresh(bundle)
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "source.json"
@@ -100,6 +101,8 @@ class GiftReferenceTests(unittest.TestCase):
         for new_address in (None, "0:" + "b" * 64):
             bundle = synthetic_bundle()
             bundle["records"][2]["wire"]["gift_address"] = new_address
+            if new_address is None:
+                bundle["records"][2]["wire"]["custody"] = "in_telegram"
             self.refresh(bundle)
             with tempfile.TemporaryDirectory() as directory:
                 source = Path(directory) / "source.json"

@@ -168,14 +168,29 @@ type MintedAttributes struct {
 	Backdrop MintedAttribute `json:"backdrop"`
 }
 
+// Item custody states carried on item.minted (plan 3.2). Derived by the
+// adapter from upstream field presence only; "" is the legacy unknown.
+const (
+	CustodyInTelegram = "in_telegram"
+	CustodyHosted     = "hosted"
+	CustodyOnChain    = "on_chain"
+	CustodyBurned     = "burned"
+)
+
 // ItemMintedPayload is the item.minted payload (§7.7). It deliberately has no
 // owner field: observations carry no Telegram owner identity into events here.
+// Custody records where the item lives at first observation (presence-derived
+// public facts only); Burned mirrors the upstream burned flag for legacy
+// payloads that predate Custody. Supply (issued/total) deliberately travels
+// on catalog.supply_changed, not here, so one supply event serves a collection.
 type ItemMintedPayload struct {
 	GiftID     string           `json:"gift_id"`
 	Slug       string           `json:"slug"`
 	Num        uint32           `json:"num"`
 	NFTAddress *string          `json:"nft_address"`
 	Origin     string           `json:"origin"`
+	Custody    string           `json:"custody,omitempty"`
+	Burned     bool             `json:"burned,omitempty"`
 	Attributes MintedAttributes `json:"attributes"`
 }
 
@@ -185,6 +200,24 @@ func (p ItemMintedPayload) Validate() error {
 		return ErrInvalidPayload
 	}
 	if p.NFTAddress != nil && !rawAddress(*p.NFTAddress) {
+		return ErrInvalidPayload
+	}
+	switch p.Custody {
+	case "":
+		// Legacy payload: custody unknown, Burned flag may stand alone.
+	case CustodyInTelegram:
+		if p.Burned || p.NFTAddress != nil {
+			return ErrInvalidPayload
+		}
+	case CustodyHosted, CustodyOnChain:
+		if p.Burned || p.NFTAddress == nil {
+			return ErrInvalidPayload
+		}
+	case CustodyBurned:
+		if !p.Burned {
+			return ErrInvalidPayload
+		}
+	default:
 		return ErrInvalidPayload
 	}
 	switch p.Origin {
@@ -292,34 +325,73 @@ func validListingBase(slug, giftID string, num uint32, market, currency string, 
 		!listedAt.IsZero() && !priceChangedAt.IsZero() && !priceChangedAt.Before(listedAt)
 }
 
-// ListingCreatedPayload is the listing.created payload (§7.7).
+// validSecondaryPair checks the optional second price of a dual-currency
+// listing: both fields present with a distinct valid currency and an
+// exact positive price, or both absent.
+func validSecondaryPair(primary string, currency2, price2 *string) bool {
+	if (currency2 == nil) != (price2 == nil) {
+		return false
+	}
+	if currency2 == nil {
+		return true
+	}
+	return (*currency2 == "STARS" || *currency2 == "GRAM") && *currency2 != primary && validPriceNative(*price2)
+}
+
+// ListingCreatedPayload is the listing.created payload (§7.7). Currency2/
+// PriceNative2 carry the second observed price of the same listing
+// (ADR 0042 follow-up); both null for single-currency listings.
 type ListingCreatedPayload struct {
-	GiftID         string    `json:"gift_id"`
-	Slug           string    `json:"slug"`
-	Num            uint32    `json:"num"`
-	Market         string    `json:"market"`
-	Currency       string    `json:"currency"`
-	PriceNative    string    `json:"price_native"`
+	GiftID       string  `json:"gift_id"`
+	Slug         string  `json:"slug"`
+	Num          uint32  `json:"num"`
+	Market       string  `json:"market"`
+	Currency     string  `json:"currency"`
+	PriceNative  string  `json:"price_native"`
+	Currency2    *string `json:"currency_2"`
+	PriceNative2 *string `json:"price_native_2"`
+	// MissedCount carries the absolute consecutive-miss count for
+	// refresh events emitted by sweep diffing; null = keep DB value
+	// (creations default to 0 in the projector).
+	MissedCount    *int      `json:"missed_count"`
 	ListedAt       time.Time `json:"listed_at"`
 	PriceChangedAt time.Time `json:"price_changed_at"`
+}
+
+func validMissedCount(v *int) bool {
+	return v == nil || (*v >= 0 && *v < 100)
 }
 
 func (p ListingCreatedPayload) Validate() error {
 	if !validListingBase(p.Slug, p.GiftID, p.Num, p.Market, p.Currency, p.ListedAt, p.PriceChangedAt) || !validPriceNative(p.PriceNative) {
 		return ErrInvalidPayload
 	}
+	if !validSecondaryPair(p.Currency, p.Currency2, p.PriceNative2) || !validMissedCount(p.MissedCount) {
+		return ErrInvalidPayload
+	}
 	return nil
 }
 
 // ListingPriceChangedPayload is the listing.price_changed payload (§7.7).
+// Currency2/PriceNative2/OldPriceNative2 carry the secondary price pair
+// (new secondary, and its prior value when observed); all null for
+// single-currency listings.
 type ListingPriceChangedPayload struct {
-	GiftID         string    `json:"gift_id"`
-	Slug           string    `json:"slug"`
-	Num            uint32    `json:"num"`
-	Market         string    `json:"market"`
-	Currency       string    `json:"currency"`
-	OldPriceNative *string   `json:"old_price_native"`
-	NewPriceNative string    `json:"new_price_native"`
+	GiftID          string  `json:"gift_id"`
+	Slug            string  `json:"slug"`
+	Num             uint32  `json:"num"`
+	Market          string  `json:"market"`
+	Currency        string  `json:"currency"`
+	OldPriceNative  *string `json:"old_price_native"`
+	NewPriceNative  string  `json:"new_price_native"`
+	Currency2       *string `json:"currency_2"`
+	PriceNative2    *string `json:"price_native_2"`
+	OldPriceNative2 *string `json:"old_price_native_2"`
+	MissedCount     *int    `json:"missed_count"`
+	// StaleMark (floor-pass only): this refresh carries no new price
+	// observation; it only flags the listing stale because a cheaper
+	// sort_by_price page proved it should have been visible.
+	StaleMark      bool      `json:"stale_mark"`
 	ListedAt       time.Time `json:"listed_at"`
 	PriceChangedAt time.Time `json:"price_changed_at"`
 }
@@ -329,6 +401,15 @@ func (p ListingPriceChangedPayload) Validate() error {
 		return ErrInvalidPayload
 	}
 	if p.OldPriceNative != nil && !validPriceNative(*p.OldPriceNative) {
+		return ErrInvalidPayload
+	}
+	if !validSecondaryPair(p.Currency, p.Currency2, p.PriceNative2) {
+		return ErrInvalidPayload
+	}
+	if p.OldPriceNative2 != nil && !validPriceNative(*p.OldPriceNative2) {
+		return ErrInvalidPayload
+	}
+	if !validMissedCount(p.MissedCount) {
 		return ErrInvalidPayload
 	}
 	return nil

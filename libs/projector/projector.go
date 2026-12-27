@@ -63,12 +63,13 @@ const (
 	reasonSlugPrefixMismatch = "slug_prefix_mismatch"
 	reasonInvalidFinality    = "invalid_finality"
 	reasonApplyError         = "apply_error"
+	reasonUnknownItem        = "unknown_item"
 )
 
 func sanitizeReason(reason string) string {
 	switch reason {
 	case reasonInvalidPayload, reasonPayloadUnmarshal, reasonSlugPrefixMismatch,
-		reasonInvalidFinality, reasonApplyError:
+		reasonInvalidFinality, reasonApplyError, reasonUnknownItem:
 		return reason
 	}
 	return reasonApplyError
@@ -509,6 +510,30 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent, mo
 	}
 }
 
+// itemStateForMinted maps a minted payload to the items.state enum
+// (1 in_telegram, 2 hosted, 3 on_chain, 4 market_escrow, 5 burned; plan
+// 7.5). Custody is presence-derived by the adapter; no identity values are
+// involved. Legacy payloads (Custody == "") fall back to the burned flag
+// and NFT presence — never to a guessed hosted split. Market escrow is
+// never derived from a Telegram observation.
+func itemStateForMinted(payload events.ItemMintedPayload) int {
+	if payload.Burned || payload.Custody == events.CustodyBurned {
+		return 5
+	}
+	switch payload.Custody {
+	case events.CustodyHosted:
+		return 2
+	case events.CustodyOnChain:
+		return 3
+	case events.CustodyInTelegram:
+		return 1
+	}
+	if payload.NFTAddress != nil {
+		return 3
+	}
+	return 1
+}
+
 func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.ItemMintedPayload
 	if err := json.Unmarshal(r.payload, &payload); err != nil {
@@ -547,9 +572,10 @@ func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent)
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO items (gift_id, num, slug, model_id, pattern_id, backdrop_id,
 			state, owner_kind, nft_address, crafted, last_seq, checked_at, updated_at)
-		VALUES ($1,$2,$3,$4,$5,$6,1,3,$7,$8,$9,$10,$10)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,3,$8,$9,$10,$11,$11)
 		ON CONFLICT (gift_id, num) DO NOTHING`,
 		giftID, payload.Num, payload.Slug, modelID, patternID, backdropID,
+		itemStateForMinted(payload),
 		nullableString(payload.NFTAddress), crafted, r.seq, r.eventTime)
 	if err != nil {
 		return applyResult{}, err
@@ -660,6 +686,31 @@ func (p *Projector) listingItemID(ctx context.Context, tx *sql.Tx, giftID, slug 
 	return itemID, true, false, nil
 }
 
+func missedAny(v *int) any {
+	if v == nil {
+		return nil
+	}
+	return *v
+}
+
+// secondaryPrice resolves the optional second-currency price of a dual-
+// currency listing to its currency id and USD micro value (nil pair when
+// the listing is single-currency).
+func (p *Projector) secondaryPrice(ctx context.Context, tx *sql.Tx, currency2, price2 *string, eventTime any) (any, any, error) {
+	if currency2 == nil || price2 == nil {
+		return nil, nil, nil
+	}
+	id, ok := currencyID(*currency2)
+	if !ok {
+		return nil, nil, &quarantineError{reason: reasonInvalidPayload}
+	}
+	usd, err := p.listingPriceUSD(ctx, tx, *currency2, *price2, eventTime)
+	if err != nil {
+		return nil, nil, err
+	}
+	return id, usd, nil
+}
+
 func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
 	var payload events.ListingCreatedPayload
 	if err := json.Unmarshal(r.payload, &payload); err != nil {
@@ -676,7 +727,11 @@ func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendi
 		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return applyResult{kind: outcomeUnknownItem}, nil
+		// Listing for an item the projector has not seen: never drop it
+		// silently (Dec-12 seed defect). Quarantine records the event
+		// for repair/rebuild; bundle loaders guarantee minted-first
+		// order, so this fires only on upstream ordering bugs.
+		return applyResult{}, &quarantineError{reason: reasonUnknownItem}
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {
@@ -690,12 +745,37 @@ func (p *Projector) applyListingCreated(ctx context.Context, tx *sql.Tx, r pendi
 	if err != nil {
 		return applyResult{}, err
 	}
+	currency2ID, priceUSD2, err := p.secondaryPrice(ctx, tx, payload.Currency2, payload.PriceNative2, r.eventTime)
+	if err != nil {
+		return applyResult{}, err
+	}
+	// A repeated listing.created for an already-active (item, market) is a
+	// fresh observation, not a duplicate: update price/currency in place
+	// when the new event is newer (audit 2026-12-12 defect: DO NOTHING here
+	// froze first-seen prices forever). listed_at keeps the earliest
+	// observation; price_changed_at/confirmed_at track the newest.
 	res, err := tx.ExecContext(ctx, `
 		INSERT INTO listings (item_id, market, currency, price_native, price_usd_micro, status,
-			listed_at, price_changed_at, confirmed_at, source_event_id, last_seq)
-		VALUES ($1,$2,$3,$4,$5,1,$6,$7,$8,$9,$10)
-		ON CONFLICT (item_id, market) WHERE status=1 DO NOTHING`,
-		itemID, market, currency, payload.PriceNative, priceUSD, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq)
+			listed_at, price_changed_at, confirmed_at, source_event_id, last_seq,
+			currency_2, price_native_2, price_usd_micro_2, missed_count)
+		VALUES ($1,$2,$3,$4,$5,1,$6,$7,$8,$9,$10,$11,$12,$13,COALESCE($14,0))
+		ON CONFLICT (item_id, market) WHERE status=1 DO UPDATE SET
+			currency = EXCLUDED.currency,
+			price_native = EXCLUDED.price_native,
+			price_usd_micro = EXCLUDED.price_usd_micro,
+			currency_2 = EXCLUDED.currency_2,
+			price_native_2 = EXCLUDED.price_native_2,
+			price_usd_micro_2 = EXCLUDED.price_usd_micro_2,
+			missed_count = EXCLUDED.missed_count,
+			is_stale = false,
+			listed_at = LEAST(listings.listed_at, EXCLUDED.listed_at),
+			price_changed_at = EXCLUDED.price_changed_at,
+			confirmed_at = EXCLUDED.confirmed_at,
+			source_event_id = EXCLUDED.source_event_id,
+			last_seq = EXCLUDED.last_seq
+		WHERE listings.last_seq < EXCLUDED.last_seq AND EXCLUDED.price_changed_at >= listings.price_changed_at`,
+		itemID, market, currency, payload.PriceNative, priceUSD, payload.ListedAt, payload.PriceChangedAt, r.ingestedAt, r.eventID, r.seq,
+		currency2ID, nullableString(payload.PriceNative2), priceUSD2, missedAny(payload.MissedCount))
 	if err != nil {
 		return applyResult{}, err
 	}
@@ -725,7 +805,11 @@ func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r 
 		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return applyResult{kind: outcomeUnknownItem}, nil
+		// Listing for an item the projector has not seen: never drop it
+		// silently (Dec-12 seed defect). Quarantine records the event
+		// for repair/rebuild; bundle loaders guarantee minted-first
+		// order, so this fires only on upstream ordering bugs.
+		return applyResult{}, &quarantineError{reason: reasonUnknownItem}
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {
@@ -739,11 +823,57 @@ func (p *Projector) applyListingPriceChanged(ctx context.Context, tx *sql.Tx, r 
 	if err != nil {
 		return applyResult{}, err
 	}
+	currency2ID, priceUSD2, err := p.secondaryPrice(ctx, tx, payload.Currency2, payload.PriceNative2, r.eventTime)
+	if err != nil {
+		return applyResult{}, err
+	}
+	// Stale mark (floor pass): only the stale flag (and seq bookkeeping)
+	// may change — prices and all timestamps stay exactly as they were.
+	if payload.StaleMark {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE listings SET is_stale=true, last_seq=$3
+			WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $3`,
+			itemID, market, r.seq)
+		if err != nil {
+			return applyResult{}, err
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return applyResult{}, err
+		}
+		if affected > 0 {
+			return applyResult{kind: outcomeApplied}, nil
+		}
+		return applyResult{kind: outcomeNoop}, nil
+	}
+	// Miss refresh (missed_count >= 1): the listing was NOT seen this
+	// sweep — only the miss counter (and seq bookkeeping) may change.
+	// Prices, price_changed_at and confirmed_at stay exactly as they
+	// were (owner direction 2026-12-13).
+	if payload.MissedCount != nil && *payload.MissedCount > 0 {
+		res, err := tx.ExecContext(ctx, `
+			UPDATE listings SET missed_count=$3, last_seq=$4
+			WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $4`,
+			itemID, market, *payload.MissedCount, r.seq)
+		if err != nil {
+			return applyResult{}, err
+		}
+		affected, err := res.RowsAffected()
+		if err != nil {
+			return applyResult{}, err
+		}
+		if affected > 0 {
+			return applyResult{kind: outcomeApplied}, nil
+		}
+		return applyResult{kind: outcomeNoop}, nil
+	}
 	res, err := tx.ExecContext(ctx, `
 		UPDATE listings SET price_native=$3, currency=$4, price_usd_micro=$5, price_changed_at=$6,
-			confirmed_at=$7, last_seq=$8
-		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $8`,
-		itemID, market, payload.NewPriceNative, currency, priceUSD, payload.PriceChangedAt, r.ingestedAt, r.seq)
+			confirmed_at=$7, last_seq=$8, currency_2=$9, price_native_2=$10, price_usd_micro_2=$11,
+			missed_count = COALESCE($12, missed_count), is_stale=false
+		WHERE item_id=$1 AND market=$2 AND status=1 AND last_seq < $8 AND $6 >= price_changed_at`,
+		itemID, market, payload.NewPriceNative, currency, priceUSD, payload.PriceChangedAt, r.ingestedAt, r.seq,
+		currency2ID, nullableString(payload.PriceNative2), priceUSD2, missedAny(payload.MissedCount))
 	if err != nil {
 		return applyResult{}, err
 	}
@@ -773,7 +903,11 @@ func (p *Projector) applyListingRemoved(ctx context.Context, tx *sql.Tx, r pendi
 		return applyResult{}, &quarantineError{reason: reasonSlugPrefixMismatch}
 	}
 	if !found {
-		return applyResult{kind: outcomeUnknownItem}, nil
+		// Listing for an item the projector has not seen: never drop it
+		// silently (Dec-12 seed defect). Quarantine records the event
+		// for repair/rebuild; bundle loaders guarantee minted-first
+		// order, so this fires only on upstream ordering bugs.
+		return applyResult{}, &quarantineError{reason: reasonUnknownItem}
 	}
 	market, ok := marketIDs[payload.Market]
 	if !ok {

@@ -148,10 +148,15 @@ while true; do
   echo "run start shard=$SHARD at $(date -u +%FT%TZ)"
   listing_flag=""
   if [ "${BACKFILL_LISTING_ONLY:-0}" = "1" ] && [ -z "$floor_flag" ]; then listing_flag="--listing-only"; fi
+  prio_args=()
+  if [ -n "${BACKFILL_PRIORITY_COLLECTIONS:-}" ]; then
+    prio_args=(--priority-collections "$BACKFILL_PRIORITY_COLLECTIONS")
+  fi
   .venv/bin/python ops/run_backfill.py --live --session broker \
     --envelope-path "$ENVELOPE" --broker-url http://127.0.0.1:8091 \
     --journal-dir "$JOURNAL" --shard-index "$SHARD" --shard-count 2 \
-    --max-collections 3 --max-pages 100000 --max-probes 200000 $listing_flag $floor_flag \
+    --max-collections 3 --max-pages 100000 --max-probes 200000 --new-only \
+    $listing_flag $floor_flag "${prio_args[@]}" \
     --park-file "$PARK" --results-dir "$RESULTS" --output "$bundle" \
     > "$RESULTS/last-run.json" 2> "$RESULTS/last-run.err" &
   child=$!

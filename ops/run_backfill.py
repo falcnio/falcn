@@ -412,7 +412,8 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                        max_pages=10000, max_items=None, max_probes=1000000,
                        max_collections=None, shard_index=0, shard_count=1,
                        journal_dir=None, park_out=None, wall_now=None,
-                       listing_only=False, floor_only=False, stats_out=None):
+                       listing_only=False, floor_only=False, stats_out=None,
+                       replay_done=True, priority_collections=None):
     """Run steps 1-3 over this shard's catalog slice; return the bundle dict.
 
     catalog_collections: normalized catalog rows ({gift_id, title, ...}).
@@ -440,6 +441,20 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
         # resale stock first (availability_resale descending, catalog
         # order breaks ties); zero/unknown-stock collections never called.
         shard = sorted(shard, key=lambda c: -(c.get("availability_resale") or 0))
+    if priority_collections:
+        # Move matching collections (by exact gift_id or case-insensitive title)
+        # to the front of the shard in caller-specified priority order.
+        priorities = [p.strip().lower() for p in priority_collections if p and p.strip()]
+        if priorities:
+            rank = {p: idx for idx, p in enumerate(priorities)}
+            def _prio_key(c):
+                gid = (c.get("gift_id") or "").strip().lower()
+                title = (c.get("title") or "").strip().lower()
+                r = rank.get(gid)
+                if r is None:
+                    r = rank.get(title)
+                return (0, r) if r is not None else (1, 0)
+            shard = sorted(shard, key=_prio_key)
     positive_ids = [c.get("gift_id") for c in shard
                     if (c.get("availability_resale") or 0) > 0] if (listing_only or floor_only) else []
     floor_done_ids = set()
@@ -480,26 +495,33 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
         try:
             if journal is not None and journal.done is not None:
                 done = journal.done
-                journal_slugs = {g["slug"] for g in journal.gifts}
-                replay_sweep_complete = bool(
-                    journal.skipped_gifts == 0
-                    and journal.last_count is not None
-                    and len(journal_slugs) * 100 >= journal.last_count * 99)
-                collections_out.append({
-                    "gift_id": gift_id, "title": entry.get("title"),
-                    "issued": done.get("issued"), "total": done.get("total"),
-                    "slug_prefix": done.get("slug_prefix"),
-                    "sweep_complete": replay_sweep_complete,
-                    "floor_pass": False,
-                })
                 if stats_out is not None and journal.last_count is not None:
                     stats_out.setdefault("reported_counts", {})[gift_id] = journal.last_count
-                gifts_out.extend(journal.gifts)
-                listings_out.extend(journal.listings)
-                invalid_out.extend(journal.invalid)
-                skipped_total += journal.skipped_gifts
                 done_ids.add(gift_id)
                 if done.get("blocked"):
+                    complete = False
+                if replay_done:
+                    journal_slugs = {g["slug"] for g in journal.gifts}
+                    replay_sweep_complete = bool(
+                        journal.skipped_gifts == 0
+                        and journal.last_count is not None
+                        and len(journal_slugs) * 100 >= journal.last_count * 99)
+                    collections_out.append({
+                        "gift_id": gift_id, "title": entry.get("title"),
+                        "issued": done.get("issued"), "total": done.get("total"),
+                        "slug_prefix": done.get("slug_prefix"),
+                        "sweep_complete": replay_sweep_complete,
+                        "floor_pass": False,
+                    })
+                    gifts_out.extend(journal.gifts)
+                    listings_out.extend(journal.listings)
+                    invalid_out.extend(journal.invalid)
+                    skipped_total += journal.skipped_gifts
+                else:
+                    # Omitting previously completed collections keeps bundles
+                    # bounded to newly processed collections (no replay bloat);
+                    # bundle-level complete stays False because not all shard
+                    # collections are included in this delta bundle.
                     complete = False
                 journal.close()
                 continue
@@ -732,6 +754,11 @@ def build_parser():
     parser.add_argument("--floor-only", action="store_true",
                         help="Floor pass: one sort_by_price page per collection, "
                              "no journal, no probes, never complete")
+    parser.add_argument("--new-only", action="store_true",
+                        help="Do not replay journal-done collections into the output bundle "
+                             "(emits only newly processed collections to avoid repeated conflict replay)")
+    parser.add_argument("--priority-collections", default=None,
+                        help="Comma-separated collection titles or gift_ids to process first within this shard")
     parser.add_argument("--broker-url", default="http://127.0.0.1:8091")
     parser.add_argument("--subject-id", default=None,
                         help="Broker subject (default: read from envelope file)")
@@ -837,6 +864,7 @@ async def _live_main(args, environ):
     try:
         await source.connect()
         catalog = await source.catalog()
+        priority_list = [p.strip() for p in (args.priority_collections or "").split(",") if p.strip()]
         bundle = await run_backfill(
             source, catalog["collections"],
             page_size=args.page_size,
@@ -850,6 +878,8 @@ async def _live_main(args, environ):
             listing_only=bool(args.listing_only),
             floor_only=bool(args.floor_only),
             stats_out=stats_out,
+            replay_done=not bool(args.new_only),
+            priority_collections=priority_list or None,
         )
     finally:
         await source.aclose()

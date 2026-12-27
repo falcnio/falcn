@@ -42,6 +42,11 @@ type Collection struct {
 	// Issued is the observed issued supply. Nil is unavailable, never
 	// zero: the collection is skipped, not planned.
 	Issued *uint32
+	// Total is the observed total supply, carried for supply-diff callers
+	// (catalog.supply_changed needs both denominators). The planner never
+	// uses it as a denominator (plan 6.9: expected = Issued). Nil when
+	// unavailable.
+	Total *uint32
 	// PreviousIssued is the denominator at the previous planning pass.
 	// Nil means the baseline is unknown, so no increase is claimed and
 	// every gap is ordinary backfill.

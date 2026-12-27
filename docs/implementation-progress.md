@@ -5,6 +5,39 @@ Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
 
 ## Current checkpoint
 
+**2026-12-13 — Full-universe backfill wiring (ADR 0042), owner-directed
+Phase 0/1 completion pass.** Fixed the three audit defects that blocked
+the plan's "every issued gift 1..end" requirement: (1) supply
+denominators now flow end-to-end (adapter `issued/total` on every gift
+object → `catalog.supply_changed` → projected `collections.issued/total`
+→ real `/v1/coverage` denominators and planner input; previously dropped
+in `normalize_gift`); (2) custody is presence-derived without identity
+values (`burned/hosted/on_chain/in_telegram` from burned flag,
+`gift_address`, host presence) through `sources.Gift` →
+`item.minted` payload → projector `items.state` (legacy fallback
+documented; `market_escrow` never Telegram-derived); (3) discovery
+order enforced by construction — new `ops/run_backfill.py` (catalog →
+resale sweep to exhaustion retaining gift objects → gap probing
+1..issued with observed slug prefixes, shared 1 rps bucket,
+slug-invalid recorded as absent facts) emits one closed bundle, and
+`scheduler -mode bundle` converts it in
+collection/supply → minted → listing-diff order, failing closed on any
+listing without its gift (the projector unknown-item loss path) and
+never emitting removals from partial bundles (partial-dump defect).
+Projector `listing.created` now updates price on newer seq instead of
+freezing first-seen prices (337-mismatch defect). Gateway item/listing
+details carry plan §13.5 `freshness` + `is_stale` (libs/freshness,
+targets 60s/15s). Burned gifts project as known `state=burned` items.
+Verified 2026-12-13: `go vet ./...`, `go test -count=1 ./...` (all
+packages), pinned-venv Python contract suite 274 tests OK (1 skipped),
+`govulncheck` clean, scheduler bundle-mode CLI smoke (4 events in
+order). **Not claimed:** no live backfill has been run (needs the
+operator's authorized session — see `ops/runbooks/backfill.md`), so
+top-5 100% coverage, Phase 1 exit, and the Phase 0 external gates
+(counsel/trademark/partners/sized-hardware load certification) remain
+open exactly as the assessment addendum lists them. Existing projected
+rows keep first-seen state/price until bundle re-emission/rebuild.
+
 **Current delivery direction — owner-approved MVP scope, 2026-12-12:**
 long-running backfill/load certification is deferred from the critical
 path; build the gift-browsing user flow with existing data and APIs.
@@ -2411,3 +2444,45 @@ See the [decision records](decisions/0001-foundation.md).
   the previous container and source for rollback. The database, gateway,
   ingestion and tunnel configuration were unchanged.
 - [Deployment evidence and limitations](verification/2026-12-12-web-mvp-browse.md#test-deployment).
+
+## Read-only monitor/backfill status checkpoint — 2026-12-14
+
+- Owner requested an independent check of the quoted one-hour monitor.
+  Reread plan sections 6.2.3–6.2.4, 13 and 17; no implementation, deployment,
+  configuration or database changes. The monitor completed at 04:48:45 UTC
+  (09:48:45 Asia/Tashkent), samples 0–12 present: +17,952 items and +31,232
+  logged listings; final sequence/checkpoint 1,129,379, unknown-item
+  quarantine zero, shard-1 rolling-hour flood counter two.
+- At the 05:50:21 UTC database snapshot: 567,148 items, 557,822 distinct
+  actively listed items, 86 with inactive listings only, 9,240 with no
+  listing row; sequence/checkpoint 1,171,521, all quarantine and committed
+  projector backlog zero. Both campaign summaries remain incomplete and
+  both workers are applying pending bundles; repeated snapshot fallback
+  and event conflicts are observed, not fixed or certified safe here.
+- Anonymous public `/v1/...` reads return 404 HTML, but the bounded
+  `/backend/v1/items` web proxy returns 200 JSON without a client API key.
+  The public coverage page still shows a December 12 timestamp and
+  unavailable denominators. Neither internet isolation of all API data
+  nor full coverage/freshness is claimed.
+- [Evidence and limitations](verification/2026-12-14-monitor-1h-status.md),
+  including historical gap-classification query timeouts. No code/storage
+  changes; application test suites not rerun for this read-only check.
+
+## Owner-authorized temporary web containment — 2026-12-14
+
+- Browser use of `/backend` confirmed. Stopped only `lochin-web` at
+  05:57:47 UTC (10:57:47 Asia/Tashkent), retaining the container. Anonymous
+  external home/coverage/backend items/backend media/direct-status probes
+  all return 502. Gateway, tunnel, stores, workers and other hosts were
+  not changed; worker/projector PIDs remain identical and active.
+- Retained web/gateway logs do not contain HTTP access events; the three
+  backend tunnel error lines match our post-closure probes. Unknown
+  visitors' request count is unavailable, not assumed zero.
+- Current bundles each have a failed snapshot invocation and a running
+  fallback invocation (two scheduler invocations, wrapper retry count 0).
+  Completed historical sink reports record conflicts on `item.minted`
+  and `listing.created`; exact occurrence totals and counting limits are
+  in [the audit](verification/2026-12-14-web-containment-and-apply-audit.md).
+- A read-only observer is waiting for both original pending bundles to
+  finish before a distinct-item no-listing recount. That recount is
+  pending; no retry/conflict/scheduler code or configuration was changed.

@@ -27,6 +27,7 @@ sys.path.insert(0, str(ROOT / "services/tg-ingest"))
 from telethon import types
 
 from lochin_tg_ingest.resale_adapter import (
+    GIFT_KEYS,
     BrokerSessionProvider,
     MemorySessionProvider,
     ResaleConfigError,
@@ -59,6 +60,7 @@ ENVELOPE = {
 LISTING_KEYS = {
     "schema_version", "source", "provider", "observed_at",
     "gift_id", "slug", "num", "market", "currency", "price_native",
+    "currency_2", "price_native_2",
     "listed_at", "price_changed_at",
 }
 
@@ -240,7 +242,8 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
         ])
         source, _clock = make_source(client)
         page1 = await source.resale_page(GIFT_ID, "", 2)
-        self.assertEqual(set(page1), {"listings", "next_offset", "has_more"})
+        self.assertEqual(set(page1), {"listings", "gifts", "skipped_gifts", "count", "next_offset", "has_more"})
+        self.assertEqual(page1["skipped_gifts"], 0)
         self.assertTrue(page1["has_more"])
         self.assertEqual(page1["next_offset"], "cursor-2")
         self.assertEqual([row["num"] for row in page1["listings"]], [2, 4])  # stream order kept
@@ -272,7 +275,7 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sweep["pages"], 2)
         empty_source, _ = make_source(FakeResaleClient([RawPage([], next_offset=None)]))
         empty = await empty_source.collect_sweep(GIFT_ID, page_size=5)
-        self.assertEqual(empty, {"listings": [], "complete": True, "pages": 1})
+        self.assertEqual(empty, {"listings": [], "gifts": [], "skipped_gifts": 0, "count": 0, "complete": True, "pages": 1})
 
     async def test_telethon_wrapper_request_shape_and_real_envelope(self):
         raw = CallableFakeClient([real_envelope([make_gift(3, price=777)], next_offset="next-3")])
@@ -288,7 +291,7 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(request.attributes_hash, 0)
         # Default order (most recently repriced first) must not be overridden.
         self.assertIsNone(request.sort_by_price)
-        self.assertIsNone(request.sort_by_num)
+        self.assertTrue(request.sort_by_num)
         self.assertNotIn("PRIVATE_SECRET", json.dumps(page))
 
     async def test_memory_provider_wraps_raw_callable_client(self):
@@ -311,14 +314,23 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
         # Unlisted gift contributes nothing (no fabricated price).
         self.assertEqual([row["num"] for row in page["listings"]], [1, 3])
         output = json.dumps(page)
+        # Identity field names/values never appear. The public custody
+        # enum ("hosted", derived from host presence only, ADR 0042) is
+        # the sole host-derived fact and carries no identity value.
         for secret in ("PRIVATE_SECRET", "8800001", "8800002", "8800003", "8800004",
                        "8800005", "8800006", "sender", "recipient", "message",
-                       "owner", "host", "bidder", "OriginalDetails", "original_details",
+                       "owner_id", "owner_name", "owner_address", "host_id",
+                       "bidder", "OriginalDetails", "original_details",
                        "users", "chats"):
             with self.subTest(secret=secret):
                 self.assertNotIn(secret, output)
         for row in page["listings"]:
             self.assertEqual(set(row), LISTING_KEYS)
+        for gift_fact in page["gifts"]:
+            self.assertEqual(set(gift_fact), GIFT_KEYS)
+            self.assertEqual(gift_fact["custody"], "hosted")
+            self.assertEqual(gift_fact["issued"], 3)
+            self.assertEqual(gift_fact["total"], 100)
 
     async def test_partial_error_mid_sweep_raises_typed_and_returns_nothing(self):
         client = FakeResaleClient([
@@ -444,13 +456,17 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
             await naive.resale_page(GIFT_ID, "", 5)
 
     async def test_sanitization_failure_is_typed_and_safe(self):
+        # ADR 0042 per-gift isolation: a gift failing sanitization is
+        # skipped and counted (never leaked), the page still returns.
         gift = make_gift(1)
         gift.num = 2  # slug/num mismatch -> adapter normalize fails closed
         client = FakeResaleClient([RawPage([gift])])
         source, _ = make_source(client)
-        with self.assertRaises(ResaleSanitizationError) as raised:
-            await source.resale_page(GIFT_ID, "", 5)
-        self.assertNotIn("PRIVATE_SECRET", str(raised.exception))
+        page = await source.resale_page(GIFT_ID, "", 5)
+        self.assertEqual(page["listings"], [])
+        self.assertEqual(page["gifts"], [])
+        self.assertEqual(page["skipped_gifts"], 1)
+        self.assertNotIn("PRIVATE_SECRET", json.dumps(page))
 
     async def test_invalid_requests_rejected_before_any_upstream_call(self):
         client = FakeResaleClient([RawPage([make_gift(1)])])

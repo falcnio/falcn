@@ -55,6 +55,21 @@ type Result struct {
 	Pages    int
 }
 
+// sameListingPrice mirrors listingdiff.samePrice locally (no import cycle
+// needed): primary and secondary prices must both match to count unchanged.
+func sameListingPrice(a, b sources.Listing) bool {
+	if a.Currency != b.Currency || a.PriceNative != b.PriceNative {
+		return false
+	}
+	if (a.Currency2 == nil) != (b.Currency2 == nil) {
+		return false
+	}
+	if a.Currency2 != nil && (*a.Currency2 != *b.Currency2 || a.PriceNative2 == nil || b.PriceNative2 == nil || *a.PriceNative2 != *b.PriceNative2) {
+		return false
+	}
+	return true
+}
+
 func positiveGiftID(value string) bool {
 	n, err := strconv.ParseInt(value, 10, 64)
 	return err == nil && n > 0 && strconv.FormatInt(n, 10) == value
@@ -109,8 +124,7 @@ func Sweep(ctx context.Context, src Source, giftID string, previous []sources.Li
 			if l.GiftID != giftID || l.Market != "telegram" {
 				return Result{}, ErrInvalid
 			}
-			if before, ok := prevByKey[l.Slug+"\x00"+l.Market]; ok &&
-				before.Currency == l.Currency && before.PriceNative == l.PriceNative {
+			if before, ok := prevByKey[l.Slug+"\x00"+l.Market]; ok && sameListingPrice(before, l) {
 				run++
 			} else {
 				run = 0

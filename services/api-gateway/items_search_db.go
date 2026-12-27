@@ -538,7 +538,7 @@ func (s *DBItemSource) facetFloors(ctx context.Context, querier dbQuerier, baseF
 			JOIN attributes pa ON pa.attr_id=i.pattern_id
 			JOIN attributes ba ON ba.attr_id=i.backdrop_id
 			JOIN collections c ON c.gift_id=i.gift_id
-			JOIN listings l ON l.item_id=i.item_id AND l.status=1
+			JOIN listings l ON l.item_id=i.item_id AND l.status=1 AND NOT l.is_stale
 			WHERE ` + where + `) ranked WHERE rn=1 ORDER BY value, currency`
 	case "collection":
 		query = `SELECT value, market, currency, price_text FROM (
@@ -549,7 +549,7 @@ func (s *DBItemSource) facetFloors(ctx context.Context, querier dbQuerier, baseF
 			JOIN attributes pa ON pa.attr_id=i.pattern_id
 			JOIN attributes ba ON ba.attr_id=i.backdrop_id
 			JOIN collections c ON c.gift_id=i.gift_id
-			JOIN listings l ON l.item_id=i.item_id AND l.status=1
+			JOIN listings l ON l.item_id=i.item_id AND l.status=1 AND NOT l.is_stale
 			WHERE ` + where + `) ranked WHERE rn=1 ORDER BY value, currency`
 	case "market":
 		query = `SELECT value, market, currency, price_text FROM (
@@ -560,7 +560,7 @@ func (s *DBItemSource) facetFloors(ctx context.Context, querier dbQuerier, baseF
 			JOIN attributes pa ON pa.attr_id=i.pattern_id
 			JOIN attributes ba ON ba.attr_id=i.backdrop_id
 			JOIN collections c ON c.gift_id=i.gift_id
-			JOIN listings l ON l.item_id=i.item_id AND l.status=1
+			JOIN listings l ON l.item_id=i.item_id AND l.status=1 AND NOT l.is_stale
 			WHERE ` + where + `) ranked WHERE rn=1 ORDER BY value, currency`
 		// market value naming handled below via market id in value column alias
 		query = strings.Replace(query, "SELECT value, market,", "SELECT value_market AS value, market,", 1)

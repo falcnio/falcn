@@ -123,8 +123,20 @@ func TestItemMinted(t *testing.T) {
 	}
 	burned := gift
 	burned.Burned = true
-	if _, err := ItemMinted(burned, events.OriginCraft, testNow); !errors.Is(err, ErrUnsupported) {
-		t.Fatalf("burned-as-minted err=%v, want ErrUnsupported", err)
+	burned.Custody = sources.CustodyBurned
+	burnedEvent, err := ItemMinted(burned, events.OriginCraft, testNow)
+	if err != nil {
+		t.Fatalf("burned gift must project as known-burned, got %v", err)
+	}
+	burnedPayload := decode[events.ItemMintedPayload](t, burnedEvent.Payload)
+	if !burnedPayload.Burned || burnedPayload.Custody != events.CustodyBurned {
+		t.Fatalf("burned payload flags lost: %+v", burnedPayload)
+	}
+	// Inconsistent custody/flag pairs fail closed at the DTO boundary.
+	bad := gift
+	bad.Custody = sources.CustodyOnChain // no NFT address
+	if _, err := ItemMinted(bad, events.OriginUpgrade, testNow); !errors.Is(err, sources.ErrInvalidObservation) {
+		t.Fatalf("on_chain without NFT err=%v, want ErrInvalidObservation", err)
 	}
 	if _, err := ItemMinted(gift, events.OriginUpgrade, observed.Add(-time.Second)); !errors.Is(err, sources.ErrInvalidObservation) {
 		t.Fatalf("future-dated gift observation err=%v", err)

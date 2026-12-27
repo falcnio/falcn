@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/lochin-app/lochin/libs/events"
+	"github.com/lochin-app/lochin/libs/freshness"
 	"github.com/lochin-app/lochin/libs/money"
 )
 
@@ -33,13 +34,33 @@ type CollectionDetail struct {
 	Floors        []ListingFloor `json:"floors"`
 }
 
+// Freshness targets (plan 13.1/13.5): Telegram-market listing changes
+// p95 <= 15s; hot item ownership <= 60s. Ages beyond 5x target are stale.
+// These label snapshot data honestly instead of presenting it as live.
+const (
+	itemFreshnessTarget    = 60 * time.Second
+	listingFreshnessTarget = 15 * time.Second
+)
+
+// assessFreshness classifies one observation time with libs/freshness.
+// Errors (future timestamps) degrade to an unavailable field, never fresh.
+func assessFreshness(now, observed time.Time, target time.Duration) *freshness.Field {
+	field, _ := freshness.Assess(now, observed, target, "projection", true)
+	return &field
+}
+
 // ListingDetail is one active listing. Price is exact money (minor units in
 // storage, decimal string on the wire); USD is never estimated here.
 type ListingDetail struct {
-	Market         string       `json:"market"`
-	Price          money.Amount `json:"price"`
-	ListedAt       time.Time    `json:"listed_at"`
-	PriceChangedAt time.Time    `json:"price_changed_at"`
+	Market string       `json:"market"`
+	Price  money.Amount `json:"price"`
+	// Price2 is the second observed price of the same listing
+	// (dual-currency Telegram listings); nil for single-currency.
+	Price2         *money.Amount    `json:"price_2"`
+	ListedAt       time.Time        `json:"listed_at"`
+	PriceChangedAt time.Time        `json:"price_changed_at"`
+	Freshness      *freshness.Field `json:"freshness,omitempty"`
+	IsStale        bool             `json:"is_stale"`
 }
 
 // ListingFloor is the cheapest active listing for one currency basis.
@@ -117,6 +138,7 @@ type ItemDetail struct {
 	Seq           uint64           `json:"seq"`
 	CheckedAt     time.Time        `json:"checked_at"`
 	UpdatedAt     time.Time        `json:"updated_at"`
+	Freshness     *freshness.Field `json:"freshness,omitempty"`
 }
 
 type ItemSummary struct {

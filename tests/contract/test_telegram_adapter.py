@@ -109,6 +109,23 @@ class TelegramAdapterTests(unittest.TestCase):
         self.assertIsNone(value["collections"][0]["total"])
         self.validate("Catalog", value)
 
+    def test_catalog_resale_facts_flow_when_present_and_stay_null_when_absent(self):
+        catalog, _gift = sdk_objects()
+        row = self.adapter.normalize_catalog(
+            self.adapter.sanitize_catalog(catalog), OBSERVED)["collections"][0]
+        self.assertEqual(row["availability_resale"], 1)  # sdk_objects fixture value
+        self.assertIsNone(row["resell_min_stars"])
+        catalog.gifts[0].availability_resale = 900
+        catalog.gifts[0].resell_min_stars = 140000
+        wire = self.adapter.sanitize_catalog(catalog)
+        row = self.adapter.normalize_catalog(wire, OBSERVED)["collections"][0]
+        self.assertEqual(row["availability_resale"], 900)
+        self.assertEqual(row["resell_min_stars"], 140000)
+        self.validate("Catalog", {"schema_version": 1, "source": "telegram",
+                                   "provider": "telegram", "observed_at": OBSERVED,
+                                   "hash": "-1", "not_modified": False,
+                                   "collections": [row]})
+
     def test_required_constructor_and_attribute_changes_fail_closed(self):
         for mutation in ("id", "missing", "duplicate", "unknown", "rarity", "color"):
             with self.subTest(mutation=mutation):
@@ -146,9 +163,25 @@ class TelegramAdapterTests(unittest.TestCase):
         wires = self.adapter.sanitize_listing(gift)
         value = self.adapter.normalize_listing(wires[0], OBSERVED)
         self.assertEqual((value["currency"], value["price_native"]), ("GRAM", "1250000000000"))
+        self.assertEqual((value["currency_2"], value["price_native_2"]), (None, None))
+        # Dual-currency: ONE listing, Stars primary by default, TON
+        # primary when resale_ton_only; entry order does not matter.
+        gift.resale_ton_only = None
+        gift.resell_amount = [types.StarsTonAmount(amount=5000000000),
+                              types.StarsAmount(amount=140000, nanos=0)]
+        value = self.adapter.normalize_listing(
+            self.adapter.sanitize_listing(gift)[0], OBSERVED)
+        self.assertEqual((value["currency"], value["price_native"]), ("STARS", "140000"))
+        self.assertEqual((value["currency_2"], value["price_native_2"]), ("GRAM", "5000000000"))
+        gift.resale_ton_only = True
+        value = self.adapter.normalize_listing(
+            self.adapter.sanitize_listing(gift)[0], OBSERVED)
+        self.assertEqual((value["currency"], value["price_native"]), ("GRAM", "5000000000"))
+        self.assertEqual((value["currency_2"], value["price_native_2"]), ("STARS", "140000"))
+        gift.resale_ton_only = None
         # Fail-closed variants.
         for amounts in ([types.StarsAmount(amount=1, nanos=5)], [types.StarsAmount(amount=0, nanos=0)],
-                        [types.StarsAmount(amount=1, nanos=0), types.StarsTonAmount(amount=1)],
+                        [types.StarsAmount(amount=1, nanos=0), types.StarsAmount(amount=2, nanos=0)],
                         [types.StarsTonAmount(amount=0)], ["PRIVATE_SECRET"]):
             gift.resell_amount = amounts
             with self.subTest(amounts=type(amounts[0]).__name__):

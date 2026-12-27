@@ -93,7 +93,19 @@ def replay(bundle, adapter):
             value = values.normalize(wire, record["observed_at"])
             if (value["gift_id"], value["slug"]) != (resale_identity[1], resale_identity[2]):
                 raise AdapterError()
-        if record["observation"] != value:
+        stored = record["observation"]
+        if stored != value:
+            # Legacy recorded observations predate later fields
+            # (custody/issued/total, availability_resale/resell_min_stars):
+            # compare on the stored key set instead of rewriting evidence.
+            def _strip_to_stored(s, v):
+                if isinstance(s, dict) and isinstance(v, dict):
+                    return {k: _strip_to_stored(s[k], item) for k, item in v.items() if k in s}
+                if isinstance(s, list) and isinstance(v, list) and len(s) == len(v):
+                    return [_strip_to_stored(a, b) for a, b in zip(s, v)]
+                return v
+            value = _strip_to_stored(stored, value)
+        if stored != value:
             raise AdapterError()
         observations.append(value)
     return observations

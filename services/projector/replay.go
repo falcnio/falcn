@@ -253,12 +253,13 @@ func LoadPlan(paths []string, opts ReplayOptions) (Plan, error) {
 				origin = events.OriginCraft
 			}
 			event, err := normalize.ItemMinted(item.gift, origin, plan.Now)
-			if errors.Is(err, normalize.ErrUnsupported) {
-				plan.BurnedGifts++
-				continue
-			}
 			if err != nil {
 				return Plan{}, fmt.Errorf("replay: %s: item.minted: %w", item.file, err)
+			}
+			if item.gift.Burned {
+				// Burned gifts project as known items in state=burned
+				// (ADR 0042), so their minted event is planned, counted.
+				plan.BurnedGifts++
 			}
 			if !item.gift.Crafted {
 				plan.MintOriginAssumed++

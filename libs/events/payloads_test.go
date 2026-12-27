@@ -99,6 +99,26 @@ func TestListingPayloadRules(t *testing.T) {
 	if changed.Validate() != nil {
 		t.Fatal("valid price-changed with null old price rejected")
 	}
+	// Dual-currency secondary pair: valid distinct pair passes; same
+	// currency or unpaired fields fail.
+	dual := created
+	dual.Currency = "STARS"
+	dual.PriceNative = "140000"
+	starsSecond, tonPrice := "GRAM", "5000000000"
+	dual.Currency2, dual.PriceNative2 = &starsSecond, &tonPrice
+	if dual.Validate() != nil {
+		t.Fatal("valid dual-currency listing-created rejected")
+	}
+	badDual := dual
+	badDual.Currency2 = &dual.Currency
+	if badDual.Validate() == nil {
+		t.Fatal("secondary currency equal to primary accepted")
+	}
+	badDual = dual
+	badDual.PriceNative2 = nil
+	if badDual.Validate() == nil {
+		t.Fatal("unpaired secondary price accepted")
+	}
 	removed := ListingRemovedPayload{GiftID: created.GiftID, Slug: created.Slug, Num: 1, Market: "mrkt", Reason: ListingRemovedDelisted}
 	if removed.Validate() != nil {
 		t.Fatal("valid removed with null last price rejected")

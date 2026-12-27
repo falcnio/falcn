@@ -141,10 +141,17 @@ class Adapter:
         for gift in gifts:
             constructor_id = self.expect(gift, "starGift")
             total, remaining = field(gift, "availability_total"), field(gift, "availability_remains")
+            # Resale stock facts (flags.4?long, absent = None): used only
+            # to order/skip the listing-only backfill queue. None stays
+            # unavailable, never rewritten to zero here.
+            resale = getattr(gift, "availability_resale", None)
+            resale_min = getattr(gift, "resell_min_stars", None)
             rows.append({"constructor_id": constructor_id, "id": identifier(field(gift, "id")),
                          "title": text(field(gift, "title"), nullable=True),
                          "availability_total": None if total is None else integer(total),
-                         "availability_remains": None if remaining is None else integer(remaining)})
+                         "availability_remains": None if remaining is None else integer(remaining),
+                         "availability_resale": None if resale is None else integer(resale, 0, (1 << 63) - 1),
+                         "resell_min_stars": None if resale_min is None else integer(resale_min, 0, (1 << 63) - 1)})
         wire = {"kind": "catalog", "constructor_id": root_id,
                 "hash": str(integer(field(obj, "hash"), -(1 << 31), MAX_INT)), "gifts": rows}
         self.normalize_catalog(wire, "2000-01-01T00:00:00Z")
@@ -175,13 +182,27 @@ class Adapter:
                 self.expect(document, "document")
                 item["document_id"] = identifier(field(document, "id"))
             selected.append(item)
+        # Custody is derived from field *presence* only (plan 3.2): the
+        # burned flag, gift_address (exported NFT) and host_id (wallet-owned
+        # gift shown on a profile). Identity values themselves (owner_id,
+        # owner_name, owner_address, host_id, released_by) are never read
+        # into the wire, so no peer/wallet identity can leak through it.
+        gift_address = field(obj, "gift_address")
+        burned = flag(field(obj, "burned"))
+        if burned:
+            custody = "burned"
+        elif gift_address is not None:
+            custody = "hosted" if getattr(obj, "host_id", None) is not None else "on_chain"
+        else:
+            custody = "in_telegram"
         wire = {"kind": "gift", "constructor_id": constructor_id, "id": identifier(field(obj, "id")),
                 "gift_id": identifier(field(obj, "gift_id")), "title": text(field(obj, "title")),
                 "slug": field(obj, "slug"), "num": integer(field(obj, "num"), 1),
                 "availability_issued": integer(field(obj, "availability_issued")),
                 "availability_total": integer(field(obj, "availability_total")),
-                "gift_address": field(obj, "gift_address"), "attributes": selected,
-                "crafted": flag(field(obj, "crafted")), "burned": flag(field(obj, "burned"))}
+                "gift_address": gift_address, "attributes": selected,
+                "crafted": flag(field(obj, "crafted")), "burned": burned,
+                "custody": custody}
         self.normalize_gift(wire, "2000-01-01T00:00:00Z")
         return wire
 
@@ -192,7 +213,13 @@ class Adapter:
             raise AdapterError()
         rows, seen = [], set()
         for gift in wire["gifts"]:
-            closed(gift, "constructor_id id title availability_total availability_remains")
+            # Legacy recorded wires predate resale facts: accept the
+            # closed set without them (values stay None/unavailable).
+            if isinstance(gift, dict) and "availability_resale" not in gift and "resell_min_stars" not in gift:
+                closed(gift, "constructor_id id title availability_total availability_remains")
+                gift = {**gift, "availability_resale": None, "resell_min_stars": None}
+            else:
+                closed(gift, "constructor_id id title availability_total availability_remains availability_resale resell_min_stars")
             self.check_id(gift["constructor_id"], "starGift")
             gift_id = decimal_id(gift["id"])
             if gift_id in seen:
@@ -205,18 +232,43 @@ class Adapter:
                 integer(remaining)
             if total is not None and remaining is not None and remaining > total:
                 raise AdapterError()
+            resale, resale_min = gift["availability_resale"], gift["resell_min_stars"]
+            if resale is not None:
+                integer(resale, 0, (1 << 63) - 1)
+            if resale_min is not None:
+                integer(resale_min, 0, (1 << 63) - 1)
             rows.append({"gift_id": gift_id, "title": text(gift["title"], nullable=True),
-                         "issued": None, "total": total})
+                         "issued": None, "total": total,
+                         "availability_resale": resale, "resell_min_stars": resale_min})
         return {**meta(observed_at), "hash": wire["hash"], "not_modified": False, "collections": rows}
 
     def normalize_gift(self, wire, observed_at):
-        closed(wire, "kind constructor_id id gift_id title slug num availability_issued availability_total gift_address attributes crafted burned")
+        # Legacy recorded wires predate custody: accept the closed set
+        # without it and derive below from burned/gift_address presence
+        # (hosted is indistinguishable there and degrades to on_chain).
+        if isinstance(wire, dict) and "custody" not in wire:
+            closed(wire, "kind constructor_id id gift_id title slug num availability_issued availability_total gift_address attributes crafted burned")
+            wire = {**wire, "custody": "burned" if wire.get("burned") is True else (
+                "on_chain" if wire.get("gift_address") is not None else "in_telegram")}
+        else:
+            closed(wire, "kind constructor_id id gift_id title slug num availability_issued availability_total gift_address attributes crafted burned custody")
         self.check_id(wire["constructor_id"], "starGiftUnique")
         decimal_id(wire["id"])
         text(wire["title"])
         num = integer(wire["num"], 1)
         slug = wire["slug"]
         if wire["kind"] != "gift" or not isinstance(slug, str) or len(slug) > 256 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*", slug) or slug.rsplit("-", 1)[1] != str(num) or integer(wire["availability_issued"]) > integer(wire["availability_total"]) or type(wire["crafted"]) is not bool or type(wire["burned"]) is not bool:
+            raise AdapterError()
+        # Custody must agree with the burned flag and gift_address presence
+        # it was derived from; an inconsistent wire fails closed here too.
+        custody = wire["custody"]
+        if custody not in ("in_telegram", "hosted", "on_chain", "burned"):
+            raise AdapterError()
+        if wire["burned"] != (custody == "burned"):
+            raise AdapterError()
+        if custody in ("hosted", "on_chain") and wire["gift_address"] is None:
+            raise AdapterError()
+        if custody == "in_telegram" and wire["gift_address"] is not None:
             raise AdapterError()
         if not isinstance(wire["attributes"], list) or len(wire["attributes"]) != 3:
             raise AdapterError()
@@ -253,18 +305,28 @@ class Adapter:
             else:
                 result["document_id"] = decimal_id(item["document_id"])
             attributes[kind] = result
+        # issued/total are the collection supply denominator carried by every
+        # unique-gift object (plan 6.9): previously dropped here, which left
+        # /v1/coverage denominators null forever. They stay explicit ints.
         return {**meta(observed_at), "gift_id": decimal_id(wire["gift_id"]), "slug": slug, "num": num,
                 "nft_address": raw_address(wire["gift_address"]), "attributes": attributes,
-                "crafted": wire["crafted"], "burned": wire["burned"]}
+                "crafted": wire["crafted"], "burned": wire["burned"], "custody": custody,
+                "issued": integer(wire["availability_issued"]),
+                "total": integer(wire["availability_total"])}
 
     def sanitize_listing(self, obj):
         """Extract resale price facts from a starGiftUnique object.
 
         Returns [] when the gift carries no resell_amount (not listed), or a
-        single-element wire list. Currency is determined by the amount
-        constructor type: starsAmount -> STARS (whole stars only; fractional
-        nanostars fail closed), starsTonAmount -> GRAM (nano-GRAM integer).
-        Multi-entry vectors fail closed rather than guessing an order.
+        single-element wire list describing ONE listing. A two-entry
+        resell_amount (Stars + TON) is still one listing priced in both
+        currencies: the primary price is TON when resale_ton_only,
+        otherwise STARS when present (else the only entry); the other
+        observed price rides along as currency_2/price_native_2.
+        Amounts stay exact integers (Stars whole units — fractional
+        nanostars fail closed; TON in nanotons). Duplicate-currency
+        entries, >2 entries, unknown amount constructors and a
+        resale_ton_only gift without a TON entry fail closed.
         Listed/changed times are not observable on the object; the
         normalize stage stamps them with observation time (first-seen
         semantics), never an invented listing creation time.
@@ -275,35 +337,58 @@ class Adapter:
         amounts = field(obj, "resell_amount")
         if amounts is None:
             return []
-        if not isinstance(amounts, list) or len(amounts) != 1:
+        if not isinstance(amounts, list) or not 1 <= len(amounts) <= 2:
             raise AdapterError()
-        entry = amounts[0]
-        entry_name = type(entry).__name__
-        if entry_name == "StarsAmount":
-            amount_id = self.expect(entry, "starsAmount")
-            amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
-            nanos = integer(field(entry, "nanos"), -999_999_999, 999_999_999)
-            if nanos != 0 or amount < 1:
+        parsed = {}
+        constructor_ids = {}
+        for entry in amounts:
+            entry_name = type(entry).__name__
+            if entry_name == "StarsAmount":
+                constructor_ids["STARS"] = self.expect(entry, "starsAmount")
+                amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
+                nanos = integer(field(entry, "nanos"), -999_999_999, 999_999_999)
+                if nanos != 0 or amount < 1:
+                    raise AdapterError()
+                currency, price = "STARS", str(amount)
+            elif entry_name == "StarsTonAmount":
+                constructor_ids["GRAM"] = self.expect(entry, "starsTonAmount")
+                amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
+                if amount < 1:
+                    raise AdapterError()
+                currency, price = "GRAM", str(amount)
+            else:
                 raise AdapterError()
-            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
-                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
-                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
-                    "currency": "STARS", "price_native": str(amount)}
-        elif entry_name == "StarsTonAmount":
-            amount_id = self.expect(entry, "starsTonAmount")
-            amount = integer(field(entry, "amount"), -(1 << 62), (1 << 62))
-            if amount < 1:
+            if currency in parsed:
                 raise AdapterError()
-            wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
-                    "amount_constructor_id": amount_id, "gift_id": gift_wire["gift_id"],
-                    "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
-                    "currency": "GRAM", "price_native": str(amount)}
+            parsed[currency] = price
+        ton_only = flag(getattr(obj, "resale_ton_only", None))
+        if ton_only:
+            if "GRAM" not in parsed:
+                raise AdapterError()
+            primary, secondary = "GRAM", "STARS"
+        elif "STARS" in parsed:
+            primary, secondary = "STARS", "GRAM"
         else:
-            raise AdapterError()
+            primary, secondary = "GRAM", "STARS"
+        wire = {"kind": "listing", "constructor_id": gift_wire["constructor_id"],
+                "amount_constructor_id": constructor_ids[primary],
+                "gift_id": gift_wire["gift_id"],
+                "slug": gift_wire["slug"], "num": gift_wire["num"], "market": "telegram",
+                "currency": primary, "price_native": parsed[primary],
+                "currency_2": secondary if secondary in parsed else None,
+                "price_native_2": parsed.get(secondary),
+                "amount_constructor_id_2": constructor_ids.get(secondary)}
         return [wire]
 
     def normalize_listing(self, wire, observed_at):
-        closed(wire, "kind constructor_id amount_constructor_id gift_id slug num market currency price_native")
+        # Legacy wires predate the secondary price: accept the closed set
+        # without currency_2/price_native_2/amount_constructor_id_2.
+        if isinstance(wire, dict) and "currency_2" not in wire:
+            closed(wire, "kind constructor_id amount_constructor_id gift_id slug num market currency price_native")
+            wire = {**wire, "currency_2": None, "price_native_2": None,
+                    "amount_constructor_id_2": None}
+        else:
+            closed(wire, "kind constructor_id amount_constructor_id gift_id slug num market currency price_native currency_2 price_native_2 amount_constructor_id_2")
         if wire["kind"] != "listing" or wire["market"] != "telegram":
             raise AdapterError()
         self.check_id(wire["constructor_id"], "starGiftUnique")
@@ -313,6 +398,20 @@ class Adapter:
             self.check_id(wire["amount_constructor_id"], "starsTonAmount")
         else:
             raise AdapterError()
+        currency_2, price_2 = wire["currency_2"], wire["price_native_2"]
+        if (currency_2 is None) != (price_2 is None):
+            raise AdapterError()
+        if currency_2 is not None:
+            if currency_2 == wire["currency"]:
+                raise AdapterError()
+            if currency_2 == "STARS":
+                self.check_id(wire["amount_constructor_id_2"], "starsAmount")
+            elif currency_2 == "GRAM":
+                self.check_id(wire["amount_constructor_id_2"], "starsTonAmount")
+            else:
+                raise AdapterError()
+            if not isinstance(price_2, str) or not re.fullmatch(r"[1-9][0-9]{0,37}", price_2):
+                raise AdapterError()
         num = integer(wire["num"], 1)
         slug = wire["slug"]
         if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*", slug) or slug.rsplit("-", 1)[1] != str(num):
@@ -323,4 +422,5 @@ class Adapter:
         observation = meta(observed_at)
         return {**observation, "gift_id": decimal_id(wire["gift_id"]), "slug": slug, "num": num,
                 "market": "telegram", "currency": wire["currency"], "price_native": price,
+                "currency_2": currency_2, "price_native_2": price_2,
                 "listed_at": observed_at, "price_changed_at": observed_at}

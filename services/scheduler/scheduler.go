@@ -105,6 +105,7 @@ type fileCollection struct {
 	GiftID         string   `json:"gift_id"`
 	SlugPrefix     *string  `json:"slug_prefix"`
 	Issued         *uint32  `json:"issued"`
+	Total          *uint32  `json:"total"`
 	PreviousIssued *uint32  `json:"previous_issued"`
 	KnownNums      []uint32 `json:"known_nums"`
 }
@@ -145,7 +146,7 @@ func LoadFileSnapshot(data []byte) (StaticSnapshot, error) {
 	}
 	for _, c := range wire.Collections {
 		snap.Collections = append(snap.Collections, completeness.Collection{
-			GiftID: c.GiftID, SlugPrefix: c.SlugPrefix, Issued: c.Issued,
+			GiftID: c.GiftID, SlugPrefix: c.SlugPrefix, Issued: c.Issued, Total: c.Total,
 			PreviousIssued: c.PreviousIssued, KnownNums: c.KnownNums,
 		})
 	}

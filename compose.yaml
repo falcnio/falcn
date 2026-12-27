@@ -16,6 +16,7 @@ services:
       # only for the workers-profile setup (ops/runbooks/phase1-workers.md).
       LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
       LOCHIN_ALLOW_INSECURE_NO_AUTH: "${LOCHIN_ALLOW_INSECURE_NO_AUTH:-}"
+      LOCHIN_API_KEYS: "${LOCHIN_API_KEYS:-}"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

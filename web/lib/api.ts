@@ -16,6 +16,8 @@ export type Coverage = components["schemas"]["Coverage"];
 export type MediaHotlink = components["schemas"]["MediaHotlink"];
 export type MediaResolveResult = components["schemas"]["MediaResolveResult"];
 export type HistoryPage = components["schemas"]["HistoryPage"];
+export type NameDetail = components["schemas"]["NameDetail"];
+export type NamePage = components["schemas"]["NamePage"];
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -114,4 +116,20 @@ export function getItemHistory(slug: string): Promise<ApiResult<HistoryPage>> {
   return getJSON<HistoryPage>(`/v1/items/${encodeURIComponent(slug)}/history?limit=20`, [
     `item:${slug}`,
   ]);
+}
+
+export function getNames(
+  kind: "username" | "number",
+  opts: { state?: string; limit?: number; cursor?: string } = {},
+): Promise<ApiResult<NamePage>> {
+  const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
+  const q = new URLSearchParams({ limit: String(opts.limit ?? 50) });
+  if (opts.state) q.set("state", opts.state);
+  if (opts.cursor) q.set("cursor", opts.cursor);
+  return getJSON<NamePage>(`${path}?${q}`, [`names:${kind}`]);
+}
+
+export function getName(kind: "username" | "number", value: string): Promise<ApiResult<NameDetail>> {
+  const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
+  return getJSON<NameDetail>(`${path}/${encodeURIComponent(value)}`, [`name:${kind}:${value}`]);
 }

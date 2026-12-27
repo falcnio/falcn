@@ -20,6 +20,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </Link>
           <nav className="flex gap-4 text-sm" aria-label="Primary">
             <Link href="/">{t.collections}</Link>
+            <Link href="/usernames">{t.usernames}</Link>
+            <Link href="/numbers">{t.numbers}</Link>
             <Link href="/coverage">{t.coverage}</Link>
           </nav>
         </header>

@@ -1,0 +1,21 @@
+[Unit]
+Description=Lochin backfill worker shard %i (one Telegram account, 1 rps cap)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/lochin-testing
+EnvironmentFile=/home/ubuntu/lochin-testing/.env
+Environment=BACKFILL_SHARD=%i
+Environment=LOCHIN_BACKFILL_CONFIRM=1
+Environment=BACKFILL_LISTING_ONLY=1
+Environment=BACKFILL_FLOOR_EVERY=1200
+ExecStart=/bin/bash /home/ubuntu/lochin-testing/ops/backfill-worker.sh
+Restart=no
+StandardOutput=append:/home/ubuntu/lochin-backfill/worker%i.log
+StandardError=append:/home/ubuntu/lochin-backfill/worker%i.log
+
+[Install]
+WantedBy=multi-user.target

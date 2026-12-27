@@ -162,7 +162,7 @@ func (c *Catalog) UnmarshalJSON(data []byte) error {
 func (c *Collection) UnmarshalJSON(data []byte) error {
 	type plain Collection
 	var value plain
-	if DecodeObject(data, &value, []string{"gift_id", "title", "issued", "total"}, []string{"title", "issued", "total"}) != nil {
+	if DecodeObject(data, &value, []string{"gift_id", "title", "issued", "total"}, []string{"title", "issued", "total", "availability_resale", "resell_min_stars"}, "availability_resale", "resell_min_stars") != nil {
 		return ErrInvalidObservation
 	}
 	*c = Collection(value)
@@ -171,7 +171,9 @@ func (c *Collection) UnmarshalJSON(data []byte) error {
 func (g *Gift) UnmarshalJSON(data []byte) error {
 	type plain Gift
 	var value plain
-	if DecodeObject(data, &value, []string{"schema_version", "source", "provider", "observed_at", "gift_id", "slug", "num", "nft_address", "attributes", "crafted", "burned"}, []string{"nft_address"}) != nil {
+	// custody/issued/total are optional so pre-field recorded observations
+	// still decode; when present they must be non-null closed values.
+	if DecodeObject(data, &value, []string{"schema_version", "source", "provider", "observed_at", "gift_id", "slug", "num", "nft_address", "attributes", "crafted", "burned"}, []string{"nft_address"}, "custody", "issued", "total") != nil {
 		return ErrInvalidObservation
 	}
 	*g = Gift(value)

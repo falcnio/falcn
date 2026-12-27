@@ -11,6 +11,7 @@ import (
 
 	"github.com/lib/pq"
 
+	"github.com/lochin-app/lochin/libs/freshness"
 	"github.com/lochin-app/lochin/libs/money"
 )
 
@@ -18,7 +19,8 @@ import (
 // v0 backing store behind ItemSource; the Typesense adapter (ADR 0030
 // stopgap) implements the same interface later without handler changes.
 type DBItemSource struct {
-	db *sql.DB
+	db  *sql.DB
+	now func() time.Time
 }
 
 // queryTimeout bounds every projected-state DB path (item, search, names,
@@ -56,7 +58,14 @@ func NewDBItemSource(db *sql.DB) (*DBItemSource, error) {
 		return nil, errors.New("item source requires a database")
 	}
 	configurePool(db)
-	return &DBItemSource{db: db}, nil
+	return &DBItemSource{db: db, now: time.Now}, nil
+}
+
+func (s *DBItemSource) clock() time.Time {
+	if s != nil && s.now != nil {
+		return s.now().UTC()
+	}
+	return time.Now().UTC()
 }
 
 // checkpointReady reports whether a catalog-items projection checkpoint row
@@ -235,7 +244,7 @@ func (s *DBItemSource) batchCollectionListings(ctx context.Context, q dbQuerier,
 			SELECT i.gift_id AS gift_id, l.market AS market, l.currency AS currency, l.price_native::text AS price_text,
 				ROW_NUMBER() OVER (PARTITION BY i.gift_id, l.currency ORDER BY l.price_native ASC, l.market ASC) AS rn
 			FROM listings l JOIN items i ON i.item_id=l.item_id
-			WHERE i.gift_id = ANY($1) AND l.status=1
+			WHERE i.gift_id = ANY($1) AND l.status=1 AND NOT l.is_stale
 		) ranked WHERE rn=1 ORDER BY gift_id, currency`, pq.Array(giftIDs))
 	if err != nil {
 		return nil, nil, err
@@ -434,11 +443,14 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 		return ItemDetail{}, err
 	}
 	detail := scanned.detail
+	now := s.clock()
+	detail.Freshness = assessFreshness(now, detail.CheckedAt, itemFreshnessTarget)
 	if err := s.attachCollectionListings(ctx, scanned.giftID, &detail.Collection); err != nil {
 		return ItemDetail{}, err
 	}
 	listingRows, err := s.db.QueryContext(ctx, `
-		SELECT market, currency, price_native::text, listed_at, price_changed_at
+		SELECT market, currency, price_native::text, listed_at, price_changed_at, confirmed_at, is_stale,
+			currency_2, price_native_2::text
 		FROM listings WHERE item_id=$1 AND status=1 ORDER BY market ASC, price_native ASC`, scanned.itemID)
 	if err != nil {
 		return ItemDetail{}, err
@@ -447,15 +459,30 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 	for listingRows.Next() {
 		var market, currencyID int
 		var priceText string
-		var listedAt, changedAt time.Time
-		if err := listingRows.Scan(&market, &currencyID, &priceText, &listedAt, &changedAt); err != nil {
+		var listedAt, changedAt, confirmedAt time.Time
+		var dbStale bool
+		var currency2ID sql.NullInt64
+		var price2Text sql.NullString
+		if err := listingRows.Scan(&market, &currencyID, &priceText, &listedAt, &changedAt, &confirmedAt, &dbStale, &currency2ID, &price2Text); err != nil {
 			return ItemDetail{}, err
 		}
 		amount, err := money.FromMinor(currencyName(currencyID), priceText)
 		if err != nil {
 			return ItemDetail{}, err
 		}
-		detail.Listings = append(detail.Listings, ListingDetail{Market: marketName(market), Price: amount, ListedAt: listedAt, PriceChangedAt: changedAt})
+		var amount2 *money.Amount
+		if currency2ID.Valid && price2Text.Valid {
+			second, err := money.FromMinor(currencyName(int(currency2ID.Int64)), price2Text.String)
+			if err != nil {
+				return ItemDetail{}, err
+			}
+			amount2 = &second
+		}
+		fresh := assessFreshness(now, confirmedAt, listingFreshnessTarget)
+		detail.Listings = append(detail.Listings, ListingDetail{
+			Market: marketName(market), Price: amount, Price2: amount2, ListedAt: listedAt, PriceChangedAt: changedAt,
+			Freshness: fresh, IsStale: dbStale || fresh.State == freshness.Stale,
+		})
 	}
 	if err := listingRows.Err(); err != nil {
 		return ItemDetail{}, err

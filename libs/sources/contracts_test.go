@@ -104,6 +104,20 @@ func TestCatalogUnknownSupplyIsExplicitAndDistinctFromZero(t *testing.T) {
 	if zero.Validate() == nil {
 		t.Fatal("issued supply exceeded known total")
 	}
+	// Resale-stock facts: absent/null stays unavailable, negative fails.
+	var resale Collection
+	if json.Unmarshal([]byte(`{"gift_id":"1","title":"Measured","issued":null,"total":10,"availability_resale":900,"resell_min_stars":140000}`), &resale) != nil || resale.Validate() != nil || resale.AvailabilityResale == nil || *resale.AvailabilityResale != 900 || resale.ResellMinStars == nil || *resale.ResellMinStars != 140000 {
+		t.Fatalf("resale facts lost: %+v", resale)
+	}
+	var resaleNull Collection
+	if json.Unmarshal([]byte(`{"gift_id":"1","title":null,"issued":null,"total":null,"availability_resale":null,"resell_min_stars":null}`), &resaleNull) != nil || resaleNull.AvailabilityResale != nil || resaleNull.ResellMinStars != nil {
+		t.Fatal("absent resale facts fabricated")
+	}
+	negative := int64(-1)
+	resale.AvailabilityResale = &negative
+	if resale.Validate() == nil {
+		t.Fatal("negative resale stock accepted")
+	}
 }
 
 func TestSourceValidityAndCatalogHashSemantics(t *testing.T) {

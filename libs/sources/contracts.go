@@ -43,10 +43,20 @@ type Collection struct {
 	Title  *string `json:"title"`
 	Issued *uint32 `json:"issued"`
 	Total  *uint32 `json:"total"`
+	// AvailabilityResale/ResellMinStars are catalog resale-stock facts
+	// (flags.4?long; nil = field absent, never rewritten to zero). They
+	// order the listing-only backfill queue; they are never supply
+	// denominators.
+	AvailabilityResale *int64 `json:"availability_resale,omitempty"`
+	ResellMinStars     *int64 `json:"resell_min_stars,omitempty"`
 }
 
 func (c Collection) Validate() error {
 	if !positiveID(c.GiftID) || c.Title != nil && !validName(*c.Title) || c.Issued != nil && *c.Issued > 2147483647 || c.Total != nil && *c.Total > 2147483647 || c.Total != nil && c.Issued != nil && *c.Total < *c.Issued {
+		return ErrInvalidObservation
+	}
+	if c.AvailabilityResale != nil && *c.AvailabilityResale < 0 ||
+		c.ResellMinStars != nil && *c.ResellMinStars < 0 {
 		return ErrInvalidObservation
 	}
 	return nil
@@ -134,9 +144,23 @@ type Attributes struct {
 	Backdrop Attribute `json:"backdrop"`
 }
 
+// Gift custody states (plan 3.2 lifecycle). The Telegram adapter derives
+// custody from field presence only (burned flag, gift_address, host_id);
+// identity values are never carried. Legacy observations predate the field
+// and validate with Custody == "" (unknown, never guessed downstream beyond
+// the projector's documented legacy nft-presence fallback).
+const (
+	CustodyInTelegram = "in_telegram"
+	CustodyHosted     = "hosted"
+	CustodyOnChain    = "on_chain"
+	CustodyBurned     = "burned"
+)
+
 // Gift deliberately omits all Telegram owner, host, original-details and bidder
 // fields. Owner encryption and a broader typed schema are prerequisites for
 // adding them; omitted identity is not evidence that an upstream owner is hidden.
+// Issued/Total are the collection supply denominator observed on the unique
+// gift object (plan 6.9); nil stays unavailable, distinct from observed zero.
 type Gift struct {
 	Meta
 	GiftID     string     `json:"gift_id"`
@@ -146,11 +170,38 @@ type Gift struct {
 	Attributes Attributes `json:"attributes"`
 	Crafted    bool       `json:"crafted"`
 	Burned     bool       `json:"burned"`
+	Custody    string     `json:"custody,omitempty"`
+	Issued     *uint32    `json:"issued,omitempty"`
+	Total      *uint32    `json:"total,omitempty"`
 }
 
 func (g Gift) Validate(now time.Time) error {
 	slug, err := ids.ParseGiftSlug(g.Slug)
 	if g.Meta.Validate(now, "telegram") != nil || !positiveID(g.GiftID) || err != nil || slug.Num != g.Num || g.NFTAddress != nil && !rawAddress(*g.NFTAddress) || g.Attributes.Model.Validate(false) != nil || g.Attributes.Pattern.Validate(false) != nil || g.Attributes.Backdrop.Validate(true) != nil {
+		return ErrInvalidObservation
+	}
+	if g.Issued != nil && *g.Issued > 2147483647 || g.Total != nil && *g.Total > 2147483647 ||
+		g.Issued != nil && g.Total != nil && *g.Total < *g.Issued {
+		return ErrInvalidObservation
+	}
+	switch g.Custody {
+	case "":
+		// Legacy observation: custody unknown (the burned flag alone still
+		// describes it). Downstream legacy fallback is documented at the
+		// projector, never a guessed hosted/on-chain split.
+	case CustodyInTelegram:
+		if g.Burned || g.NFTAddress != nil {
+			return ErrInvalidObservation
+		}
+	case CustodyHosted, CustodyOnChain:
+		if g.Burned || g.NFTAddress == nil {
+			return ErrInvalidObservation
+		}
+	case CustodyBurned:
+		if !g.Burned {
+			return ErrInvalidObservation
+		}
+	default:
 		return ErrInvalidObservation
 	}
 	return nil

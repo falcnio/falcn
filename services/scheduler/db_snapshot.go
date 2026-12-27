@@ -39,7 +39,11 @@ const (
 	DefaultMaxKnownNumsPerCollection = 1_000_000
 	DefaultMaxKnownNumsTotal         = 5_000_000
 	DefaultMaxPreviousListings       = 500_000
-	defaultSnapshotQueryTimeout      = 30 * time.Second
+	// 120s (raised 2026-12-13): snapshot queries stream every active
+	// listing + known-num intervals; at hundreds of thousands of rows
+	// under load the 30s bound timed out and forced first-observation
+	// applies. The bound still fails loud instead of serving partials.
+	defaultSnapshotQueryTimeout = 120 * time.Second
 )
 
 // NumInterval is one inclusive [Lo, Hi] range of known item numbers.
@@ -87,7 +91,7 @@ type DBSnapshotConfig struct {
 	MaxKnownNumsPerCollection int           // 0 = default; must be > 0 after defaulting
 	MaxKnownNumsTotal         int           // 0 = default; must be > 0 after defaulting
 	MaxPreviousListings       int           // 0 = default; must be > 0 after defaulting
-	QueryTimeout              time.Duration // 0 = default 30s; must be > 0 after defaulting
+	QueryTimeout              time.Duration // 0 = default 120s; must be > 0 after defaulting
 }
 
 // Validate checks explicit (pre-default) values: zero means default, a
@@ -314,15 +318,19 @@ func buildKnownFromIntervalRows(metas map[string]collectionMeta, rows []interval
 
 // previousListingRow is one active projected listing, pre-mapping.
 type previousListingRow struct {
-	GiftID      int64
-	Slug        string
-	Num         int64
-	MarketID    int
-	CurrencyID  int
-	PriceNative string
-	ListedAt    time.Time
-	ChangedAt   time.Time
-	ConfirmedAt time.Time
+	GiftID       int64
+	Slug         string
+	Num          int64
+	MarketID     int
+	CurrencyID   int
+	PriceNative  string
+	ListedAt     time.Time
+	ChangedAt    time.Time
+	ConfirmedAt  time.Time
+	Currency2ID  sql.NullInt64
+	PriceNative2 sql.NullString
+	MissedCount  int
+	IsStale      bool
 }
 
 // previousListingFromRow maps one projected active listing to a previous
@@ -373,6 +381,24 @@ func previousListingFromRow(row previousListingRow) (listing sources.Listing, ki
 		ListedAt:       row.ListedAt,
 		PriceChangedAt: row.ChangedAt,
 	}
+	if row.Currency2ID.Valid || row.PriceNative2.Valid {
+		if !row.Currency2ID.Valid || !row.PriceNative2.Valid {
+			return sources.Listing{}, "", false, ErrInvalid
+		}
+		var currency2 string
+		switch int(row.Currency2ID.Int64) {
+		case 1:
+			currency2 = "STARS"
+		case 2:
+			currency2 = "GRAM"
+		default:
+			return sources.Listing{}, "", false, ErrInvalid
+		}
+		price2 := row.PriceNative2.String
+		listing.Currency2, listing.PriceNative2 = &currency2, &price2
+	}
+	listing.MissedCount = row.MissedCount
+	listing.IsStale = row.IsStale
 	if listing.Validate(row.ConfirmedAt) != nil {
 		return sources.Listing{}, "", false, ErrInvalid
 	}
@@ -535,7 +561,7 @@ func (s *PostgresSnapshotSource) Snapshot(ctx context.Context) (Snapshot, error)
 	// Previous active listings (one query, streamed under the bound).
 	listingRows, err := tx.QueryContext(ctx, `
 		SELECT i.gift_id, i.slug, i.num, l.market, l.currency, l.price_native::text,
-			l.listed_at, l.price_changed_at, l.confirmed_at
+			l.listed_at, l.price_changed_at, l.confirmed_at, l.currency_2, l.price_native_2::text, l.missed_count, l.is_stale
 		FROM listings l
 		JOIN items i ON i.item_id = l.item_id
 		WHERE l.status = 1
@@ -556,7 +582,8 @@ func (s *PostgresSnapshotSource) Snapshot(ctx context.Context) (Snapshot, error)
 	for listingRows.Next() {
 		var row previousListingRow
 		if err := listingRows.Scan(&row.GiftID, &row.Slug, &row.Num, &row.MarketID,
-			&row.CurrencyID, &row.PriceNative, &row.ListedAt, &row.ChangedAt, &row.ConfirmedAt); err != nil {
+			&row.CurrencyID, &row.PriceNative, &row.ListedAt, &row.ChangedAt, &row.ConfirmedAt,
+			&row.Currency2ID, &row.PriceNative2, &row.MissedCount, &row.IsStale); err != nil {
 			listingRows.Close()
 			return Snapshot{}, err
 		}
@@ -593,6 +620,7 @@ func (s *PostgresSnapshotSource) Snapshot(ctx context.Context) (Snapshot, error)
 			GiftID:         meta.giftID,
 			SlugPrefix:     meta.slugPrefix,
 			Issued:         meta.issued,
+			Total:          meta.total,
 			PreviousIssued: nil, // no previous denominator is projected
 			KnownNums:      known.KnownNums[meta.giftID],
 		})

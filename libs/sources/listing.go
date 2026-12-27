@@ -13,12 +13,25 @@ import (
 // here; adapters that cannot observe a price do not produce this DTO.
 type Listing struct {
 	Meta
-	GiftID         string    `json:"gift_id"`
-	Slug           string    `json:"slug"`
-	Num            uint32    `json:"num"`
-	Market         string    `json:"market"`
-	Currency       string    `json:"currency"`
-	PriceNative    string    `json:"price_native"`
+	GiftID      string `json:"gift_id"`
+	Slug        string `json:"slug"`
+	Num         uint32 `json:"num"`
+	Market      string `json:"market"`
+	Currency    string `json:"currency"`
+	PriceNative string `json:"price_native"`
+	// Currency2/PriceNative2 are the second observed price of the SAME
+	// listing (one listing priced in both STARS and GRAM; primary choice
+	// is the adapter's resale_ton_only rule). Both nil = single-currency
+	// listing. Amounts are exact integer minor-unit strings.
+	Currency2    *string `json:"currency_2,omitempty"`
+	PriceNative2 *string `json:"price_native_2,omitempty"`
+	// MissedCount is meaningful only on reconstructed previous listings
+	// (DB snapshot side of a diff): consecutive complete sweeps that did
+	// not observe this listing. Telegram observations always carry 0.
+	MissedCount int `json:"missed_count,omitempty"`
+	// IsStale is meaningful only on reconstructed previous listings
+	// (DB snapshot side): the projected stale flag at diff time.
+	IsStale        bool      `json:"is_stale,omitempty"`
 	ListedAt       time.Time `json:"listed_at"`
 	PriceChangedAt time.Time `json:"price_changed_at"`
 }
@@ -38,6 +51,18 @@ func (l Listing) Validate(now time.Time) error {
 		!positiveDecimalString(l.PriceNative) ||
 		l.ListedAt.IsZero() || l.PriceChangedAt.IsZero() || l.PriceChangedAt.Before(l.ListedAt) ||
 		l.ListedAt.After(l.Meta.ObservedAt) || l.PriceChangedAt.After(l.Meta.ObservedAt) {
+		return ErrInvalidObservation
+	}
+	if (l.Currency2 == nil) != (l.PriceNative2 == nil) {
+		return ErrInvalidObservation
+	}
+	if l.Currency2 != nil {
+		if (*l.Currency2 != "STARS" && *l.Currency2 != "GRAM") || *l.Currency2 == l.Currency ||
+			!positiveDecimalString(*l.PriceNative2) {
+			return ErrInvalidObservation
+		}
+	}
+	if l.MissedCount < 0 || l.MissedCount >= 100 {
 		return ErrInvalidObservation
 	}
 	return nil

@@ -35,6 +35,18 @@ unavailable (coverage nulls, empty FX, disabled features rendered as
 such). Verified locally: `npm run typecheck`, `npm run build`,
 `npm run smoke` PASS. Live backfill on the test server was not touched
 by this slice (web container deploy is tracked separately).
+Same-day follow-up (owner screenshots: skeleton-blocked home, unavailable
+search): the home hero/search form now stream instantly behind Suspense
+with the catalog grid behind its own boundary, home page size dropped
+200→50 (cursor paging already existed), search facets are limit 25 with
+the collection select streamed independently, and the gateway DB budgets
+split — Search snapshot 20s / Collections+Items lists 15s via
+`dbSearchCtx`/`dbListCtx`, detail/names/coverage/FX stay at 5s (locked by
+`query_timeout_test.go`). On the saturated test server (backfill bundle
+sinks + projector sharing Postgres with the gateway) heavy reads now
+complete in seconds behind skeletons instead of failing at 5s; small
+reads were already ~1s. Verified: gofmt/vet/test (api-gateway), web
+typecheck/build/smoke PASS.
 
 **2026-12-13 — Full-universe backfill wiring (ADR 0042), owner-directed
 Phase 0/1 completion pass.** Fixed the three audit defects that blocked

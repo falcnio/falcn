@@ -235,11 +235,11 @@ export function buildSearchRequest(p: SearchParams): SearchRequest {
   }
   const body: Record<string, unknown> = {
     facets: [
-      { field: "collection", limit: 40 },
-      { field: "model", limit: 40 },
-      { field: "pattern", limit: 40 },
-      { field: "backdrop", limit: 40 },
-      { field: "market", limit: 40 },
+      { field: "collection", limit: 25 },
+      { field: "model", limit: 25 },
+      { field: "pattern", limit: 25 },
+      { field: "backdrop", limit: 25 },
+      { field: "market", limit: 25 },
     ],
     page: { limit: p.limit ?? 60, ...(p.cursor ? { cursor: p.cursor } : {}) },
   };

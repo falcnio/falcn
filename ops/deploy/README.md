@@ -1,0 +1,60 @@
+# Production deployment via GitHub Actions
+
+Deploys are run by `.github/workflows/deploy.yml` (**Actions → Deploy
+production → Run workflow**), never by hand over SSH. The workflow
+builds on a GitHub runner, ships a tracked-files archive (`git
+archive`) to the test server, builds candidate images there, and
+switches traffic only after candidate checks pass
+(`ops/deploy/switch_gateway.py`, `ops/deploy/switch_web.py`, driven by
+`ops/deploy/remote-deploy.sh`). Previous containers/images are retained
+(`falcn-web-prev-<tag>`, `falcn-gateway:prev-<tag>`) for instant manual
+rollback.
+
+## Required GitHub configuration
+
+Settings → Secrets and variables → Actions:
+
+| Kind | Name | Value |
+|---|---|---|
+| Secret | `DEPLOY_SSH_KEY` | Private SSH key accepted for the deploy user on the server |
+| Secret | `DEPLOY_KNOWN_HOSTS` | Pinned `known_hosts` lines for the server host (optional; falls back to `ssh-keyscan` TOFU with the fingerprints printed in the run log) |
+| Var | `DEPLOY_HOST` | Server host/IP (**required**) |
+| Var | `DEPLOY_USER` | SSH user (default `ubuntu`) |
+| Var | `DEPLOY_PUBLIC_URL` | Public base URL (default `https://lochin.trqsh.uz`) |
+| Var | `DEPLOY_SERVER_ROOT` | Checkout directory on the server (default `/home/ubuntu/falcn`) |
+
+The server must accept SSH from GitHub-hosted runners (its security
+group must allow port 22 from the runner egress range in use) and the
+deploy user needs passwordless `sudo docker` (the documented test
+server setup). Container env values (including `LOCHIN_API_KEY` and
+`LOCHIN_DATABASE_URL`) are copied server-side into `0600` temp env
+files by the switch scripts and are never printed or uploaded.
+
+## What a run does
+
+1. Preflight: fail fast listing any missing secret/var.
+2. Package `git archive HEAD` (tracked files only — no `.env`,
+   `node_modules`, or local sessions) and `scp` it to the server.
+3. On the server (`remote-deploy.sh`): extract over the checkout,
+   build `falcn-gateway:<tag>` and/or `falcn-web:<tag>` images.
+4. Gateway: start a candidate on `127.0.0.1:18080` with the running
+   container's env/network; require health + a signed empty-search
+   answer, then retag and recreate only the gateway Compose service.
+5. Web: start a candidate on the next port with the running
+   container's env; require `/`, `/search`, `/status` 200, then
+   stop/rename the old container and start the new one.
+6. Verify `PUBLIC_URL/` and `PUBLIC_URL/search` return 200 from the
+   runner. Any failed final check rolls back automatically.
+
+Inputs `deploy_gateway` / `deploy_web` (default `true`) allow
+single-service runs. Concurrent runs are serialized
+(`concurrency: production-deploy`, never cancelled mid-switch).
+
+## Rollback
+
+Automatic on failed final checks. Manual: rename/start the retained
+previous container (`falcn-web-prev-<tag>`), or for the gateway retag
+`falcn-gateway:prev-<tag>` to `:latest` and
+`docker compose -p falcn up -d --no-deps gateway` in the server
+checkout. Old images/containers are never deleted by the workflow;
+prune them deliberately when no longer needed.

@@ -1,0 +1,135 @@
+name: Deploy production
+
+# Manual production deployment of the test-server stack (gateway + web)
+# from the checked-out SHA. Run it from the Actions tab ("Run workflow")
+# after merging to main. Builds run on GitHub runners; the server only
+# receives a tracked-files archive and candidate/switch scripts
+# (ops/deploy/switch_gateway.py, switch_web.py) that health-check a
+# candidate container before switching traffic, with rollback.
+#
+# Required configuration (Settings -> Secrets and variables -> Actions):
+#   Secret  DEPLOY_SSH_KEY       private SSH key for DEPLOY_USER on the server
+#   Secret  DEPLOY_KNOWN_HOSTS   pinned known_hosts lines for DEPLOY_HOST
+#                                (optional; falls back to ssh-keyscan)
+#   Var     DEPLOY_HOST          server host/IP (required)
+#   Var     DEPLOY_USER          SSH user (default: ubuntu)
+#   Var     DEPLOY_PUBLIC_URL    public base URL (default: https://lochin.trqsh.uz)
+#   Var     DEPLOY_SERVER_ROOT   checkout dir on server (default: /home/ubuntu/falcn)
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_gateway:
+        description: "Build and switch the gateway container"
+        type: boolean
+        default: true
+      deploy_web:
+        description: "Build and switch the web container"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy from ${{ github.sha }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ vars.DEPLOY_USER || 'ubuntu' }}
+      DEPLOY_PUBLIC_URL: ${{ vars.DEPLOY_PUBLIC_URL || 'https://lochin.trqsh.uz' }}
+      DEPLOY_SERVER_ROOT: ${{ vars.DEPLOY_SERVER_ROOT || '/home/ubuntu/falcn' }}
+      DEPLOY_WEB: ${{ inputs.deploy_web }}
+      DEPLOY_GATEWAY: ${{ inputs.deploy_gateway }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Preflight configuration
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          missing=""
+          [ -n "$DEPLOY_SSH_KEY" ] || missing="$missing DEPLOY_SSH_KEY(secret)"
+          [ -n "$DEPLOY_HOST" ] || missing="$missing DEPLOY_HOST(var)"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing deployment configuration:$missing. See ops/deploy/README.md."
+            exit 1
+          fi
+          if [ "$DEPLOY_WEB" != "true" ] && [ "$DEPLOY_GATEWAY" != "true" ]; then
+            echo "::error::Nothing selected to deploy (both inputs false)."
+            exit 1
+          fi
+          echo "target=$DEPLOY_USER@$DEPLOY_HOST root=$DEPLOY_SERVER_ROOT web=$DEPLOY_WEB gateway=$DEPLOY_GATEWAY"
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "No DEPLOY_KNOWN_HOSTS secret; falling back to ssh-keyscan (TOFU)."
+            ssh-keyscan -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          fi
+          chmod 644 ~/.ssh/known_hosts
+          echo "pinned host keys:"
+          ssh-keygen -lf ~/.ssh/known_hosts || true
+
+      - name: Package tracked sources
+        run: |
+          TAG="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          ARCHIVE="/tmp/falcn-deploy-${TAG}.tgz"
+          git archive --format=tar.gz --output="$ARCHIVE" HEAD
+          {
+            echo "TAG=$TAG"
+            echo "ARCHIVE=$ARCHIVE"
+            echo "REMOTE_ARCHIVE=/tmp/falcn-deploy-${TAG}.tgz"
+          } >> "$GITHUB_ENV"
+          ls -lh "$ARCHIVE"
+
+      - name: Copy sources to server
+        run: |
+          scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=30 "$ARCHIVE" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_ARCHIVE"
+
+      - name: Build and switch on server
+        run: |
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
+            "$DEPLOY_USER@$DEPLOY_HOST" \
+            "ARCHIVE=$REMOTE_ARCHIVE TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
+            < ops/deploy/remote-deploy.sh
+
+      - name: Verify public site
+        run: |
+          for path in "/" "/search"; do
+            code="$(curl -s -m 180 -o /dev/null -w '%{http_code}' "$DEPLOY_PUBLIC_URL$path")"
+            echo "$DEPLOY_PUBLIC_URL$path -> HTTP $code"
+            [ "$code" = "200" ] || { echo "::error::public verification failed for $path"; exit 1; }
+          done
+
+      - name: Summary
+        run: |
+          {
+            echo "### Production deploy"
+            echo ""
+            echo "- Tag: \`$TAG\`"
+            echo "- SHA: \`$GITHUB_SHA\`"
+            echo "- Gateway deployed: \`$DEPLOY_GATEWAY\`"
+            echo "- Web deployed: \`$DEPLOY_WEB\`"
+            echo "- Target: \`$DEPLOY_USER@$DEPLOY_HOST\` (\`$DEPLOY_SERVER_ROOT\`)"
+          } >> "$GITHUB_STEP_SUMMARY"

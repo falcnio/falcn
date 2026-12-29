@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { gatewayBase, gatewayHeaders } from "@/lib/gateway";
+import { getSession } from "@/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,11 @@ async function forward(request: NextRequest, context: Context): Promise<Response
   if (!segments.every((s) => SAFE_SEGMENT.test(s)) || !allowed(request.method, segments)) {
     return Response.json({ detail: "Not found." }, { status: 404 });
   }
+  if (!(await getSession())?.user) {
+    return Response.json({ detail: "Sign in with GitHub to access the workspace.", code: "UNAUTHENTICATED" }, {
+      status: 401, headers: { "Cache-Control": "private, no-store", Vary: "Cookie" },
+    });
+  }
   const path = segments.join("/");
 
   const headers = gatewayHeaders();
@@ -83,10 +89,10 @@ async function forward(request: NextRequest, context: Context): Promise<Response
       headers,
       body: body as BodyInit | undefined,
       cache: "no-store",
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]),
+      signal: AbortSignal.any([request.signal, AbortSignal.timeout(path === "v1/items:search" ? 22_000 : path.includes("media") ? 4_000 : 16_000)]),
       redirect: "error",
     });
-    const outgoing = new Headers({ "Cache-Control": "no-store" });
+    const outgoing = new Headers({ "Cache-Control": "private, no-store", Vary: "Cookie" });
     for (const name of ["content-type", "falcn-index-seq", "falcn-index-lag-ms", "retry-after"]) {
       const value = upstream.headers.get(name);
       if (value) outgoing.set(name, value);

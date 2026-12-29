@@ -1,0 +1,72 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Falcn web authentication",
+    "version": "0.1.0",
+    "description": "Next.js transport contract, separate from the Go domain API at ../api/openapi.json. Auth.js GitHub OAuth with PKCE, state, CSRF checks and an encrypted HttpOnly session cookie. Runtime configuration is required; missing or invalid configuration returns 503. GitHub sign-in unlocks the available read workspace, not gateway API-key issuance, administration, trading or partner writes. The bounded /backend aliases require this session and retain the upstream domain schemas. Public HTML landing, login, coverage and status remain accessible without a session."
+  },
+  "paths": {
+    "/api/auth/session": {
+      "get": {
+        "operationId": "getWebSession",
+        "summary": "Read the current web session; no OAuth tokens, private email or repository permissions.",
+        "responses": {
+          "200": { "description": "Current minimal session or null when signed out. Responses must not be cached.", "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/Session" }, { "type": "null" }] } } } },
+          "503": { "$ref": "#/components/responses/NotConfigured" }
+        }
+      }
+    },
+    "/api/auth/csrf": {
+      "get": {
+        "operationId": "getWebCsrfToken",
+        "summary": "Set a CSRF cookie and return a token for Auth.js POST operations.",
+        "responses": {
+          "200": { "description": "CSRF token; submit with the corresponding cookie.", "content": { "application/json": { "schema": { "type": "object", "required": ["csrfToken"], "properties": { "csrfToken": { "type": "string" } } } } } },
+          "503": { "$ref": "#/components/responses/NotConfigured" }
+        }
+      }
+    },
+    "/api/auth/providers": {
+      "get": { "operationId": "getWebAuthProviders", "summary": "GitHub is the only configured sign-in provider.", "responses": { "200": { "description": "Auth.js provider metadata." }, "503": { "$ref": "#/components/responses/NotConfigured" } } }
+    },
+    "/api/auth/signin/github": {
+      "post": {
+        "operationId": "startGithubSignIn",
+        "summary": "Start GitHub OAuth. Auth.js validates CSRF and sets short-lived PKCE/state cookies.",
+        "requestBody": { "$ref": "#/components/requestBodies/AuthForm" },
+        "responses": {
+          "302": { "description": "Redirect to GitHub authorization with read:user scope.", "headers": { "Location": { "schema": { "type": "string", "format": "uri" } } } },
+          "200": { "description": "Auth.js redirect URL as JSON when X-Auth-Return-Redirect is supplied." },
+          "503": { "$ref": "#/components/responses/NotConfigured" }
+        }
+      }
+    },
+    "/api/auth/callback/github": {
+      "get": {
+        "operationId": "finishGithubSignIn",
+        "summary": "GitHub callback: validate OAuth state and PKCE, exchange code and set the seven-day encrypted web session.",
+        "parameters": [{ "in": "query", "name": "code", "schema": { "type": "string" } }, { "in": "query", "name": "state", "schema": { "type": "string" } }, { "in": "query", "name": "error", "schema": { "type": "string" } }],
+        "responses": { "302": { "description": "Redirect to the same-origin destination, or /login with a bounded error on cancellation/failure." }, "503": { "$ref": "#/components/responses/NotConfigured" } }
+      }
+    },
+    "/api/auth/signout": {
+      "post": {
+        "operationId": "signOutWebSession",
+        "summary": "Validate CSRF and expire the browser's web session cookie.",
+        "requestBody": { "$ref": "#/components/requestBodies/AuthForm" },
+        "responses": { "302": { "description": "Session cookie expired; redirect to the same-origin callback." }, "200": { "description": "Auth.js redirect URL as JSON when requested." }, "503": { "$ref": "#/components/responses/NotConfigured" } }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Session": { "type": "object", "required": ["user", "expires"], "additionalProperties": false, "properties": { "user": { "type": "object", "required": ["name"], "additionalProperties": false, "properties": { "name": { "type": ["string", "null"] } } }, "expires": { "type": "string", "format": "date-time" } } }
+    },
+    "requestBodies": {
+      "AuthForm": { "required": true, "content": { "application/x-www-form-urlencoded": { "schema": { "type": "object", "required": ["csrfToken"], "properties": { "csrfToken": { "type": "string" }, "callbackUrl": { "type": "string", "description": "Same-origin return URL. The login UI further restricts destinations to workspace paths." } } } } } }
+    },
+    "responses": {
+      "NotConfigured": { "description": "Sign-in is not configured. All workspace pages and aliases continue to deny unauthenticated access.", "content": { "application/json": { "schema": { "type": "object", "required": ["detail"], "properties": { "detail": { "type": "string" } } } } } }
+    }
+  }
+}

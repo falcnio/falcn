@@ -58,7 +58,7 @@ export default function ItemCard({ item, media, compareLabels, index = 0 }: Prop
       >
         {selected ? "✓" : "+"}
       </button>
-      <Link href={`/items/${encodeURIComponent(item.slug)}`} className="gift-card-link">
+      <Link href={`/items/${encodeURIComponent(item.slug)}`} prefetch={false} className="gift-card-link">
         <div className="gift-poster">
           {media?.poster_url && !imageFailed ? (
             // eslint-disable-next-line @next/next/no-img-element

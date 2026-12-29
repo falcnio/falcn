@@ -7,8 +7,8 @@ export const dynamic = "force-dynamic";
 const TRY_LINKS: Record<string, { href: string; label: string }> = {
   "/v1/items:search": { href: "/search", label: "Try search" },
   "/v1/items:batchGet": { href: "/lookup", label: "Try batch lookup" },
-  "/v1/collections": { href: "/", label: "Browse collections" },
-  "/v1/collections/{id}": { href: "/", label: "Browse collections" },
+  "/v1/collections": { href: "/collections", label: "Browse collections" },
+  "/v1/collections/{id}": { href: "/collections", label: "Browse collections" },
   "/v1/usernames": { href: "/usernames", label: "Browse usernames" },
   "/v1/numbers": { href: "/numbers", label: "Browse numbers" },
   "/v1/coverage": { href: "/coverage", label: "Coverage page" },

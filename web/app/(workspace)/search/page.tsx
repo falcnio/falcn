@@ -1,13 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import CollectionSelect from "@/components/CollectionSelect";
-import ItemCard from "@/components/ItemCard";
+import ItemGrid from "@/components/ItemGrid";
+import DataState from "@/components/DataState";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
   parseListParam,
-  resolveMedia,
   searchItems,
-  type MediaHotlink,
   type SearchParams,
   type SearchSortField,
 } from "@/lib/api";
@@ -51,6 +50,8 @@ function paramsToSearch(sp: SP): SearchParams {
     sortDir: sort?.dir,
     cursor: typeof sp.cursor === "string" ? sp.cursor : undefined,
     limit: 60,
+    // Global facet scans are opt-in; get useful results on the first read.
+    facetsLimit: sp.counts === "true" ? 25 : 0,
   };
 }
 
@@ -75,26 +76,7 @@ function toggleValue(list: string[], value: string): string[] {
 
 async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
   const t = getDictionary("en");
-  let result = await searchItems(query);
-  let facetsDegraded = false;
-  if (!result.ok) {
-    // Facet scans are the first thing to exhaust the gateway search
-    // budget under DB load (measured: results-only completes where
-    // results+facets 503). Retry once without facets so results still
-    // render; the form filters above remain fully functional.
-    const retry = await searchItems({ ...query, facetsLimit: 0 });
-    if (retry.ok) {
-      result = retry;
-      facetsDegraded = true;
-    }
-  }
-  const media: Record<string, MediaHotlink> = {};
-  if (result.ok && result.data.items.length) {
-    const posters = await resolveMedia(result.data.items.map((i) => i.slug));
-    if (posters.ok) {
-      for (const e of posters.data.entries) if (e.media) media[e.slug] = e.media;
-    }
-  }
+  const result = await searchItems(query);
 
   const facetLabels: Record<string, string> = {
     collection: t.collection,
@@ -113,10 +95,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
   if (!result.ok) {
     return (
-      <p className="card mt-6">
-        {t.unavailable}{" "}
-        <span className="hint">Search runs the same gateway query developers call; under heavy indexing load it can time out — narrow the filters or retry shortly.</span>
-      </p>
+      <div className="mt-6"><DataState status={result.status} />{query.facetsLimit !== 0 ? <Link href={withParams(sp, (p) => p.delete("counts"))} className="button mt-3">Search without facet counts →</Link> : null}</div>
     );
   }
 
@@ -126,7 +105,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
   return (
     <>
-      {facetsDegraded ? <p className="card mt-6 hint">{t.facetsUnavailable}</p> : null}
+      {query.facetsLimit === 0 ? <p className="hint mt-6">Want to see attribute counts and floors? <Link className="text-link" prefetch={false} href={withParams(sp, (p) => p.set("counts", "true"))}>Load facet insights →</Link></p> : null}
       {result.data.facets.map((facet) => {
         if (!facet.values.length) return null;
         const label = facetLabels[facet.field] ?? facet.field;
@@ -144,6 +123,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
                 });
                 return (
                   <Link
+                    prefetch={false}
                     key={v.value}
                     href={href}
                     className={`chip fade-up ${isActive ? "chip-active" : ""}`}
@@ -166,17 +146,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
       {result.data.items.length === 0 ? (
         <p className="card">{t.noItems}</p>
       ) : (
-        <div className="item-grid">
-          {result.data.items.map((item, i) => (
-            <ItemCard
-              key={item.slug}
-              item={item}
-              media={media[item.slug]}
-              index={i}
-              compareLabels={{ add: t.compareAdd, remove: t.compareRemove, full: t.compareFull }}
-            />
-          ))}
-        </div>
+        <ItemGrid key={JSON.stringify(query)} initialItems={result.data.items} initialCursor={null} queryBase="" loadMoreLabel={t.loadMore} loadingLabel={t.loading} errorLabel={t.loadFailed} itemsLabel="" compareAddLabel={t.compareAdd} compareRemoveLabel={t.compareRemove} compareFullLabel={t.compareFull} />
       )}
       <div className="mt-6 flex gap-2">
         {query.cursor ? (
@@ -218,11 +188,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         aria-label={t.filters}
         style={{ "--i": 2 } as React.CSSProperties}
       >
-        {(["model", "pattern", "backdrop", "market"] as const).map((f) =>
-          selected[f].length ? (
-            <input key={f} type="hidden" name={f} value={selected[f].join(",")} />
-          ) : null,
-        )}
+        {sp.counts === "true" ? <input type="hidden" name="counts" value="true" /> : null}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="search-collection" className="field-label">{t.collection}</label>
@@ -266,6 +232,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
             <label htmlFor="search-num-max" className="field-label">{t.numMax}</label>
             <input id="search-num-max" name="num_max" type="number" min={0} className="text-input" defaultValue={query.numMax ?? ""} />
           </div>
+          {(["model", "pattern", "backdrop", "market"] as const).map((field) => <div key={field}><label htmlFor={`search-${field}`} className="field-label">{({ model: t.attributesModel, pattern: t.attributesPattern, backdrop: t.attributesBackdrop, market: "Market" })[field]}</label><input id={`search-${field}`} name={field} className="text-input" defaultValue={selected[field].join(",")} placeholder="Any · comma-separated values" /></div>)}
           <div className="flex items-end gap-2">
             <button type="submit" className="button button-primary flex-1">{t.search}</button>
             <Link href="/search" className="button button-ghost">{t.clearFilters}</Link>

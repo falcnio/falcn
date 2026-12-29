@@ -142,6 +142,11 @@ export default async function StatusPage() {
         )}
         {fx.ok ? <p className="hint mt-2">{t.asOf}: {formatDateTime(fx.data.generated_at)}</p> : null}
       </section>
+      <section className="mt-8">
+        <h2 className="text-xl font-bold">Media sources</h2>
+        <p className="hint mt-2">Featured gift animations and previews from <a className="underline" href="https://t.me/GiftChanges">@GiftChanges</a>.
+          Collection artwork loads directly from the sources listed on each gift.</p>
+      </section>
     </div>
   );
 }

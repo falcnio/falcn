@@ -2565,3 +2565,78 @@ See the [decision records](decisions/0001-foundation.md).
 - A read-only observer is waiting for both original pending bundles to
   finish before a distinct-item no-listing recount. That recount is
   pending; no retry/conflict/scheduler code or configuration was changed.
+
+## Landing, workspace design and GitHub access — 2026-12-29
+
+- Owner requested a full UI redesign, landing page, GitHub access and fixes
+  for slow/unavailable views. Later direction explicitly requires reviewing
+  the UI before approving production deployment. Original plan preserved;
+  reread §§5, 10–11, 13–14, 16, 19–20 and the current MVP/containment records.
+- Built a static animated landing, public GitHub sign-in/setup/error page,
+  responsive sidebar workspace and charcoal/lime/light-mode design system.
+  Protected existing workspace routes and the previously anonymous `/backend`
+  proxy with Auth.js encrypted cookies, PKCE/state, minimal public profile,
+  fixed origin and server-only configuration. Public coverage/status remain
+  transparency pages. Added the web transport OpenAPI contract and setup guide.
+- Verified typecheck/production build and synthetic HTTP access boundaries:
+  anonymous HTML redirects; anonymous/invalid/expired proxy requests denied
+  without upstream access; minimal session, safe return URLs, all existing
+  browsing/search/detail/compare/name tools, exact money and proxy bounds.
+  Real GitHub credentials/callback and deployed HTTPS remain unverified.
+
+## Loading behavior and local UI review — 2026-12-29
+
+- Removed landing gateway dependencies, catalog coverage coupling and automatic
+  heavy retries. Streamed collection/header/facets/items independently; deferred
+  poster enrichment and item history, bounded explicit pagination, disabled
+  card/facet prefetch, moved global search facets behind an explicit action,
+  and made coverage request-rendered so unavailable build output is not baked
+  into it. Core connection errors offer retry/status; missing data stays unknown.
+- Local static landing sample: 12.2 ms and zero gateway requests. Synthetic
+  HTTP smoke, desktop/mobile visual review and FAQ/poster checks pass. Go vet
+  and unit tests pass; Python real HTTP/OpenAPI suite: 298 OK, one skipped.
+  Windows host; no Linux race run, DB/Docker changes, live data measurement or
+  production performance claim. Catalog search remains page-scoped and labeled.
+- [Evidence and limitations](verification/2026-12-29-web-redesign.md). Local
+  synthetic design preview is available for the owner's review. Production
+  deployment remains pending explicit UI approval; the server is unchanged.
+
+## Reference design and Telegram gifts — 2026-12-29
+
+- Reread §§10.9–10.11 and 19.1. Replaced the initial visual direction with
+  the owner's falcn.html reference across the public and protected views.
+  The website retains the real GitHub gate and gateway-backed tools.
+- Verified five public model TGS responses in memory and checked all five
+  in the browser's SVG player. The landing has no gateway dependency.
+  Media is hotlinked with upstream credit. No observed facts, original
+  artwork files, schema, deployment or database changes were introduced.
+- Initial reference build and synthetic smoke passed. Go vet and Go tests
+  passed on Windows. The HTTP suite ran 298 tests with one skip in 16.830 s.
+  Owner feedback identified a scroll overlap and an unwanted pause control.
+
+## Scroll motion and sign-in revision — 2026-12-29
+
+- Reread §§10.9–10.10 and 19.1. The landing keeps one upstream TGS player,
+  moves it without rotation through all sections, and keeps related copy
+  and actions together. Removed the footer sentence and pause control.
+  Public status lists the media provider. The owner selected Cozy Galaxy
+  as the default model, replacing the peach. Manual switching remains.
+- Sign-in now uses a full-page layout, the featured model's poster and
+  destination-aware text. The real GitHub exchange still needs credentials.
+  Verified the hotlink metadata, poster and TGS, rechecked desktop and
+  mobile layout, and extended HTTP smoke assertions for the single stage,
+  model, sign-in destinations, minimal footer and public credit.
+  [Local verification](verification/2026-12-29-web-redesign.md).
+  Production remains unchanged pending approval.
+
+## Distinct gift previews and desktop hover — 2026-12-29
+
+- Reread §§10.9–10.10 and 19.1. Added 50 distinct landing background
+  collections and 11 different sign-in background collections. Smaller
+  displays show fewer. The model picker and sign-in accents use separate
+  collections. Only the requested featured Cozy Galaxy appears on both pages.
+- Still hotlinks at rest, with TGS playback on desktop mouse hover only.
+  The featured landing player continues through the scroll independently.
+  Build, typecheck and extended smoke passed. Confirmed desktop preview
+  player counts of 0 → 1 → 0 in the browser, plus mobile stills.
+  No production changes. See the [review record](verification/2026-12-29-web-redesign.md).

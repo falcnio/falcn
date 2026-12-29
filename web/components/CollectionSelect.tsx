@@ -10,10 +10,12 @@ import type { CollectionPage } from "@/lib/api";
 // text input accepts the collection id directly — same form field.
 export default function CollectionSelect({ value, label }: { value: string; label: string }) {
   const [options, setOptions] = useState<CollectionPage["collections"] | null>(null);
+  const [requested, setRequested] = useState(false);
 
   useEffect(() => {
+    if (!requested) return;
     const controller = new AbortController();
-    fetch("/backend/v1/collections?limit=200", { signal: controller.signal })
+    fetch("/backend/v1/collections?limit=200", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(17_000)]) })
       .then((r) => (r.ok ? (r.json() as Promise<CollectionPage>) : null))
       .then((data) => {
         if (data && Array.isArray(data.collections)) setOptions(data.collections);
@@ -22,7 +24,7 @@ export default function CollectionSelect({ value, label }: { value: string; labe
         /* text-input fallback stays usable */
       });
     return () => controller.abort();
-  }, []);
+  }, [requested]);
 
   if (!options) {
     return (
@@ -31,6 +33,7 @@ export default function CollectionSelect({ value, label }: { value: string; labe
         name="collection"
         className="select-input mono"
         defaultValue={value}
+        onFocus={() => setRequested(true)}
         placeholder="gift-…"
         aria-label={label}
       />

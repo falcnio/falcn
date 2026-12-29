@@ -13,12 +13,12 @@ Contract:
 Behaviour: copy the running container's env server-side into a 0600
 env file (values are never printed), start a candidate on the next
 port (PORT+1 in host-network mode, host-port+1 otherwise), verify
-/, /search and /status on the candidate, then stop+rename the old
-container to <name>-prev-<tag> and start the new one with the old
-env/restart/network. Any failure before the switch leaves the old
-container untouched; failure after it rolls back to the renamed
-previous container. The previous container stays stopped afterwards
-as an instant manual rollback.
+/ and /status (200) plus /search (200 or 307 auth redirect) on the
+candidate, then stop+rename the old container to <name>-prev-<tag>
+and start the new one with the old env/restart/network. Any failure
+before the switch leaves the old container untouched; failure after
+it rolls back to the renamed previous container. The previous
+container stays stopped afterwards as an instant manual rollback.
 """
 
 import json
@@ -125,10 +125,13 @@ def main():
                 ok = True
                 break
             time.sleep(2.5)
-        print("candidate_root=", code(f"{cand_base}/"))
-        print("candidate_search=", code(f"{cand_base}/search"))
-        print("candidate_status=", code(f"{cand_base}/status"))
-        ok = ok and code(f"{cand_base}/search") == "200"
+        cand_root = code(f"{cand_base}/")
+        cand_status = code(f"{cand_base}/status")
+        cand_search = code(f"{cand_base}/search")
+        print("candidate_root=", cand_root)
+        print("candidate_status=", cand_status)
+        print("candidate_search=", cand_search)
+        ok = ok and cand_root == "200" and cand_status == "200" and cand_search in ("200", "307")
         if not ok:
             print("CANDIDATE_FAILED_OLD_UNTOUCHED")
             logs = sudo("logs", "--tail", "15", CANDIDATE)
@@ -160,11 +163,17 @@ def main():
                 final_ok = True
                 break
             time.sleep(2.5)
-        print("final_loopback=", code(f"{loop_base}/"))
-        print("final_search_loopback=", code(f"{loop_base}/search"))
-        print("final_public=", code(f"{PUBLIC_URL}/"))
-        print("final_public_search=", code(f"{PUBLIC_URL}/search"))
-        if not (final_ok and code(f"{PUBLIC_URL}/") == "200"):
+        final_loop_root = code(f"{loop_base}/")
+        final_loop_search = code(f"{loop_base}/search")
+        final_pub_root = code(f"{PUBLIC_URL}/")
+        final_pub_status = code(f"{PUBLIC_URL}/status")
+        final_pub_search = code(f"{PUBLIC_URL}/search")
+        print("final_loopback=", final_loop_root)
+        print("final_search_loopback=", final_loop_search)
+        print("final_public=", final_pub_root)
+        print("final_public_status=", final_pub_status)
+        print("final_public_search=", final_pub_search)
+        if not (final_ok and final_pub_root == "200" and final_pub_status == "200" and final_pub_search in ("200", "307")):
             print("FINAL_FAILED_ROLLING_BACK")
             sudo("rm", "-f", CONTAINER)
             sudo("rename", PREV, CONTAINER)

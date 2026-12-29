@@ -35,16 +35,19 @@ files by the switch scripts and are never printed or uploaded.
 1. Preflight: fail fast listing any missing secret/var.
 2. Package `git archive HEAD` (tracked files only — no `.env`,
    `node_modules`, or local sessions) and `scp` it to the server.
-3. On the server (`remote-deploy.sh`): extract over the checkout,
+3. On the server (`remote-deploy.sh`): extract into a clean temp build
+   directory (and sync the checkout without stale `web/app` routes),
    build `falcn-gateway:<tag>` and/or `falcn-web:<tag>` images.
 4. Gateway: start a candidate on `127.0.0.1:18080` with the running
    container's env/network; require health + a signed empty-search
    answer, then retag and recreate only the gateway Compose service.
 5. Web: start a candidate on the next port with the running
-   container's env; require `/`, `/search`, `/status` 200, then
-   stop/rename the old container and start the new one.
-6. Verify `PUBLIC_URL/` and `PUBLIC_URL/search` return 200 from the
-   runner. Any failed final check rolls back automatically.
+   container's env; require `/` and `/status` 200 plus `/search` 200 or
+   307 (auth redirect), then stop/rename the old container and start
+   the new one.
+6. Verify `PUBLIC_URL/` and `PUBLIC_URL/status` return 200 and
+   `PUBLIC_URL/search` returns 200 or 307 from the runner. Any failed
+   final check rolls back automatically.
 
 Inputs `deploy_gateway` / `deploy_web` (default `true`) allow
 single-service runs. Concurrent runs are serialized

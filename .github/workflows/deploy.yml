@@ -116,11 +116,14 @@ jobs:
 
       - name: Verify public site
         run: |
-          for path in "/" "/search"; do
+          for path in "/" "/status"; do
             code="$(curl -s -m 180 -o /dev/null -w '%{http_code}' "$DEPLOY_PUBLIC_URL$path")"
             echo "$DEPLOY_PUBLIC_URL$path -> HTTP $code"
             [ "$code" = "200" ] || { echo "::error::public verification failed for $path"; exit 1; }
           done
+          search_code="$(curl -s -m 180 -o /dev/null -w '%{http_code}' "$DEPLOY_PUBLIC_URL/search")"
+          echo "$DEPLOY_PUBLIC_URL/search -> HTTP $search_code"
+          [ "$search_code" = "200" ] || [ "$search_code" = "307" ] || { echo "::error::public verification failed for /search"; exit 1; }
 
       - name: Summary
         run: |

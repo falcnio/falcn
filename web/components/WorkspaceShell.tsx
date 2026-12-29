@@ -1,0 +1,64 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Brand } from "./Marketing";
+import { Icon, type IconName } from "@/components/Icons";
+import { CompareTray, GlobalShortcuts, ThemeToggle } from "@/components/Chrome";
+
+const navigation: { href: string; label: string; icon: IconName }[] = [
+  { href: "/collections", label: "Collections", icon: "grid" },
+  { href: "/search", label: "Search gifts", icon: "search" },
+  { href: "/usernames", label: "Usernames", icon: "at" },
+  { href: "/numbers", label: "+888 numbers", icon: "hash" },
+  { href: "/compare", label: "Compare", icon: "compare" },
+  { href: "/lookup", label: "Batch lookup", icon: "gift" },
+  { href: "/developers", label: "API reference", icon: "code" },
+];
+
+export function WorkspaceShell({ children, username, signOutAction, syntheticPreview = false }: { children: React.ReactNode; username: string; signOutAction: () => Promise<void>; syntheticPreview?: boolean }) {
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const active = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    if (open) window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [open]);
+  return <div className="workspace">
+    <header className="workspace-topbar">
+      <div className="workspace-bar">
+        <Brand />
+        <button className="icon-button mobile-menu" aria-label={open ? "Close navigation" : "Open navigation"}
+          aria-expanded={open} aria-controls="workspace-navigation" onClick={() => setOpen(!open)}>
+          {open ? "×" : "☰"}
+        </button>
+        {open && <button className="nav-backdrop" aria-label="Dismiss menu" onClick={() => setOpen(false)} />}
+        <nav id="workspace-navigation" className={open ? "is-open" : ""} aria-label="Workspace">
+          {navigation.map(item => <Link key={item.href} href={item.href} prefetch={false}
+            aria-current={active?.href === item.href ? "page" : undefined} onClick={() => setOpen(false)}>
+            <Icon name={item.icon} />{item.label}
+          </Link>)}
+        </nav>
+        <div className="topbar-actions">
+          <ThemeToggle label="Toggle theme" />
+          <span className="user-avatar" title={username} aria-label={`Signed in as ${username}`}>{username.slice(0, 2).toUpperCase()}</span>
+          <form action={signOutAction}><button className="icon-button" aria-label="Sign out" title="Sign out"><Icon name="logout" width="17" /></button></form>
+        </div>
+      </div>
+    </header>
+    <div className="workspace-body">
+      <main id="main-content" className="workspace-content">
+        <div className="workspace-notice">
+          {syntheticPreview ? "Synthetic design preview · Sample records only" : "Saved observations · Check marketplace prices before trading"}
+          <Link href="/status" prefetch={false}>Status <Icon name="arrow" width="14" /></Link>
+        </div>
+        {children}
+      </main>
+      <footer className="workspace-footer"><span>Falcn · Telegram collectibles</span><Link href="/coverage" prefetch={false}>Coverage</Link><Link href="/status" prefetch={false}>Status</Link></footer>
+    </div>
+    <CompareTray label="Compare" clearLabel="Clear" /><GlobalShortcuts />
+  </div>;
+}

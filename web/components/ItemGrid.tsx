@@ -18,11 +18,9 @@ type Props = {
   compareFullLabel: string;
 };
 
-// Cursor grid (plan §19.1): explicit button stays for keyboard/AT
-// users and no-JS-observer environments; an IntersectionObserver
-// sentinel auto-loads the next page near the viewport bottom.
-// The page keys this component by filter query, cancelling an old
-// request when filters change. Loading state never owns cleanup.
+// Bounded cursor grid: explicit paging avoids draining pages and media
+// automatically. Item data appears before optional poster enrichment.
+// Keying by filter query cancels obsolete requests on filter navigation.
 export default function ItemGrid({
   initialItems,
   initialCursor,
@@ -42,8 +40,29 @@ export default function ItemGrid({
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
-  const sentinelRef = useRef<HTMLDivElement | null>(null);
-  const loadRef = useRef<() => Promise<void>>(async () => {});
+  const [sessionExpired, setSessionExpired] = useState(false);
+
+  // Render known items immediately; posters are optional enrichment.
+  // One bounded batch per page, rather than blocking SSR or N media calls.
+  useEffect(() => {
+    const missing = items.filter((item) => !media[item.slug]).map((item) => item.slug);
+    if (!missing.length) return;
+    const controller = new AbortController();
+    void fetch("/backend/v1/media:resolve", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slugs: missing }),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5_000)]),
+    }).then(async (response) => {
+      if (!response.ok) return;
+      const resolved = await response.json() as MediaResolveResult;
+      if (controller.signal.aborted || !Array.isArray(resolved.entries)) return;
+      const entries = Object.fromEntries(resolved.entries.filter((entry) => entry.media).map((entry) => [entry.slug, entry.media as MediaHotlink]));
+      setMedia((previous) => ({ ...previous, ...entries }));
+    }).catch(() => { /* Numbered placeholders remain usable. */ });
+    return () => controller.abort();
+    // A new item page triggers a batch. A failed media request is not auto-retried.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -55,33 +74,18 @@ export default function ItemGrid({
     setFailed(false);
     try {
       const response = await fetch(`/backend/v1/items?${queryBase}&cursor=${encodeURIComponent(cursor)}`,
-        { signal: controller.signal });
+        { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(17_000)]) });
+      if (response.status === 401) setSessionExpired(true);
       if (!response.ok) throw new Error("Items unavailable");
       const page = await response.json() as ItemPage;
       if (!Array.isArray(page.items) || (page.next_cursor && page.next_cursor === cursor)) {
         throw new Error("Invalid cursor page");
-      }
-      let resolved: MediaResolveResult | undefined;
-      if (page.items.length) {
-        try {
-          const posters = await fetch("/backend/v1/media:resolve", {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ slugs: page.items.map((item) => item.slug) }),
-            signal: controller.signal,
-          });
-          if (posters.ok) resolved = await posters.json() as MediaResolveResult;
-        } catch { /* Item browsing stays available when posters are unavailable. */ }
       }
       if (controller.signal.aborted) return;
       setItems((previous) => {
         const seen = new Set(previous.map((item) => item.slug));
         return [...previous, ...page.items.filter((item) => !seen.has(item.slug))];
       });
-      if (resolved) {
-        const entries = Object.fromEntries(resolved.entries.filter((entry) => entry.media)
-          .map((entry) => [entry.slug, entry.media as MediaHotlink]));
-        setMedia((previous) => ({ ...previous, ...entries }));
-      }
       setCursor(page.next_cursor ?? null);
     } catch {
       if (!controller.signal.aborted) setFailed(true);
@@ -90,23 +94,6 @@ export default function ItemGrid({
       if (!controller.signal.aborted) setLoading(false);
     }
   }
-
-  useEffect(() => {
-    loadRef.current = loadMore;
-  });
-
-  useEffect(() => {
-    const el = sentinelRef.current;
-    if (!el || !cursor || loading || failed) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) void loadRef.current();
-      },
-      { rootMargin: "600px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [cursor, loading, failed, items.length]);
 
   return (
     <div>
@@ -121,10 +108,9 @@ export default function ItemGrid({
           />
         ))}
       </div>
-      <div ref={sentinelRef} aria-hidden />
       <div className="mt-6 flex flex-col items-center gap-3">
-        <p className="text-sm opacity-60" aria-live="polite">{items.length} {itemsLabel}</p>
-        {failed ? <p role="alert" className="text-sm">{errorLabel}</p> : null}
+        {itemsLabel ? <p className="text-sm opacity-60" aria-live="polite">{items.length} {itemsLabel}</p> : null}
+        {failed ? <p role="alert" className="text-sm">{sessionExpired ? <a href="/login" className="text-link">Your session expired. Sign in again →</a> : errorLabel}</p> : null}
         {cursor ? <button type="button" onClick={() => void loadMore()} disabled={loading} className="button">
           {loading ? loadingLabel : loadMoreLabel}
         </button> : null}

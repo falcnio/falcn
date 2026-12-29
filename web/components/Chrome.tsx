@@ -14,11 +14,7 @@ import {
 export function ThemeToggle({ label }: { label: string }) {
   const [dark, setDark] = useState<boolean | null>(null);
   useEffect(() => {
-    const stored = window.localStorage.getItem("falcn-theme");
-    const isDark =
-      stored === "dark" ||
-      (!stored && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setDark(isDark);
+    setDark(document.documentElement.dataset.theme !== "light");
   }, []);
   return (
     <button
@@ -27,8 +23,7 @@ export function ThemeToggle({ label }: { label: string }) {
       aria-label={label}
       aria-pressed={dark ?? undefined}
       onClick={() => {
-        const next = !(document.documentElement.dataset.theme === "dark" ||
-          (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
+        const next = document.documentElement.dataset.theme === "light";
         document.documentElement.dataset.theme = next ? "dark" : "light";
         try {
           window.localStorage.setItem("falcn-theme", next ? "dark" : "light");

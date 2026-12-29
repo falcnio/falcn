@@ -1,5 +1,6 @@
 import Link from "next/link";
 import ItemCard from "@/components/ItemCard";
+import DataState from "@/components/DataState";
 import { batchGetItems, itemSummaryFromDetail, parseListParam } from "@/lib/api";
 import { formatMoney, lowestByCurrency } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
@@ -49,7 +50,7 @@ export default async function LookupPage({
       </form>
 
       {requested.length && result && !result.ok ? (
-        <p className="card mt-5">{t.unavailable}</p>
+        <div className="mt-5"><DataState status={result.status} /></div>
       ) : null}
 
       {result?.ok ? (

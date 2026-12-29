@@ -11,9 +11,14 @@
     "types": "openapi-typescript ../api/openapi.json -o lib/api-types.ts"
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "@fontsource-variable/newsreader": "6.0.2",
+    "@fontsource-variable/sora": "6.0.1",
+    "@fontsource/anton": "6.0.1",
     "@tanstack/react-virtual": "^3.14.34",
     "lottie-web": "^5.13.0",
     "next": "^16.5.1",
+    "next-auth": "5.0.0-beta.32",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

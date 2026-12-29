@@ -12,8 +12,8 @@ function NameRow({ item }: { item: NameDetail }) {
   return (
     <tr>
       <td>
-        <Link href={`/numbers/${encodeURIComponent(item.value)}`} className="row-link mono">
-          {nameDisplay("number", item.value)}
+        <Link href={`/usernames/${encodeURIComponent(item.value)}`} className="row-link">
+          {nameDisplay("username", item.value)}
         </Link>
       </td>
       <td>
@@ -28,19 +28,18 @@ function NameRow({ item }: { item: NameDetail }) {
   );
 }
 
-export default async function NumbersPage({
+export default async function UsernamesPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const t = getDictionary("en");
   const sp = await searchParams;
-  const rawQuery = (typeof sp.q === "string" ? sp.q : "").trim().replace(/[\s+-]/g, "");
+  const rawQuery = (typeof sp.q === "string" ? sp.q : "").trim().replace(/^@/, "").toLowerCase();
   const state = typeof sp.state === "string" && STATES.includes(sp.state as (typeof STATES)[number]) ? sp.state : "";
   const cursor = typeof sp.cursor === "string" ? sp.cursor : undefined;
 
-  const lookup = rawQuery ? await getName("number", rawQuery) : null;
-  const list = await getNames("number", { state: state || undefined, limit: 50, cursor });
+  const [lookup, list] = await Promise.all([rawQuery ? getName("username", rawQuery) : Promise.resolve(null), getNames("username", { state: state || undefined, limit: 50, cursor })]);
 
   const stateLabels: Record<string, string> = {
     "": t.all,
@@ -52,22 +51,22 @@ export default async function NumbersPage({
   };
 
   const nextHref = list.ok && list.data.next_cursor
-    ? `/numbers?${new URLSearchParams({ ...(state ? { state } : {}), cursor: list.data.next_cursor }).toString()}`
+    ? `/usernames?${new URLSearchParams({ ...(state ? { state } : {}), cursor: list.data.next_cursor }).toString()}`
     : null;
 
   return (
     <div>
-      <h1 className="fade-up mt-4 text-3xl font-extrabold tracking-tight">{t.numbers}</h1>
+      <h1 className="fade-up mt-4 text-3xl font-extrabold tracking-tight">{t.usernames}</h1>
       <p className="hint mt-1 fade-up" style={{ "--i": 1 } as React.CSSProperties}>
-        +888 collectible numbers from projected on-chain records. Open any row for full detail.
+        Fragment @usernames from projected on-chain records. Open any row for full detail.
       </p>
-      <form action="/numbers" className="fade-up mt-5 flex max-w-xl gap-2" role="search" style={{ "--i": 2 } as React.CSSProperties}>
-        <label htmlFor="number-search" className="sr-only">{t.search}</label>
+      <form action="/usernames" className="fade-up mt-5 flex max-w-xl gap-2" role="search" style={{ "--i": 2 } as React.CSSProperties}>
+        <label htmlFor="username-search" className="sr-only">{t.search}</label>
         <input
-          id="number-search"
+          id="username-search"
           name="q"
           defaultValue={rawQuery}
-          placeholder={`${t.numberPlaceholder}  ( / )`}
+          placeholder={`${t.usernamePlaceholder}  ( / )`}
           className="search-input"
           type="search"
           data-search-input
@@ -79,10 +78,10 @@ export default async function NumbersPage({
         <div className="card mt-4 text-sm fade-up">
           {lookup.ok ? (
             <dl className="detail-grid">
-              <dt>{t.numbers}</dt>
+              <dt>{t.usernames}</dt>
               <dd>
-                <Link href={`/numbers/${encodeURIComponent(lookup.data.value)}`} className="row-link mono">
-                  {nameDisplay("number", lookup.data.value)}
+                <Link href={`/usernames/${encodeURIComponent(lookup.data.value)}`} className="row-link">
+                  @{lookup.data.value}
                 </Link>
               </dd>
               <dt>{t.state}</dt>
@@ -104,7 +103,7 @@ export default async function NumbersPage({
         {STATES.map((s) => (
           <Link
             key={s || "all"}
-            href={s ? `/numbers?state=${s}` : "/numbers"}
+            href={s ? `/usernames?state=${s}` : "/usernames"}
             className={`chip ${state === s ? "chip-active" : ""}`}
             aria-current={state === s ? "true" : undefined}
           >
@@ -122,7 +121,7 @@ export default async function NumbersPage({
           <table className="data-table">
             <thead>
               <tr>
-                <th>{t.numbers}</th>
+                <th>{t.usernames}</th>
                 <th>{t.state}</th>
                 <th>{t.price}</th>
                 <th>{t.owner}</th>

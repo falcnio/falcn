@@ -1,8 +1,9 @@
 import Link from "next/link";
+import DataState from "@/components/DataState";
 import { getCoverage } from "@/lib/api";
 import { getDictionary } from "@/lib/i18n";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 export default async function CoveragePage() {
   const t = getDictionary("en");
@@ -16,7 +17,7 @@ export default async function CoveragePage() {
         stay null — they are never estimated.
       </p>
       {!coverage.ok ? (
-        <p className="card mt-4">{t.unavailable}</p>
+        <div className="mt-5"><DataState status={coverage.status} /></div>
       ) : (
         <>
           <div className="stat-row fade-up" style={{ "--i": 2 } as React.CSSProperties}>

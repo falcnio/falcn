@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import DataState from "@/components/DataState";
 import MediaViewer from "@/components/MediaViewer";
 import {
   getItem,
@@ -63,17 +65,12 @@ export default async function ItemPage({
     return (
       <div className="fade-up">
         <h1 className="text-2xl font-bold break-all">{slug}</h1>
-        <p className="card mt-4">{t.unavailable}</p>
+        <div className="mt-4"><DataState status={result.status} /></div>
       </div>
     );
   }
 
   const item = result.data;
-  const [history, mediaFallback] = await Promise.all([
-    getItemHistory(slug, historyCursor),
-    item.media ? Promise.resolve(null) : getItemMedia(slug),
-  ]);
-  const media = item.media ?? (mediaFallback?.ok ? mediaFallback.data : null);
   const attrs = [
     { label: t.attributesModel, detail: item.attributes.model },
     { label: t.attributesPattern, detail: item.attributes.pattern },
@@ -110,14 +107,7 @@ export default async function ItemPage({
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
         <div className="fade-up lg:sticky lg:top-24" style={{ "--i": 2 } as React.CSSProperties}>
-          <MediaViewer
-            posterUrl={media?.poster_url}
-            lottieUrl={media?.lottie_url}
-            credit={media?.credit}
-            title={item.slug}
-            playLabel={t.playAnimation}
-            stopLabel={t.stopAnimation}
-          />
+          <Suspense fallback={<div className="skeleton aspect-square rounded-xl" />}><ItemMediaPanel item={item} /></Suspense>
         </div>
 
         <div className="space-y-6">
@@ -213,6 +203,25 @@ export default async function ItemPage({
             )}
           </section>
 
+          <Suspense fallback={<section className="card"><h2 className="font-semibold">Recorded activity</h2><div className="skeleton skeleton-row mt-4" /></section>}><ItemHistory slug={slug} historyCursor={historyCursor} /></Suspense>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+async function ItemMediaPanel({ item }: { item: import("@/lib/api").ItemDetailExt }) {
+  const t = getDictionary("en");
+  const fallback = item.media ? null : await getItemMedia(item.slug);
+  const media = item.media ?? (fallback?.ok ? fallback.data : null);
+  if (!media) return <div className="empty-state"><p>A preview is not available for this item yet.</p></div>;
+  return <MediaViewer posterUrl={media.poster_url} lottieUrl={media.lottie_url} credit={media.credit} title={item.slug} playLabel={t.playAnimation} stopLabel={t.stopAnimation} />;
+}
+
+async function ItemHistory({ slug, historyCursor }: { slug: string; historyCursor?: string }) {
+  const t = getDictionary("en");
+  const history = await getItemHistory(slug, historyCursor);
+  return (
           <section className="card fade-up" aria-label={t.history} style={{ "--i": 5 } as React.CSSProperties}>
             <h2 className="font-bold">{t.history}</h2>
             {!history.ok ? (
@@ -249,8 +258,5 @@ export default async function ItemPage({
               </div>
             ) : null}
           </section>
-        </div>
-      </div>
-    </div>
   );
 }

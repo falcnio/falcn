@@ -1,6 +1,8 @@
 // Small offline MVP smoke. Run after npm run build; --serve keeps the
 // synthetic preview open for a browser check. No real sources or database.
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { encode } from "next-auth/jwt";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -11,6 +13,11 @@ const at = "2026-12-12T12:00:00Z";
 const port = Number(process.env.MVP_SMOKE_PORT ?? 3100);
 const base = `http://127.0.0.1:${port}`;
 const keep = process.argv.includes("--serve");
+const secret = randomBytes(48).toString("base64url");
+const sessionCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: 3600 })}`;
+const invalidCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret: "other-synthetic-secret", salt: "authjs.session-token", maxAge: 3600 })}`;
+const expiredCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: -3600 })}`;
+const authenticatedFetch = (url, options = {}) => { const headers = new Headers(options.headers); headers.set("Cookie", sessionCookie); return fetch(url, { ...options, headers }); };
 const collections = Array.from({ length: 151 }, (_, i) => ({
   id: `gift-${i + 1}`, gift_id: String(i + 1), title: i === 0 ? "Fixture Bloom" : `Sample Collection ${i + 1}`,
   slug_prefix: i === 0 ? "FixtureBloom" : null, issued: null, total: null, ton_collection: null,
@@ -28,13 +35,22 @@ function stop() { child?.kill(); fixture.close(); }
 const fixture = createServer(async (req, res) => {
   const url = new URL(req.url, "http://fixture");
   const send = (body, status = 200) => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(body)); };
+  // Test-harness-only session for an interactive synthetic browser preview.
+  // Not part of the Next app and never present in its Docker image.
+  if (url.pathname === "/__preview-login" && keep) {
+    res.writeHead(302, { "Set-Cookie": `${sessionCookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=3600`, Location: `${base}/collections` }); res.end(); return;
+  }
   if (url.pathname === "/__stop" && req.method === "POST") { send({ stopped: true }); setTimeout(stop, 30); return; }
   if (url.pathname === "/__fail-cursor" && req.method === "POST") { failCursor = true; send({ ready: true }); return; }
   if (url.pathname === "/poster.svg") { res.writeHead(200, { "Content-Type": "image/svg+xml" }); res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="28" fill="#cbdcff"/><rect x="55" y="75" width="90" height="80" rx="9" fill="#5575dd"/><path d="M100 75V155M55 100H145" stroke="#fff" stroke-width="8"/></svg>'); return; }
   if (req.headers["x-api-key"] !== key) { send({ detail: "API key required" }, 401); return; }
   authenticatedRequests++;
   const media = { status: "hotlink", poster_url: `http://127.0.0.1:${fixture.address().port}/poster.svg`, lottie_url: "", credit: "Synthetic fixture" };
-  if (url.pathname === "/v1/collections") return send({ collections, next_cursor: null });
+  if (url.pathname === "/v1/collections") {
+    const offset = Number(url.searchParams.get("cursor") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 50);
+    return send({ collections: collections.slice(offset, offset + limit), next_cursor: offset + limit < collections.length ? String(offset + limit) : null });
+  }
   if (url.pathname.endsWith("/attributes")) return send({ collection_id: "gift-1", attributes: ["Model A", "Model B"].map((name) => ({
     ...attribute(name), kind: "model", item_count: name === "Model A" ? 103 : 102, listed_count: 100, floors: collections[0].floors,
   })) });
@@ -99,7 +115,7 @@ const fixture = createServer(async (req, res) => {
 await new Promise((resolve) => fixture.listen(0, "127.0.0.1", resolve));
 const api = `http://127.0.0.1:${fixture.address().port}`;
 child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-  cwd: root, env: { ...process.env, LOCHIN_API_URL: api, LOCHIN_API_KEY: key }, stdio: ["ignore", "pipe", "pipe"],
+  cwd: root, env: { ...process.env, LOCHIN_API_URL: api, LOCHIN_API_KEY: key, LOCHIN_SYNTHETIC_PREVIEW: "1", AUTH_SECRET: secret, AUTH_GITHUB_ID: "synthetic-github-id", AUTH_GITHUB_SECRET: "synthetic-github-secret", AUTH_URL: base }, stdio: ["ignore", "pipe", "pipe"],
 });
 for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { output = (output + data).slice(-6000); });
 process.on("SIGINT", stop);
@@ -113,50 +129,114 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert(ready, output);
+  const landingRequests = authenticatedRequests;
+  const started = performance.now();
   const home = await (await fetch(base)).text();
-  assert(home.includes("Sample Collection 151"), "catalog beyond first 50");
+  const landingMs = performance.now() - started;
+  assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("plushpepe/Cozy%20Galaxy.png") && home.includes("Cozy Galaxy"), "new landing page");
+  const giftCollections = (html) => [...html.matchAll(/<img[^>]+src="https:\/\/api\.changes\.tg\/model\/([^/]+)\//g)].map(m => m[1]);
+  const homeGifts = giftCollections(home);
+  assert(homeGifts.length >= 50 && new Set(homeGifts).size === homeGifts.length, "unique collections across all landing sections");
+  assert(!home.includes("Pause animation") && !home.includes("Falcn is independent") && !home.includes("@GiftChanges"), "minimal landing controls and footer");
+  assert(home.includes("backdrop-intro") && home.includes("iongem/Sapphire.png"), "background previews");
+  assert.equal(home.split('class="stage"').length - 1, 1, "one shared gift player across all scroll sections");
+  assert.equal(authenticatedRequests, landingRequests, "landing has zero gateway dependencies");
+  for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers"]) {
+    const response = await fetch(`${base}${path}`, { redirect: "manual" });
+    assert.equal(response.status, 307, `anonymous ${path} requires login`);
+    assert(new URL(response.headers.get("location"), base).pathname === "/login");
+  }
+  const beforeAnonymous = authenticatedRequests;
+  assert.equal((await fetch(`${base}/backend/v1/items?collection=gift-1`)).status, 401, "anonymous proxy denies data");
+  assert.equal((await fetch(`${base}/backend/v1/items:search`, { method: "POST", body: "{}" })).status, 401, "anonymous POST proxy denied");
+  assert.equal(authenticatedRequests, beforeAnonymous, "anonymous proxy never reaches gateway");
+  for (const cookie of [invalidCookie, expiredCookie]) {
+    assert.equal((await fetch(`${base}/backend/v1/items`, { headers: { Cookie: cookie } })).status, 401, "invalid and expired sessions fail closed");
+  }
+  const login = await (await fetch(`${base}/login?next=%2Fitems%2FFixtureBloom-1`)).text();
+  assert(login.includes("Continue with GitHub"), "configured GitHub login button");
+  assert(login.includes("plushpepe/Cozy%20Galaxy.png") && login.includes("this gift"), "featured model and destination-aware sign-in");
+  const docsLogin = await (await fetch(base + "/login?next=%2Fdevelopers")).text();
+  assert(docsLogin.includes("API reference"), "docs sign-in destination");
+  assert(login.includes("backdrop-login") && !login.includes('class="stage"'), "static login previews");
+  const loginGifts = giftCollections(login);
+  assert(loginGifts.length >= 12 && new Set(loginGifts).size === loginGifts.length, "unique sign-in gifts");
+  assert.deepEqual(loginGifts.filter(g => homeGifts.includes(g)), ["plushpepe"], "only the featured model carries over to sign-in");
+  assert(!login.includes(secret) && !login.includes(key), "no server credentials in login HTML");
+  const csrf = await fetch(`${base}/api/auth/csrf`);
+  const { csrfToken } = await csrf.json();
+  const csrfCookie = csrf.headers.getSetCookie().map((cookie) => cookie.split(";")[0]).join("; ");
+  const startSignIn = await fetch(`${base}/api/auth/signin/github`, {
+    method: "POST", redirect: "manual",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1", Cookie: csrfCookie },
+    body: new URLSearchParams({ csrfToken, callbackUrl: `${base}/collections` }),
+  });
+  const authorize = new URL((await startSignIn.json()).url);
+  assert.equal(authorize.hostname, "github.com");
+  assert.equal(authorize.searchParams.get("scope"), "read:user", "no repository or private-email scope");
+  assert.equal(authorize.searchParams.get("code_challenge_method"), "S256", "PKCE enabled");
+  assert(authorize.searchParams.get("state"), "OAuth state enabled");
+  assert(startSignIn.headers.getSetCookie().some((cookie) => cookie.includes("pkce.code_verifier") && cookie.includes("HttpOnly")), "HttpOnly PKCE cookie");
+  const loggedInLogin = await authenticatedFetch(`${base}/login?next=https%3A%2F%2Fevil.example`, { redirect: "manual" });
+  assert.equal(loggedInLogin.status, 307);
+  assert.equal(new URL(loggedInLogin.headers.get("location"), base).pathname, "/collections", "unsafe post-login destination rejected");
+  const catalog = await (await authenticatedFetch(`${base}/collections`)).text();
+  assert(catalog.includes("Sample Collection 50") && !catalog.includes("Sample Collection 151"), "bounded first catalog page");
+  const lastCatalog = await (await authenticatedFetch(`${base}/collections?cursor=150`)).text();
+  assert(lastCatalog.includes("Sample Collection 151"), "last catalog cursor page");
   assert(!home.includes(key), "SSR key must not reach HTML");
-  const search = await (await fetch(`${base}/?q=Fixture`)).text();
+  const search = await (await authenticatedFetch(`${base}/collections?q=Fixture`)).text();
   assert(search.includes("Fixture Bloom") && !search.includes("Sample Collection 151"), "collection search");
-  const collection = await (await fetch(`${base}/collections/gift-1`)).text();
-  assert(collection.includes("poster.svg") && collection.includes("Load more"), "gallery and cursor button");
-  const filtered = await (await fetch(`${base}/collections/gift-1?model=Model%20A`)).text();
+  const collection = await (await authenticatedFetch(`${base}/collections/gift-1`)).text();
+  assert(collection.includes("FixtureBloom-1") && collection.includes("Load more"), "gallery and cursor button");
+  const filtered = await (await authenticatedFetch(`${base}/collections/gift-1?model=Model%20A`)).text();
   assert(filtered.includes("FixtureBloom-1") && !filtered.includes('href="/items/FixtureBloom-2"'), "model filter");
-  const item = await (await fetch(`${base}/items/FixtureBloom-1`)).text();
+  const item = await (await authenticatedFetch(`${base}/items/FixtureBloom-1`)).text();
   assert(item.includes("1,234.123456789 GRAM") && item.includes("Item observed"), "exact decimal money and activity");
-  const next = await fetch(`${base}/backend/v1/items?collection=gift-1&limit=100&cursor=100`);
+  const next = await authenticatedFetch(`${base}/backend/v1/items?collection=gift-1&limit=100&cursor=100`);
   assert.equal(next.status, 200, "authenticated browser pagination");
   assert.equal((await next.json()).items.length, 100);
-  const posters = await fetch(`${base}/backend/v1/media:resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-101"] }) });
+  const posters = await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-101"] }) });
   assert.equal(posters.status, 200, "authenticated media batch");
-  assert.equal((await fetch(`${base}/backend/metrics`)).status, 404, "proxy is bounded");
-  assert.equal((await fetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
-  const searchPage = await (await fetch(`${base}/search`)).text();
+  assert.equal((await authenticatedFetch(`${base}/backend/metrics`)).status, 404, "proxy is bounded");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
+  const searchPage = await (await authenticatedFetch(`${base}/search`)).text();
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
-  const statusPage = await (await fetch(`${base}/status`)).text();
+  const statusPage = await (await authenticatedFetch(`${base}/status`)).text();
+  assert(statusPage.includes("@GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
-  const developersPage = await (await fetch(`${base}/developers`)).text();
+  const developersPage = await (await authenticatedFetch(`${base}/developers`)).text();
   assert(developersPage.includes("/v1/items:search"), "developers page (OpenAPI schema)");
-  const lookupPage = await (await fetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
+  const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
   assert(lookupPage.includes("FixtureBloom-1") && lookupPage.includes("Nope-9"), "lookup page (batchGet found/missing)");
-  const comparePage = await (await fetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();
+  const comparePage = await (await authenticatedFetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();
   assert(comparePage.includes("FixtureBloom-2"), "compare page (batchGet up to 4)");
-  const usernameDetail = await (await fetch(`${base}/usernames/fixtureuser`)).text();
+  const usernameDetail = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
-  const numberDetail = await (await fetch(`${base}/numbers/88800001314`)).text();
+  const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");
-  const proxiedSearch = await fetch(`${base}/backend/v1/items:search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: { limit: 2 } }) });
+  const proxiedSearch = await authenticatedFetch(`${base}/backend/v1/items:search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: { limit: 2 } }) });
   assert.equal(proxiedSearch.status, 200, "proxied items:search");
-  const proxiedBatch = await fetch(`${base}/backend/v1/items:batchGet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
+  const proxiedBatch = await authenticatedFetch(`${base}/backend/v1/items:batchGet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
   assert.equal(proxiedBatch.status, 200, "proxied items:batchGet");
   assert.equal((await proxiedBatch.json()).found, 1);
-  assert.equal((await fetch(`${base}/backend/v1/collections?limit=5`)).status, 200, "proxied collections (client select)");
-  assert.equal((await fetch(`${base}/backend/v1/fx`)).status, 200, "proxied fx");
-  assert.equal((await fetch(`${base}/backend/v1/schema`)).status, 200, "proxied schema");
-  assert.equal((await fetch(`${base}/backend/v1/items/FixtureBloom-1/media`)).status, 200, "proxied item media");
-  assert.equal((await fetch(`${base}/backend/v1/items/FixtureBloom-1/history`)).status, 200, "proxied item history");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/collections?limit=5`)).status, 200, "proxied collections (client select)");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/fx`)).status, 200, "proxied fx");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/schema`)).status, 200, "proxied schema");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/items/FixtureBloom-1/media`)).status, 200, "proxied item media");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/items/FixtureBloom-1/history`)).status, 200, "proxied item history");
+  const session = await (await authenticatedFetch(`${base}/api/auth/session`)).json();
+  assert.equal(session.user.name, "fixturecollector");
+  assert(!("email" in session.user) && !("access_token" in session), "minimal public session");
+  const signOut = await fetch(`${base}/api/auth/signout`, {
+    method: "POST", redirect: "manual",
+    headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Auth-Return-Redirect": "1", Cookie: `${sessionCookie}; ${csrfCookie}` },
+    body: new URLSearchParams({ csrfToken, callbackUrl: base }),
+  });
+  assert(signOut.headers.getSetCookie().some((cookie) => cookie.startsWith("authjs.session-token=;") && cookie.includes("Max-Age=0")), "sign-out expires the web cookie");
   assert(authenticatedRequests > 0);
-  console.log("PASS: catalog search, filters, posters, activity, exact money, keyed pagination/media, proxy bounds, search/status/developers/lookup/compare/name-detail pages");
+  console.log(`MEASURED: local static landing completed in ${landingMs.toFixed(1)} ms; zero gateway requests (synthetic workstation, not a production SLO)`);
+  console.log("PASS: static landing, GitHub session gates, anonymous/invalid/expired-session denial, safe redirects, catalog cursors, filters, activity, exact money, keyed media, proxy bounds and workspace pages");
   if (keep) console.log(`SYNTHETIC PREVIEW ${base} ; fixture controls ${api}`);
-} catch (error) { console.error(error); stop(); process.exitCode = 1; }
+} catch (error) { console.error(error); console.error(output); stop(); process.exitCode = 1; }
 finally { if (!keep) stop(); }

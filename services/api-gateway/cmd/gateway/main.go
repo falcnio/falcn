@@ -134,10 +134,15 @@ func main() {
 		options.Items = wrappedSource
 		logger.Info("search backend enabled", "backend", "typesense", "collection", tsConfig.Collection)
 	}
+	// WriteTimeout must exceed the widest DB budget (searchQueryTimeout,
+	// 20s): Go applies it as an absolute deadline from header-read to
+	// response-complete, so a 10s write timeout closed the socket under
+	// slow-but-legitimate search/list queries instead of letting the
+	// handler answer (503 or 200) within its DB budget.
 	server := &http.Server{
 		Addr: addr, Handler: gateway.New(options),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
-		WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10,
+		WriteTimeout: 30 * time.Second, IdleTimeout: 60 * time.Second, MaxHeaderBytes: 32 << 10,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

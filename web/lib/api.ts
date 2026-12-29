@@ -59,7 +59,9 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
       headers,
       method: body === undefined ? "GET" : "POST",
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: AbortSignal.timeout(10_000),
+      // Must outlive the gateway's widest DB budget (search snapshot 20s);
+      // detail reads still resolve at the gateway's own 5s cap.
+      signal: AbortSignal.timeout(25_000),
       redirect: "error",
       ...(body === undefined ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });

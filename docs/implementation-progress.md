@@ -47,6 +47,13 @@ sinks + projector sharing Postgres with the gateway) heavy reads now
 complete in seconds behind skeletons instead of failing at 5s; small
 reads were already ~1s. Verified: gofmt/vet/test (api-gateway), web
 typecheck/build/smoke PASS.
+Same-day follow-up while deploying that fix: live candidate testing showed
+the gateway HTTP server's `WriteTimeout: 10s` closed sockets under those
+now-legitimate >10s search/list handlers ("other side closed" at 12–16s),
+and the web client's 10s fetch abort would have cut them anyway. Gateway
+`WriteTimeout` raised to 30s (must exceed the 20s search budget; Go applies
+it header-read→response-complete) and the web fetch timeout to 25s.
+Verified: go vet/test, web typecheck/build/smoke PASS.
 
 **2026-12-13 — Full-universe backfill wiring (ADR 0042), owner-directed
 Phase 0/1 completion pass.** Fixed the three audit defects that blocked

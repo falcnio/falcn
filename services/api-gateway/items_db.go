@@ -29,8 +29,29 @@ type DBItemSource struct {
 // handler until the socket times out.
 const queryTimeout = 5 * time.Second
 
+// Heavy aggregate reads get wider budgets: Search runs checkpoint, total,
+// page and up to 8 facet queries inside one snapshot, and Collections/
+// Items attach per-row listing/floor facts. Under projection load (the
+// projector and bundle sinks writing the same Postgres) these legitimately
+// exceed 5s; failing them fast made the web catalog/search unusable while
+// small reads still succeeded. Detail, names, coverage and FX reads keep
+// the tight queryTimeout above. These are ceilings, not targets: queries
+// still return as soon as Postgres answers.
+const (
+	searchQueryTimeout = 20 * time.Second
+	listQueryTimeout   = 15 * time.Second
+)
+
 func dbQueryCtx(ctx context.Context) (context.Context, context.CancelFunc) {
 	return context.WithTimeout(ctx, queryTimeout)
+}
+
+func dbSearchCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, searchQueryTimeout)
+}
+
+func dbListCtx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, listQueryTimeout)
 }
 
 // configurePool bounds the shared *sql.DB used by all gateway DB sources.
@@ -297,7 +318,7 @@ func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, iss
 }
 
 func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, limit int) (CollectionPage, error) {
-	ctx, cancel := dbQueryCtx(ctx)
+	ctx, cancel := dbListCtx(ctx)
 	defer cancel()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
@@ -589,7 +610,7 @@ const itemsListQuery = `
 		ORDER BY i.gift_id, i.num LIMIT $7`
 
 func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error) {
-	ctx, cancel := dbQueryCtx(ctx)
+	ctx, cancel := dbListCtx(ctx)
 	defer cancel()
 	query := itemsListQuery
 	rows, err := s.db.QueryContext(ctx, query,

@@ -1,17 +1,29 @@
 import Link from "next/link";
-import { getCollections } from "@/lib/api";
+import { Suspense } from "react";
+import { PageSkeleton } from "@/components/Skeleton";
+import { getCollections, getCoverage } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
-export default async function HomePage({ searchParams }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+// The hero/search form is static and streams instantly; the catalog
+// grid is a separate async section so a slow gateway (projection load
+// on the same Postgres) shows skeletons for the grid only instead of
+// blocking the whole page. Home fetches one lighter page (50) and
+// pages with the existing cursor link.
+async function CollectionsSection({
+  query,
+  cursor,
+  withListings,
+}: {
+  query: string;
+  cursor?: string;
+  withListings: boolean;
 }) {
   const t = getDictionary("en");
-  const params = await searchParams;
-  const query = (typeof params.q === "string" ? params.q : "").trim().slice(0, 256);
-  const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
-  const withListings = params.listed === "true";
-  const result = await getCollections(200, cursor);
+  const [result, coverage] = await Promise.all([
+    getCollections(50, cursor),
+    getCoverage(),
+  ]);
   const collections = result.ok ? result.data.collections : [];
   const needle = query.toLocaleLowerCase();
   const visible = collections.filter((collection) =>
@@ -23,65 +35,32 @@ export default async function HomePage({ searchParams }: {
   if (result.ok && result.data.next_cursor) more.set("cursor", result.data.next_cursor);
   if (query) more.set("q", query);
   if (withListings) more.set("listed", "true");
-  const totalListed = collections.reduce((sum, c) => sum + (c.listed_count ?? 0), 0);
-  const withFloors = collections.filter((c) => c.floors.length > 0).length;
 
   return (
-    <div>
-      <section className="hero fade-up">
-        <p className="hero-eyebrow">Telegram collectibles</p>
-        <h1>
-          Find your next <span className="grad-text">gift</span>.
-        </h1>
-        <p className="mt-4 max-w-2xl text-lg" style={{ color: "var(--muted)" }}>{t.tagline}</p>
-        <form action="/" className="mt-7 max-w-3xl space-y-3" role="search">
-          <div className="flex gap-2">
-            <label htmlFor="collection-search" className="sr-only">{t.search}</label>
-            <input
-              id="collection-search"
-              name="q"
-              defaultValue={query}
-              placeholder={`${t.searchPlaceholder}  ( / )`}
-              className="search-input"
-              maxLength={256}
-              type="search"
-              data-search-input
-            />
-            <button className="button button-primary flex-none" type="submit">{t.search}</button>
+    <>
+      {coverage.ok ? (
+        <div className="stat-row fade-up" aria-label={t.coverage}>
+          <div className="stat-tile">
+            <div className="stat-value">{coverage.data.totals.collections.toLocaleString("en-US")}</div>
+            <div className="stat-label">{t.collections}</div>
           </div>
-          <div className="flex flex-wrap items-center gap-4">
-            <label className="inline-flex items-center gap-2 text-sm" style={{ color: "var(--muted)" }}>
-              <input type="checkbox" name="listed" value="true" defaultChecked={withListings} />
-              {t.withListings}
-            </label>
-            <Link href="/search" className="text-sm font-semibold hover:underline" style={{ color: "var(--accent)" }}>
-              {t.searchPage} with filters →
-            </Link>
-            <Link href="/lookup" className="text-sm font-semibold hover:underline" style={{ color: "var(--accent)" }}>
-              {t.lookup} →
-            </Link>
+          <div className="stat-tile">
+            <div className="stat-value">{coverage.data.totals.known ?? "—"}</div>
+            <div className="stat-label">{t.known}</div>
           </div>
-        </form>
-        {result.ok ? (
-          <div className="stat-row">
-            <div className="stat-tile fade-up" style={{ "--i": 1 } as React.CSSProperties}>
-              <div className="stat-value">{collections.length.toLocaleString("en-US")}</div>
-              <div className="stat-label">{t.collections}</div>
+          <div className="stat-tile">
+            <div className="stat-value">
+              {coverage.data.totals.coverage_ratio === null
+                ? "—"
+                : `${(coverage.data.totals.coverage_ratio * 100).toFixed(2)}%`}
             </div>
-            <div className="stat-tile fade-up" style={{ "--i": 2 } as React.CSSProperties}>
-              <div className="stat-value">{totalListed.toLocaleString("en-US")}</div>
-              <div className="stat-label">{t.sampledListings}</div>
-            </div>
-            <div className="stat-tile fade-up" style={{ "--i": 3 } as React.CSSProperties}>
-              <div className="stat-value">{withFloors.toLocaleString("en-US")}</div>
-              <div className="stat-label">{t.floors}</div>
-            </div>
+            <div className="stat-label">{t.ratio}</div>
           </div>
-        ) : null}
-      </section>
+        </div>
+      ) : null}
 
       {itemSlug ? (
-        <Link href={`/items/${encodeURIComponent(itemSlug)}`} className="button button-primary mt-2 fade-up">
+        <Link href={`/items/${encodeURIComponent(itemSlug)}`} className="button button-primary mt-6 fade-up">
           {t.openItem}: {itemSlug} →
         </Link>
       ) : null}
@@ -138,6 +117,66 @@ export default async function HomePage({ searchParams }: {
       {result.ok && result.data.next_cursor ? (
         <Link href={`/?${more}`} className="button mt-6">{t.moreCollections}</Link>
       ) : null}
+    </>
+  );
+}
+
+export default async function HomePage({ searchParams }: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const t = getDictionary("en");
+  const params = await searchParams;
+  const query = (typeof params.q === "string" ? params.q : "").trim().slice(0, 256);
+  const cursor = typeof params.cursor === "string" ? params.cursor : undefined;
+  const withListings = params.listed === "true";
+
+  return (
+    <div>
+      <section className="hero fade-up">
+        <p className="hero-eyebrow">Telegram collectibles</p>
+        <h1>
+          Find your next <span className="grad-text">gift</span>.
+        </h1>
+        <p className="mt-4 max-w-2xl text-lg" style={{ color: "var(--muted)" }}>{t.tagline}</p>
+        <form action="/" className="mt-7 max-w-3xl space-y-3" role="search">
+          <div className="flex gap-2">
+            <label htmlFor="collection-search" className="sr-only">{t.search}</label>
+            <input
+              id="collection-search"
+              name="q"
+              defaultValue={query}
+              placeholder={`${t.searchPlaceholder}  ( / )`}
+              className="search-input"
+              maxLength={256}
+              type="search"
+              data-search-input
+            />
+            <button className="button button-primary flex-none" type="submit">{t.search}</button>
+          </div>
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="inline-flex items-center gap-2 text-sm" style={{ color: "var(--muted)" }}>
+              <input type="checkbox" name="listed" value="true" defaultChecked={withListings} />
+              {t.withListings}
+            </label>
+            <Link href="/search" className="text-sm font-semibold hover:underline" style={{ color: "var(--accent)" }}>
+              {t.searchPage} with filters →
+            </Link>
+            <Link href="/lookup" className="text-sm font-semibold hover:underline" style={{ color: "var(--accent)" }}>
+              {t.lookup} →
+            </Link>
+          </div>
+        </form>
+      </section>
+
+      <Suspense
+        fallback={
+          <div aria-busy="true" aria-label={t.loading}>
+            <PageSkeleton />
+          </div>
+        }
+      >
+        <CollectionsSection query={query} cursor={cursor} withListings={withListings} />
+      </Suspense>
     </div>
   );
 }

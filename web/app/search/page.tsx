@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import ItemCard from "@/components/ItemCard";
+import { PageSkeleton } from "@/components/Skeleton";
 import {
   getCollections,
   parseListParam,
@@ -67,16 +69,40 @@ function toggleValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
+// The collection dropdown is the second-heaviest query on this page
+// (all collections with floors). It streams independently behind
+// Suspense so the form and results never wait on it; on failure it
+// degrades to a text input for the collection id.
+async function CollectionSelect({ value }: { value: string }) {
   const t = getDictionary("en");
-  const sp = await searchParams;
-  const query = paramsToSearch(sp);
-  const sortValue =
-    typeof sp.sort === "string" && SORTS[sp.sort]
-      ? sp.sort
-      : `${query.sortField ?? ""}:${query.sortDir ?? ""}`;
+  const collections = await getCollections(200);
+  if (!collections.ok) {
+    return (
+      <input
+        id="search-collection"
+        name="collection"
+        className="select-input mono"
+        defaultValue={value}
+        placeholder="gift-…"
+        aria-label={t.collection}
+      />
+    );
+  }
+  return (
+    <select id="search-collection" name="collection" className="select-input" defaultValue={value}>
+      <option value="">{t.all}</option>
+      {collections.data.collections.map((c) => (
+        <option key={c.id} value={c.id}>
+          {c.title || c.id}
+        </option>
+      ))}
+    </select>
+  );
+}
 
-  const [result, collections] = await Promise.all([searchItems(query), getCollections(200)]);
+async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
+  const t = getDictionary("en");
+  const result = await searchItems(query);
   const media: Record<string, MediaHotlink> = {};
   if (result.ok && result.data.items.length) {
     const posters = await resolveMedia(result.data.items.map((i) => i.slug));
@@ -100,10 +126,98 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     market: query.market ?? [],
   };
 
-  const nextHref =
-    result.ok && result.data.next_cursor
-      ? withParams(sp, (p) => p.set("cursor", result.data.next_cursor as string))
-      : null;
+  if (!result.ok) {
+    return (
+      <p className="card mt-6">
+        {t.unavailable}{" "}
+        <span className="hint">Search runs the same gateway query developers call; under heavy indexing load it can time out — narrow the filters or retry shortly.</span>
+      </p>
+    );
+  }
+
+  const nextHref = result.data.next_cursor
+    ? withParams(sp, (p) => p.set("cursor", result.data.next_cursor as string))
+    : null;
+
+  return (
+    <>
+      {result.data.facets.map((facet) => {
+        if (!facet.values.length) return null;
+        const label = facetLabels[facet.field] ?? facet.field;
+        const active = selected[facet.field] ?? [];
+        return (
+          <section key={facet.field} aria-label={label} className="mt-6">
+            <h3 className="text-sm font-bold mb-2">{label}</h3>
+            <div className="flex flex-wrap gap-1.5">
+              {facet.values.map((v) => {
+                const isActive = active.includes(v.value);
+                const href = withParams(sp, (p) => {
+                  const next = toggleValue(active, v.value);
+                  if (next.length) p.set(facet.field, next.join(","));
+                  else p.delete(facet.field);
+                });
+                return (
+                  <Link
+                    key={v.value}
+                    href={href}
+                    className={`chip fade-up ${isActive ? "chip-active" : ""}`}
+                    aria-current={isActive ? "true" : undefined}
+                    title={v.floors.length ? `${t.observedFloor}: ${v.floors.map((f) => formatMoney(f.price)).join(" · ")}` : undefined}
+                  >
+                    {v.value} <span className="count">{v.count.toLocaleString("en-US")}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+
+      <p className="text-sm mt-8 mb-4" style={{ color: "var(--muted)" }} aria-live="polite">
+        <strong style={{ color: "var(--text)" }}>{result.data.total.toLocaleString("en-US")}</strong>{" "}
+        {t.results} · {t.totalExact}
+      </p>
+      {result.data.items.length === 0 ? (
+        <p className="card">{t.noItems}</p>
+      ) : (
+        <div className="item-grid">
+          {result.data.items.map((item, i) => (
+            <ItemCard
+              key={item.slug}
+              item={item}
+              media={media[item.slug]}
+              index={i}
+              compareLabels={{ add: t.compareAdd, remove: t.compareRemove, full: t.compareFull }}
+            />
+          ))}
+        </div>
+      )}
+      <div className="mt-6 flex gap-2">
+        {query.cursor ? (
+          <Link href={withParams(sp, () => {})} className="button">← {t.previousPage}</Link>
+        ) : null}
+        {nextHref ? (
+          <Link href={nextHref} className="button">{t.nextPage} →</Link>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
+  const t = getDictionary("en");
+  const sp = await searchParams;
+  const query = paramsToSearch(sp);
+  const sortValue =
+    typeof sp.sort === "string" && SORTS[sp.sort]
+      ? sp.sort
+      : `${query.sortField ?? ""}:${query.sortDir ?? ""}`;
+  const selected: Record<string, string[]> = {
+    model: query.model ?? [],
+    pattern: query.pattern ?? [],
+    backdrop: query.backdrop ?? [],
+    market: query.market ?? [],
+  };
 
   return (
     <div>
@@ -112,145 +226,89 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         {t.searchSubtitle}
       </p>
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[280px_1fr]">
-        <aside aria-label={t.filters} className="space-y-6 lg:sticky lg:top-24 self-start">
-          <form action="/search" className="card space-y-4 fade-up" aria-label={t.filters} style={{ "--i": 1 } as React.CSSProperties}>
-            {/* preserve facet toggles chosen via links */}
-            {(["model", "pattern", "backdrop", "market"] as const).map((f) =>
-              selected[f].length ? (
-                <input key={f} type="hidden" name={f} value={selected[f].join(",")} />
-              ) : null,
-            )}
-            <div>
-              <label htmlFor="search-collection" className="field-label">{t.collection}</label>
-              <select id="search-collection" name="collection" className="select-input" defaultValue={selected.collection[0] ?? ""}>
-                <option value="">{t.all}</option>
-                {collections.ok
-                  ? collections.data.collections.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.title || c.id}
-                      </option>
-                    ))
-                  : null}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="search-listed" className="field-label">{t.listed}</label>
-              <select id="search-listed" name="listed" className="select-input" defaultValue={query.listed === undefined ? "" : String(query.listed)}>
-                <option value="">{t.all}</option>
-                <option value="true">{t.onlyListed}</option>
-                <option value="false">Not listed</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="search-currency" className="field-label">{t.currency}</label>
-              <select id="search-currency" name="currency" className="select-input" defaultValue={query.currency ?? ""}>
-                <option value="">{t.all}</option>
-                <option value="STARS">STARS</option>
-                <option value="GRAM">GRAM</option>
-              </select>
-            </div>
-            <div>
-              <label htmlFor="search-sort" className="field-label">{t.sort}</label>
-              <select id="search-sort" name="sort" className="select-input" defaultValue={sortValue}>
-                <option value=":">{t.sortDefault}</option>
-                <option value="num:asc">{t.sortNumAsc}</option>
-                <option value="num:desc">{t.sortNumDesc}</option>
-                <option value="listing.price.stars:asc">{t.sortPriceAsc} (STARS)</option>
-                <option value="listing.price.stars:desc">{t.sortPriceDesc} (STARS)</option>
-                <option value="listing.price.gram:asc">{t.sortPriceAsc} (GRAM)</option>
-                <option value="listing.price.gram:desc">{t.sortPriceDesc} (GRAM)</option>
-                <option value="listing.price.usd:asc">{t.sortPriceAsc} (USD)</option>
-                <option value="listing.price.usd:desc">{t.sortPriceDesc} (USD)</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label htmlFor="search-num-min" className="field-label">{t.numMin}</label>
-                <input id="search-num-min" name="num_min" type="number" min={0} className="text-input" defaultValue={query.numMin ?? ""} />
-              </div>
-              <div>
-                <label htmlFor="search-num-max" className="field-label">{t.numMax}</label>
-                <input id="search-num-max" name="num_max" type="number" min={0} className="text-input" defaultValue={query.numMax ?? ""} />
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button type="submit" className="button button-primary flex-1">{t.search}</button>
-              <Link href="/search" className="button button-ghost">{t.clearFilters}</Link>
-            </div>
-          </form>
+      <form
+        action="/search"
+        className="card mt-6 fade-up"
+        aria-label={t.filters}
+        style={{ "--i": 2 } as React.CSSProperties}
+      >
+        {(["model", "pattern", "backdrop", "market"] as const).map((f) =>
+          selected[f].length ? (
+            <input key={f} type="hidden" name={f} value={selected[f].join(",")} />
+          ) : null,
+        )}
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <label htmlFor="search-collection" className="field-label">{t.collection}</label>
+            <Suspense
+              fallback={
+                <input
+                  id="search-collection"
+                  name="collection"
+                  className="select-input mono"
+                  defaultValue={(query.collection ?? [])[0] ?? ""}
+                  placeholder="gift-…"
+                  aria-label={t.collection}
+                />
+              }
+            >
+              <CollectionSelect value={(query.collection ?? [])[0] ?? ""} />
+            </Suspense>
+          </div>
+          <div>
+            <label htmlFor="search-listed" className="field-label">{t.listed}</label>
+            <select id="search-listed" name="listed" className="select-input" defaultValue={query.listed === undefined ? "" : String(query.listed)}>
+              <option value="">{t.all}</option>
+              <option value="true">{t.onlyListed}</option>
+              <option value="false">Not listed</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="search-currency" className="field-label">{t.currency}</label>
+            <select id="search-currency" name="currency" className="select-input" defaultValue={query.currency ?? ""}>
+              <option value="">{t.all}</option>
+              <option value="STARS">STARS</option>
+              <option value="GRAM">GRAM</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="search-sort" className="field-label">{t.sort}</label>
+            <select id="search-sort" name="sort" className="select-input" defaultValue={sortValue} data-search-input>
+              <option value=":">{t.sortDefault}</option>
+              <option value="num:asc">{t.sortNumAsc}</option>
+              <option value="num:desc">{t.sortNumDesc}</option>
+              <option value="listing.price.stars:asc">{t.sortPriceAsc} (STARS)</option>
+              <option value="listing.price.stars:desc">{t.sortPriceDesc} (STARS)</option>
+              <option value="listing.price.gram:asc">{t.sortPriceAsc} (GRAM)</option>
+              <option value="listing.price.gram:desc">{t.sortPriceDesc} (GRAM)</option>
+              <option value="listing.price.usd:asc">{t.sortPriceAsc} (USD)</option>
+              <option value="listing.price.usd:desc">{t.sortPriceDesc} (USD)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="search-num-min" className="field-label">{t.numMin}</label>
+            <input id="search-num-min" name="num_min" type="number" min={0} className="text-input" defaultValue={query.numMin ?? ""} />
+          </div>
+          <div>
+            <label htmlFor="search-num-max" className="field-label">{t.numMax}</label>
+            <input id="search-num-max" name="num_max" type="number" min={0} className="text-input" defaultValue={query.numMax ?? ""} />
+          </div>
+          <div className="flex items-end gap-2">
+            <button type="submit" className="button button-primary flex-1">{t.search}</button>
+            <Link href="/search" className="button button-ghost">{t.clearFilters}</Link>
+          </div>
+        </div>
+      </form>
 
-          {result.ok
-            ? result.data.facets.map((facet) => {
-                if (!facet.values.length) return null;
-                const label = facetLabels[facet.field] ?? facet.field;
-                const active = selected[facet.field] ?? [];
-                return (
-                  <section key={facet.field} aria-label={label}>
-                    <h3 className="text-sm font-bold mb-2">{label}</h3>
-                    <div className="flex flex-wrap gap-1.5">
-                      {facet.values.map((v) => {
-                        const isActive = active.includes(v.value);
-                        const href = withParams(sp, (p) => {
-                          const next = toggleValue(active, v.value);
-                          if (next.length) p.set(facet.field, next.join(","));
-                          else p.delete(facet.field);
-                        });
-                        return (
-                          <Link
-                            key={v.value}
-                            href={href}
-                            className={`chip ${isActive ? "chip-active" : ""}`}
-                            aria-current={isActive ? "true" : undefined}
-                            title={v.floors.length ? `${t.observedFloor}: ${v.floors.map((f) => formatMoney(f.price)).join(" · ")}` : undefined}
-                          >
-                            {v.value} <span className="count">{v.count.toLocaleString("en-US")}</span>
-                          </Link>
-                        );
-                      })}
-                    </div>
-                  </section>
-                );
-              })
-            : null}
-        </aside>
-
-        <section aria-label={t.searchPage}>
-          {!result.ok ? (
-            <p className="card">{t.unavailable}</p>
-          ) : (
-            <>
-              <p className="text-sm mb-4" style={{ color: "var(--muted)" }} aria-live="polite">
-                <strong style={{ color: "var(--text)" }}>{result.data.total.toLocaleString("en-US")}</strong>{" "}
-                {t.results} · {t.totalExact}
-              </p>
-              {result.data.items.length === 0 ? (
-                <p className="card">{t.noItems}</p>
-              ) : (
-                <div className="item-grid">
-                  {result.data.items.map((item, i) => (
-                    <ItemCard
-                      key={item.slug}
-                      item={item}
-                      media={media[item.slug]}
-                      index={i}
-                      compareLabels={{ add: t.compareAdd, remove: t.compareRemove, full: t.compareFull }}
-                    />
-                  ))}
-                </div>
-              )}
-              <div className="mt-6 flex gap-2">
-                {query.cursor ? (
-                  <Link href={withParams(sp, () => {})} className="button">← {t.previousPage}</Link>
-                ) : null}
-                {nextHref ? (
-                  <Link href={nextHref} className="button">{t.nextPage} →</Link>
-                ) : null}
-              </div>
-            </>
-          )}
-        </section>
-      </div>
+      <Suspense
+        fallback={
+          <div aria-busy="true" aria-label={t.loading} className="mt-6">
+            <PageSkeleton wide />
+          </div>
+        }
+      >
+        <SearchResults sp={sp} query={query} />
+      </Suspense>
     </div>
   );
 }

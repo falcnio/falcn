@@ -50,7 +50,7 @@ func resolvePriceCurrency(q SearchQuery) (string, int, error) {
 // clauses are excluded from its candidate set. Checkpoint, total, page and
 // facets all read from one repeatable-read transaction.
 func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult, error) {
-	ctx, cancel := dbQueryCtx(ctx)
+	ctx, cancel := dbSearchCtx(ctx)
 	defer cancel()
 
 	priceSort := q.SortField == "price"

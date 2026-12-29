@@ -18,10 +18,38 @@ export type MediaResolveResult = components["schemas"]["MediaResolveResult"];
 export type HistoryPage = components["schemas"]["HistoryPage"];
 export type NameDetail = components["schemas"]["NameDetail"];
 export type NamePage = components["schemas"]["NamePage"];
+export type SearchRequest = components["schemas"]["SearchRequest"];
+export type SearchResult = components["schemas"]["SearchResult"];
+export type BatchGetResult = components["schemas"]["BatchGetResult"];
+export type FxResponse = components["schemas"]["FxResponse"];
+export type Status = components["schemas"]["Status"];
+export type Liveness = components["schemas"]["Liveness"];
+export type Readiness = components["schemas"]["Readiness"];
 
 export type ApiResult<T> =
   | { ok: true; data: T }
   | { ok: false; status: number }; // 404 = not found; 503/0 = unavailable
+
+// The gateway item/listing payloads carry §13.5 freshness fields that the
+// v0 OpenAPI schemas do not yet declare (is_stale/freshness on details;
+// see services/api-gateway/items.go). Model them locally as an
+// intersection so the UI can show stale flags honestly without editing
+// the generated api-types file. Absent fields stay absent: the UI then
+// renders no freshness claim instead of inventing one.
+export type FreshnessField = {
+  state: "fresh" | "delayed" | "stale" | "unavailable" | string;
+  source?: string;
+  age_ms?: number | null;
+};
+export type ListingDetailExt = components["schemas"]["ListingDetail"] & {
+  freshness?: FreshnessField;
+  is_stale?: boolean;
+};
+export type ItemDetailExt = Omit<ItemDetail, "listings"> & {
+  listings: ListingDetailExt[];
+  freshness?: FreshnessField;
+  is_stale?: boolean;
+};
 
 async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise<ApiResult<T>> {
   const headers = gatewayHeaders();
@@ -69,6 +97,7 @@ export type ItemFilters = {
   model?: string[];
   pattern?: string[];
   backdrop?: string[];
+  market?: string[];
   listed?: boolean;
 };
 
@@ -86,6 +115,7 @@ export function itemsQuery(collectionId: string, filters: ItemFilters, limit = 1
   if (filters.model?.length) q.set("model", filters.model.join(","));
   if (filters.pattern?.length) q.set("pattern", filters.pattern.join(","));
   if (filters.backdrop?.length) q.set("backdrop", filters.backdrop.join(","));
+  if (filters.market?.length) q.set("market", filters.market.join(","));
   if (filters.listed !== undefined) q.set("listed", String(filters.listed));
   return q.toString();
 }
@@ -94,14 +124,33 @@ export function getItems(
   collectionId: string,
   filters: ItemFilters,
   limit = 100,
+  cursor?: string,
 ): Promise<ApiResult<ItemPage>> {
-  return getJSON<ItemPage>(`/v1/items?${itemsQuery(collectionId, filters, limit)}`, [
-    `collection:${collectionId}:items`,
-  ]);
+  const qs = itemsQuery(collectionId, filters, limit);
+  const path = cursor ? `/v1/items?${qs}&cursor=${encodeURIComponent(cursor)}` : `/v1/items?${qs}`;
+  return getJSON<ItemPage>(path, [`collection:${collectionId}:items`]);
 }
 
-export function getItem(slug: string): Promise<ApiResult<ItemDetail>> {
-  return getJSON<ItemDetail>(`/v1/items/${encodeURIComponent(slug)}`, [`item:${slug}`]);
+export function itemSummaryFromDetail(detail: ItemDetail): ItemSummary {
+  return {
+    slug: detail.slug,
+    id: detail.id,
+    num: detail.num,
+    gift_id: detail.collection.gift_id,
+    model: detail.attributes.model.name,
+    pattern: detail.attributes.pattern.name,
+    backdrop: detail.attributes.backdrop.name,
+  };
+}
+
+export function getItem(slug: string): Promise<ApiResult<ItemDetailExt>> {
+  return getJSON<ItemDetailExt>(`/v1/items/${encodeURIComponent(slug)}`, [`item:${slug}`]);
+}
+
+export function getItemMedia(slug: string): Promise<ApiResult<MediaHotlink>> {
+  return getJSON<MediaHotlink>(`/v1/items/${encodeURIComponent(slug)}/media`, [
+    `item:${slug}:media`,
+  ]);
 }
 
 export function getCoverage(): Promise<ApiResult<Coverage>> {
@@ -112,8 +161,14 @@ export function resolveMedia(slugs: string[]): Promise<ApiResult<MediaResolveRes
   return getJSON<MediaResolveResult>("/v1/media:resolve", [], { slugs });
 }
 
-export function getItemHistory(slug: string): Promise<ApiResult<HistoryPage>> {
-  return getJSON<HistoryPage>(`/v1/items/${encodeURIComponent(slug)}/history?limit=20`, [
+export function getItemHistory(
+  slug: string,
+  cursor?: string,
+  limit = 20,
+): Promise<ApiResult<HistoryPage>> {
+  const q = new URLSearchParams({ limit: String(limit) });
+  if (cursor) q.set("cursor", cursor);
+  return getJSON<HistoryPage>(`/v1/items/${encodeURIComponent(slug)}/history?${q}`, [
     `item:${slug}`,
   ]);
 }
@@ -132,4 +187,115 @@ export function getNames(
 export function getName(kind: "username" | "number", value: string): Promise<ApiResult<NameDetail>> {
   const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
   return getJSON<NameDetail>(`${path}/${encodeURIComponent(value)}`, [`name:${kind}:${value}`]);
+}
+
+// --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---
+
+export type SearchSortField =
+  | "num"
+  | "listing.price.stars"
+  | "listing.price.gram"
+  | "listing.price.usd";
+
+export type SearchParams = {
+  collection?: string[];
+  model?: string[];
+  pattern?: string[];
+  backdrop?: string[];
+  market?: string[];
+  listed?: boolean;
+  currency?: "STARS" | "GRAM";
+  numMin?: number;
+  numMax?: number;
+  sortField?: SearchSortField;
+  sortDir?: "asc" | "desc";
+  cursor?: string;
+  limit?: number;
+};
+
+function inClause(field: string, values: string[]): Record<string, unknown> {
+  return values.length === 1 ? { [field]: { eq: values[0] } } : { [field]: { in: values } };
+}
+
+export function buildSearchRequest(p: SearchParams): SearchRequest {
+  const and: Record<string, unknown>[] = [];
+  if (p.collection?.length) and.push(inClause("collection", p.collection));
+  if (p.model?.length) and.push(inClause("model", p.model));
+  if (p.pattern?.length) and.push(inClause("pattern", p.pattern));
+  if (p.backdrop?.length) and.push(inClause("backdrop", p.backdrop));
+  if (p.market?.length) and.push(inClause("market", p.market));
+  if (p.listed !== undefined) and.push({ listed: { eq: p.listed } });
+  if (p.currency) and.push({ "listing.currency": { eq: p.currency } });
+  if (p.numMin !== undefined && p.numMax !== undefined) {
+    and.push({ num: { between: [p.numMin, p.numMax] } });
+  } else if (p.numMin !== undefined) {
+    and.push({ num: { gte: p.numMin } });
+  } else if (p.numMax !== undefined) {
+    and.push({ num: { lte: p.numMax } });
+  }
+  const body: Record<string, unknown> = {
+    facets: [
+      { field: "collection", limit: 40 },
+      { field: "model", limit: 40 },
+      { field: "pattern", limit: 40 },
+      { field: "backdrop", limit: 40 },
+      { field: "market", limit: 40 },
+    ],
+    page: { limit: p.limit ?? 60, ...(p.cursor ? { cursor: p.cursor } : {}) },
+  };
+  if (and.length) body.where = and.length === 1 ? and[0] : { and };
+  if (p.sortField) body.sort = [{ field: p.sortField, dir: p.sortDir ?? "asc" }];
+  return body as SearchRequest;
+}
+
+export function searchItems(p: SearchParams): Promise<ApiResult<SearchResult>> {
+  return getJSON<SearchResult>("/v1/items:search", [], buildSearchRequest(p));
+}
+
+export function batchGetItems(slugs: string[]): Promise<ApiResult<BatchGetResult>> {
+  // The API accepts up to 500 slugs; the UI caps earlier (see /lookup).
+  return getJSON<BatchGetResult>("/v1/items:batchGet", [], { slugs: slugs.slice(0, 500) });
+}
+
+export function getFx(): Promise<ApiResult<FxResponse>> {
+  return getJSON<FxResponse>("/v1/fx", ["fx"]);
+}
+
+export function getStatus(): Promise<ApiResult<Status>> {
+  return getJSON<Status>("/v1/status", ["status"]);
+}
+
+export function getLiveness(): Promise<ApiResult<Liveness>> {
+  return getJSON<Liveness>("/health/live", ["liveness"]);
+}
+
+export function getReadiness(): Promise<ApiResult<Readiness>> {
+  return getJSON<Readiness>("/health/ready", ["readiness"]);
+}
+
+export type OpenAPIDocument = {
+  openapi?: string;
+  info?: { title?: string; version?: string; description?: string };
+  paths?: Record<
+    string,
+    Record<string, { summary?: string; description?: string; operationId?: string } | undefined>
+  >;
+};
+
+// Raw schema for the developer page. Fetched server-side from the same
+// gateway document the API serves (single source of truth, no copy in
+// the web bundle). Returns null when unavailable so the page can say so.
+export async function getOpenAPISchema(): Promise<OpenAPIDocument | null> {
+  try {
+    const res = await fetch(`${gatewayBase()}/v1/schema`, {
+      headers: gatewayHeaders(),
+      signal: AbortSignal.timeout(10_000),
+      redirect: "error",
+      next: { tags: ["schema"], revalidate: 300 },
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as OpenAPIDocument;
+  } catch {
+    return null;
+  }
 }

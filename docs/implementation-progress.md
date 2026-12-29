@@ -1,9 +1,40 @@
 # Implementation progress
 
-Updated: 2026-12-12 (Asia/Tashkent). Requirements source:
+Updated: 2026-12-29 (Asia/Tashkent). Requirements source:
 [`lochin-project-plan.md`](../lochin-project-plan.md), v0.2 with the approved single-account amendment.
 
 ## Current checkpoint
+
+**2026-12-29 — Web redesign + full API coverage in the UI (plan §11.1
+API-first, §19.1 web app), branch `feat/web-redesign-all-apis`.** The web
+tier now consumes every implemented OpenAPI operation: new `/search`
+(POST `/v1/items:search` with disjunctive facets, floors, currency and
+price sorts, num range, URL filter state), `/lookup` + `/compare`
+(POST `/v1/items:batchGet`, compare capped at 4 per §19.1, exact-decimal
+per-currency floors), `/status` (status/liveness/readiness/coverage/FX
+with disabled features shown, fx_ticks honestly empty when absent),
+`/developers` (live `/v1/schema` rendering + try-it links), username
+and +888 detail pages, single-item media endpoint as item-page
+fallback, paginated item history, §13.5 freshness/`is_stale` badges on
+item/listings (fields the gateway already returns), market values via
+search facets, and an FX chip in the header. The bounded browser proxy
+allowlist grew by exactly those read endpoints (metrics still 404,
+64 KiB POST cap and 10 s timeout unchanged; a colon-segment bug there
+was caught by the extended smoke). Design system: dark-first themed
+CSS variables with light/system + persisted toggle, glass sticky
+header, CSS-only motion (staggered fade-up, hover lifts, shimmer
+skeletons on every route via loading.tsx, reduced-motion respected),
+auto-loading cursor grid with explicit button retained, `/` keyboard
+search, WCAG focus rings. Speed: no new runtime dependencies, system
+fonts, `poweredByHeader: false`, security headers, content-visibility
+grids, preconnect to the Fragment poster CDN. CI gained a `web` job
+(node 22: typecheck + build + smoke) — the web tier previously had no
+CI gate; the extended smoke fixture covers the new pages/proxies
+locally. No Go/API/plan behaviour changes; missing data stays
+unavailable (coverage nulls, empty FX, disabled features rendered as
+such). Verified locally: `npm run typecheck`, `npm run build`,
+`npm run smoke` PASS. Live backfill on the test server was not touched
+by this slice (web container deploy is tracked separately).
 
 **2026-12-13 — Full-universe backfill wiring (ADR 0042), owner-directed
 Phase 0/1 completion pass.** Fixed the three audit defects that blocked

@@ -1,27 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import ItemCard from "@/components/ItemCard";
 import type { ItemPage, ItemSummary, MediaHotlink, MediaResolveResult } from "@/lib/api";
-
-function ItemCard({ item, media }: { item: ItemSummary; media?: MediaHotlink }) {
-  const [imageFailed, setImageFailed] = useState(false);
-  return (
-    <Link href={`/items/${encodeURIComponent(item.slug)}`} className="gift-card">
-      <div className="gift-poster">
-        {media?.poster_url && !imageFailed ? (
-          <img src={media.poster_url} alt={item.slug} loading="lazy" decoding="async"
-            onError={() => setImageFailed(true)} />
-        ) : <span className="text-3xl font-semibold opacity-30">#{item.num}</span>}
-      </div>
-      <div className="p-4">
-        <span className="block truncate font-semibold">{item.slug}</span>
-        <span className="mt-2 block truncate text-sm opacity-70">{item.model}</span>
-        <span className="block truncate text-xs opacity-55">{item.pattern} · {item.backdrop}</span>
-      </div>
-    </Link>
-  );
-}
 
 type Props = {
   initialItems: ItemSummary[];
@@ -32,19 +13,37 @@ type Props = {
   loadingLabel: string;
   errorLabel: string;
   itemsLabel: string;
+  compareAddLabel: string;
+  compareRemoveLabel: string;
+  compareFullLabel: string;
 };
 
-// Explicit cursor loading keeps the MVP predictable and keyboard accessible.
-// The page keys this component by filter query, cancelling an old request when
-// filters change. Loading state never owns request cleanup.
-export default function ItemGrid({ initialItems, initialCursor, initialMedia = {}, queryBase,
-  loadMoreLabel, loadingLabel, errorLabel, itemsLabel }: Props) {
+// Cursor grid (plan §19.1): explicit button stays for keyboard/AT
+// users and no-JS-observer environments; an IntersectionObserver
+// sentinel auto-loads the next page near the viewport bottom.
+// The page keys this component by filter query, cancelling an old
+// request when filters change. Loading state never owns cleanup.
+export default function ItemGrid({
+  initialItems,
+  initialCursor,
+  initialMedia = {},
+  queryBase,
+  loadMoreLabel,
+  loadingLabel,
+  errorLabel,
+  itemsLabel,
+  compareAddLabel,
+  compareRemoveLabel,
+  compareFullLabel,
+}: Props) {
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
   const [media, setMedia] = useState(initialMedia);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadRef = useRef<() => Promise<void>>(async () => {});
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -92,15 +91,41 @@ export default function ItemGrid({ initialItems, initialCursor, initialMedia = {
     }
   }
 
+  useEffect(() => {
+    loadRef.current = loadMore;
+  });
+
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el || !cursor || loading || failed) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) void loadRef.current();
+      },
+      { rootMargin: "600px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [cursor, loading, failed, items.length]);
+
   return (
     <div>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-4">
-        {items.map((item) => <ItemCard key={item.slug} item={item} media={media[item.slug]} />)}
+      <div className="item-grid">
+        {items.map((item, i) => (
+          <ItemCard
+            key={item.slug}
+            item={item}
+            media={media[item.slug]}
+            index={i}
+            compareLabels={{ add: compareAddLabel, remove: compareRemoveLabel, full: compareFullLabel }}
+          />
+        ))}
       </div>
+      <div ref={sentinelRef} aria-hidden />
       <div className="mt-6 flex flex-col items-center gap-3">
         <p className="text-sm opacity-60" aria-live="polite">{items.length} {itemsLabel}</p>
         {failed ? <p role="alert" className="text-sm">{errorLabel}</p> : null}
-        {cursor ? <button type="button" onClick={loadMore} disabled={loading} className="button">
+        {cursor ? <button type="button" onClick={() => void loadMore()} disabled={loading} className="button">
           {loading ? loadingLabel : loadMoreLabel}
         </button> : null}
       </div>

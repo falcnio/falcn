@@ -7,11 +7,50 @@ export type Money = components["schemas"]["Money"];
 export function formatMoney(money: Money): string {
   const negative = money.amount.startsWith("-");
   const [whole, fraction] = (negative ? money.amount.slice(1) : money.amount).split(".");
-  const digits = whole.replace(
-    /\B(?=(\d{3})+(?!\d))/g,
-    ",",
-  );
+  const digits = groupWhole(negative ? whole : whole);
   return `${negative ? "-" : ""}${digits}${fraction === undefined ? "" : `.${fraction}`} ${money.currency}`;
+}
+
+function groupWhole(whole: string): string {
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+// Exact comparison of non-negative decimal strings ("12.5" vs "12.50")
+// without floating point: normalize to scaled integer strings.
+export function compareDecimal(a: string, b: string): number {
+  const norm = (v: string): [string, string] => {
+    const neg = v.startsWith("-");
+    const [w, f = ""] = (neg ? v.slice(1) : v).split(".");
+    return [`${neg ? "-" : ""}${w.replace(/^0+(?=\d)/, "")}`, f];
+  };
+  const [wa, fa] = norm(a);
+  const [wb, fb] = norm(b);
+  const scale = Math.max(fa.length, fb.length);
+  const ia = BigInt(`${wa.replace("-", "")}${fa.padEnd(scale, "0") || "0"}`) * (wa.startsWith("-") ? -1n : 1n);
+  const ib = BigInt(`${wb.replace("-", "")}${fb.padEnd(scale, "0") || "0"}`) * (wb.startsWith("-") ? -1n : 1n);
+  return ia < ib ? -1 : ia > ib ? 1 : 0;
+}
+
+// Lowest amount per currency from a listing list, exact string compare.
+export function lowestByCurrency(
+  listings: { price: Money }[] | null | undefined,
+): Money[] {
+  const best = new Map<string, Money>();
+  for (const l of listings ?? []) {
+    const cur = best.get(l.price.currency);
+    if (!cur || compareDecimal(l.price.amount, cur.amount) < 0) best.set(l.price.currency, l.price);
+  }
+  return [...best.values()];
+}
+
+// FX ticks quote integer USD micro-dollars (10^-6) per one major unit,
+// as a decimal string. Render as an exact $ decimal (never via float).
+export function formatUsdMicro(micro: string): string {
+  const negative = micro.startsWith("-");
+  const digits = (negative ? micro.slice(1) : micro).padStart(7, "0");
+  const whole = digits.slice(0, -6);
+  const fraction = digits.slice(-6).replace(/0+$/, "");
+  return `${negative ? "-" : ""}$${groupWhole(whole)}${fraction ? `.${fraction}` : ""}`;
 }
 
 // permille is an integer 0..1000; percent with one decimal is exact
@@ -27,4 +66,18 @@ export function formatDateTime(iso: string | null | undefined): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toUTCString();
+}
+
+export function formatAgeMs(ageMs: number | null | undefined): string | null {
+  if (ageMs === null || ageMs === undefined || !Number.isFinite(ageMs) || ageMs < 0) return null;
+  if (ageMs < 1_000) return `${Math.trunc(ageMs)}ms`;
+  if (ageMs < 60_000) return `${Math.trunc(ageMs / 1_000)}s`;
+  if (ageMs < 3_600_000) return `${Math.trunc(ageMs / 60_000)}m`;
+  if (ageMs < 86_400_000) return `${Math.trunc(ageMs / 3_600_000)}h`;
+  return `${Math.trunc(ageMs / 86_400_000)}d`;
+}
+
+export function shortenMiddle(value: string, head = 12, tail = 6): string {
+  if (value.length <= head + tail + 1) return value;
+  return `${value.slice(0, head)}…${value.slice(-tail)}`;
 }

@@ -72,9 +72,10 @@ export default async function CollectionPage({
   if (!collection.ok && collection.status === 404) notFound();
   if (!collection.ok) {
     return (
-      <div>
-        <h1 className="text-2xl font-bold break-all">{id}</h1>
-        <p className="mt-3 opacity-80">{t.unavailable}</p>
+      <div className="fade-up">
+        <Link href="/" className="breadcrumb">← {t.collections}</Link>
+        <h1 className="mt-3 text-2xl font-bold break-all">{id}</h1>
+        <p className="card mt-4">{t.unavailable}</p>
       </div>
     );
   }
@@ -90,6 +91,7 @@ export default async function CollectionPage({
     if (entry.media) media[entry.slug] = entry.media;
   }
   const queryBase = itemsQuery(id, filters, 100);
+  const title = collection.data.title || collection.data.id;
 
   const kinds = [
     { kind: "model" as const, label: t.attributesModel },
@@ -99,32 +101,55 @@ export default async function CollectionPage({
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">{collection.data.title || collection.data.id}</h1>
-      <p className="mt-2 text-sm opacity-80">
-        {t.issued}: {collection.data.issued ?? "—"} / {collection.data.total ?? "—"} ·{" "}
-        {t.listed}: {collection.data.listed_count ?? "—"}
-        {collection.data.floors && collection.data.floors.length > 0 ? (
-          <>
-            {" · "}
-            {t.observedFloor}:{" "}
-            {collection.data.floors
-              .map((f) => `${f.market} ${formatMoney(f.price)}`)
-              .join(" · ")}
-          </>
+      <Link href="/" className="breadcrumb fade-up">← {t.collections}</Link>
+      <header className="fade-up mt-3" style={{ "--i": 1 } as React.CSSProperties}>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="tile-initial" style={{ width: "3rem", height: "3rem", fontSize: "1.05rem" }} aria-hidden>
+            {title.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "•"}
+          </span>
+          <h1 className="text-3xl font-extrabold tracking-tight">{title}</h1>
+          {collection.data.slug_prefix ? (
+            <span className="chip mono">{collection.data.slug_prefix}</span>
+          ) : null}
+        </div>
+        <div className="stat-row">
+          <div className="stat-tile">
+            <div className="stat-value">{collection.data.issued ?? "—"}</div>
+            <div className="stat-label">{t.issued}</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-value">{collection.data.total ?? "—"}</div>
+            <div className="stat-label">Total supply</div>
+          </div>
+          <div className="stat-tile">
+            <div className="stat-value">{collection.data.listed_count ?? "—"}</div>
+            <div className="stat-label">{t.listed}</div>
+          </div>
+          {collection.data.floors?.length ? (
+            <div className="stat-tile">
+              <div className="stat-value" style={{ fontSize: "1.05rem", paddingTop: "0.35rem" }}>
+                {collection.data.floors.map((f) => formatMoney(f.price)).join(" · ")}
+              </div>
+              <div className="stat-label">{t.observedFloor}</div>
+            </div>
+          ) : null}
+        </div>
+        {collection.data.issued === null ? (
+          <p className="hint mt-2">Issued supply is unavailable for this collection — shown as unavailable, never estimated.</p>
         ) : null}
-      </p>
+      </header>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[260px_1fr]">
-        <aside aria-label={t.filters} className="space-y-6">
+      <div className="mt-8 grid gap-6 lg:grid-cols-[280px_1fr]">
+        <aside aria-label={t.filters} className="space-y-6 lg:sticky lg:top-24 self-start">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">{t.filters}</h2>
-            <Link href={base} className="text-sm underline">
+            <h2 className="font-bold">{t.filters}</h2>
+            <Link href={base} className="text-sm font-semibold hover:underline" style={{ color: "var(--accent)" }}>
               {t.clearFilters}
             </Link>
           </div>
           <Link
             href={listedHref(base, sp, true)}
-            className="chip"
+            className={`chip ${filters.listed === true ? "chip-active" : ""}`}
             aria-pressed={filters.listed === true}
           >
             {t.onlyListed}
@@ -135,30 +160,25 @@ export default async function CollectionPage({
                 if (!values.length) return null;
                 const active = filters[kind] ?? [];
                 return (
-                  <section key={kind}>
-                    <h3 className="text-sm font-semibold">{label}</h3>
-                    <ul className="mt-2 space-y-1 text-sm">
+                  <section key={kind} aria-label={label}>
+                    <h3 className="text-sm font-bold mb-2">{label}</h3>
+                    <div className="flex flex-wrap gap-1.5">
                       {values.map((a) => (
-                        <li key={a.name}>
-                          <Link
-                            href={toggleHref(base, sp, kind, a.name)}
-                            className="underline-offset-2 hover:underline"
-                            aria-current={active.includes(a.name) ? "true" : undefined}
-                          >
-                            <span className={active.includes(a.name) ? "font-bold" : undefined}>
-                              {a.name}
-                            </span>{" "}
-                            <span className="opacity-60">
-                              ({a.item_count ?? "—"}
-                              {a.listed_count ? ` · ${a.listed_count} ${t.listed}` : ""})
-                            </span>
-                            {a.floors.length ? <span className="block text-xs opacity-60">
-                              {a.floors.map((floor) => formatMoney(floor.price)).join(" · ")}
-                            </span> : null}
-                          </Link>
-                        </li>
+                        <Link
+                          key={a.name}
+                          href={toggleHref(base, sp, kind, a.name)}
+                          className={`chip ${active.includes(a.name) ? "chip-active" : ""}`}
+                          aria-current={active.includes(a.name) ? "true" : undefined}
+                          title={a.floors.length ? `${t.observedFloor}: ${a.floors.map((floor) => formatMoney(floor.price)).join(" · ")}` : undefined}
+                        >
+                          {a.name}
+                          <span className="count">
+                            {a.item_count ?? "—"}
+                            {a.listed_count ? ` · ${a.listed_count}` : ""}
+                          </span>
+                        </Link>
                       ))}
-                    </ul>
+                    </div>
                   </section>
                 );
               })
@@ -167,9 +187,9 @@ export default async function CollectionPage({
 
         <section aria-label={t.items}>
           {!items.ok ? (
-            <p className="opacity-80">{t.unavailable}</p>
+            <p className="card">{t.unavailable}</p>
           ) : items.data.items.length === 0 ? (
-            <p className="opacity-80">{t.noItems}</p>
+            <p className="card">{t.noItems}</p>
           ) : (
             <ItemGrid
               key={queryBase}
@@ -181,6 +201,9 @@ export default async function CollectionPage({
               loadingLabel={t.loading}
               errorLabel={t.loadFailed}
               itemsLabel={t.items.toLowerCase()}
+              compareAddLabel={t.compareAdd}
+              compareRemoveLabel={t.compareRemove}
+              compareFullLabel={t.compareFull}
             />
           )}
         </section>

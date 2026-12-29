@@ -5,12 +5,45 @@ export const dynamic = "force-dynamic";
 
 type Context = { params: Promise<{ path: string[] }> };
 
+const SLUG = /^[A-Za-z][A-Za-z0-9]*-[0-9]+$/;
+const SAFE_SEGMENT = /^[A-Za-z0-9._:-]+$/;
+
+// Bounded browser proxy. Only read endpoints the web UI needs are
+// forwarded (plan §11 API-first, ADR 0041 key-in-server-only): item
+// pages, batch search/lookup, single-item media/history, FX and the
+// public schema document. Everything else — including /metrics —
+// stays 404 here and must be reached on a private network.
+function allowed(method: string, segments: string[]): boolean {
+  const path = segments.join("/");
+  if (method === "GET") {
+    if (path === "v1/items" || path === "v1/fx" || path === "v1/schema") return true;
+    if (
+      segments.length === 4 &&
+      segments[0] === "v1" &&
+      segments[1] === "items" &&
+      SLUG.test(segments[2]) &&
+      (segments[3] === "media" || segments[3] === "history")
+    ) {
+      return true;
+    }
+    return false;
+  }
+  if (method === "POST") {
+    return (
+      path === "v1/media:resolve" ||
+      path === "v1/items:search" ||
+      path === "v1/items:batchGet"
+    );
+  }
+  return false;
+}
+
 async function forward(request: NextRequest, context: Context): Promise<Response> {
-  const path = (await context.params).path.join("/");
-  if (!((request.method === "GET" && path === "v1/items") ||
-        (request.method === "POST" && path === "v1/media:resolve"))) {
+  const segments = (await context.params).path;
+  if (!segments.every((s) => SAFE_SEGMENT.test(s)) || !allowed(request.method, segments)) {
     return Response.json({ detail: "Not found." }, { status: 404 });
   }
+  const path = segments.join("/");
 
   const headers = gatewayHeaders();
   let body: Uint8Array | undefined;

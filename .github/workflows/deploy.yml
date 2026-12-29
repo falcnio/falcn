@@ -87,6 +87,14 @@ jobs:
           echo "pinned host keys:"
           ssh-keygen -lf ~/.ssh/known_hosts || true
 
+      - name: Detect target architecture
+        run: |
+          arch="$(ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
+            -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=30 "$DEPLOY_USER@$DEPLOY_HOST" 'uname -m')"
+          echo "remote_arch=$arch"
+          echo "REMOTE_ARCH=$arch" >> "$GITHUB_ENV"
+
       - name: Package tracked sources
         run: |
           TAG="$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
@@ -99,11 +107,38 @@ jobs:
           } >> "$GITHUB_ENV"
           ls -lh "$ARCHIVE"
 
-      - name: Copy sources to server
+      - name: Build Docker images on runner
+        if: env.REMOTE_ARCH == 'x86_64'
+        run: |
+          images=()
+          if [ "$DEPLOY_GATEWAY" = "true" ]; then
+            echo "Building falcn-gateway:$TAG on runner..."
+            docker build --platform linux/amd64 --progress=plain --target gateway -t "falcn-gateway:$TAG" .
+            images+=("falcn-gateway:$TAG")
+          fi
+          if [ "$DEPLOY_WEB" = "true" ]; then
+            echo "Building falcn-web:$TAG on runner..."
+            docker build --platform linux/amd64 --progress=plain -t "falcn-web:$TAG" ./web
+            images+=("falcn-web:$TAG")
+          fi
+          IMAGES_ARCHIVE="/tmp/falcn-images-${TAG}.tar.gz"
+          docker save "${images[@]}" | gzip -1 > "$IMAGES_ARCHIVE"
+          ls -lh "$IMAGES_ARCHIVE"
+          {
+            echo "IMAGES_ARCHIVE=$IMAGES_ARCHIVE"
+            echo "REMOTE_IMAGES_ARCHIVE=/tmp/falcn-images-${TAG}.tar.gz"
+          } >> "$GITHUB_ENV"
+
+      - name: Copy artifacts to server
         run: |
           scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
             -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 "$ARCHIVE" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_ARCHIVE"
+          if [ -n "${IMAGES_ARCHIVE:-}" ]; then
+            scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
+              -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=30 "$IMAGES_ARCHIVE" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_IMAGES_ARCHIVE"
+          fi
 
       - name: Build and switch on server
         run: |
@@ -111,7 +146,7 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "ARCHIVE=$REMOTE_ARCHIVE TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
+            "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
             < ops/deploy/remote-deploy.sh
 
       - name: Verify public site

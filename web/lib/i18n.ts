@@ -128,6 +128,7 @@ const en = {
   seq: "Sequence",
   keyboardHint: "Press / to search",
   themeToggle: "Toggle theme",
+  facetsUnavailable: "Facet counts are unavailable right now — the filters above still apply.",
   viewDetails: "View details",
   openInExplorerHint: "On-chain records only; confirm current availability on the marketplace.",
 } as const;

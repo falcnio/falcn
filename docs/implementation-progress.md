@@ -61,7 +61,14 @@ WHERE status=1 AND NOT is_stale`, per-gift attribute indexes
 CONCURRENTLY outside the runner first, VACUUM ANALYZE, then the migrate
 runner records 009 (IF NOT EXISTS no-ops live; fresh DBs create normally).
 Verified locally: gofmt/vet, migrate package tests PASS; disposable-DB
-application is covered by the CI postgres-integration job.
+application is covered by the CI postgres-integration job. Post-index
+live measurements (load ~3-5): collections?limit=50 went 503@15s →
+200@15.4s, empty search 200@4.9s; facet scans still exhaust the 20s
+search budget under saturation (results-only search measured 200@16s),
+so the web tier now degrades gracefully: home retries limit=10 on
+failure, search retries once without facets (with an explanatory note),
+and the search collection dropdown hydrates client-side via the bounded
+proxy instead of competing with SSR for DB/CPU.
 Same-day follow-up while deploying that fix: live candidate testing showed
 the gateway HTTP server's `WriteTimeout: 10s` closed sockets under those
 now-legitimate >10s search/list handlers ("other side closed" at 12–16s),

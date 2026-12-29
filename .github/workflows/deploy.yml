@@ -129,6 +129,31 @@ jobs:
             echo "REMOTE_IMAGES_ARCHIVE=/tmp/falcn-images-${TAG}.tar.gz"
           } >> "$GITHUB_ENV"
 
+      - name: Prepare web auth env
+        if: env.DEPLOY_WEB == 'true'
+        env:
+          AUTH_GITHUB_ID: ${{ secrets.AUTH_GITHUB_ID }}
+          AUTH_GITHUB_SECRET: ${{ secrets.AUTH_GITHUB_SECRET }}
+          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+        run: |
+          if [ -n "$AUTH_GITHUB_ID" ] && [ -n "$AUTH_GITHUB_SECRET" ] && [ -n "$AUTH_SECRET" ]; then
+            umask 077
+            WEB_AUTH_ENV="/tmp/falcn-web-auth-${TAG}.env"
+            {
+              printf 'AUTH_URL=%s\n' "${DEPLOY_PUBLIC_URL%/}"
+              printf 'AUTH_GITHUB_ID=%s\n' "$AUTH_GITHUB_ID"
+              printf 'AUTH_GITHUB_SECRET=%s\n' "$AUTH_GITHUB_SECRET"
+              printf 'AUTH_SECRET=%s\n' "$AUTH_SECRET"
+            } > "$WEB_AUTH_ENV"
+            {
+              echo "WEB_AUTH_ENV=$WEB_AUTH_ENV"
+              echo "REMOTE_WEB_AUTH_ENV=/tmp/falcn-web-auth-${TAG}.env"
+            } >> "$GITHUB_ENV"
+            echo "web_auth_env_configured=true"
+          else
+            echo "web_auth_env_configured=false (preserving existing container AUTH_* env if any)"
+          fi
+
       - name: Copy artifacts to server
         run: |
           scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
@@ -139,6 +164,12 @@ jobs:
               -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
               -o ConnectTimeout=30 "$IMAGES_ARCHIVE" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_IMAGES_ARCHIVE"
           fi
+          if [ -n "${WEB_AUTH_ENV:-}" ]; then
+            scp -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
+              -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=30 "$WEB_AUTH_ENV" "$DEPLOY_USER@$DEPLOY_HOST:$REMOTE_WEB_AUTH_ENV"
+            rm -f "$WEB_AUTH_ENV"
+          fi
 
       - name: Build and switch on server
         run: |
@@ -146,12 +177,12 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
+            "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} WEB_AUTH_ENV=${REMOTE_WEB_AUTH_ENV:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
             < ops/deploy/remote-deploy.sh
 
       - name: Verify public site
         run: |
-          for path in "/" "/status"; do
+          for path in "/" "/login" "/status"; do
             code="$(curl -s -m 180 -o /dev/null -w '%{http_code}' "$DEPLOY_PUBLIC_URL$path")"
             echo "$DEPLOY_PUBLIC_URL$path -> HTTP $code"
             [ "$code" = "200" ] || { echo "::error::public verification failed for $path"; exit 1; }

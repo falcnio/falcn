@@ -18,6 +18,9 @@ Settings → Secrets and variables → Actions:
 |---|---|---|
 | Secret | `DEPLOY_SSH_KEY` | Private SSH key accepted for the deploy user on the server |
 | Secret | `DEPLOY_KNOWN_HOSTS` | Pinned `known_hosts` lines for the server host (optional; falls back to `ssh-keyscan` TOFU with the fingerprints printed in the run log) |
+| Secret | `AUTH_GITHUB_ID` | Optional GitHub OAuth App client ID injected into `falcn-web` via a `0600` temp file (deleted on exit) |
+| Secret | `AUTH_GITHUB_SECRET` | Optional GitHub OAuth App client secret (requires `AUTH_GITHUB_ID` + `AUTH_SECRET`) |
+| Secret | `AUTH_SECRET` | Optional random Auth.js encryption secret (>= 32 chars); `AUTH_URL` is derived from `DEPLOY_PUBLIC_URL` |
 | Var | `DEPLOY_HOST` | Server host/IP (**required**) |
 | Var | `DEPLOY_USER` | SSH user (default `ubuntu`) |
 | Var | `DEPLOY_PUBLIC_URL` | Public base URL (default `https://lochin.trqsh.uz`) |

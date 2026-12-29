@@ -11,12 +11,16 @@ SERVER_ROOT="${SERVER_ROOT:-/home/ubuntu/falcn}"
 : "${ARCHIVE:?ARCHIVE is required}"
 : "${TAG:?TAG is required}"
 IMAGES_ARCHIVE="${IMAGES_ARCHIVE:-}"
+WEB_AUTH_ENV="${WEB_AUTH_ENV:-}"
 DEPLOY_WEB="${DEPLOY_WEB:-false}"
 DEPLOY_GATEWAY="${DEPLOY_GATEWAY:-false}"
 PUBLIC_URL="${PUBLIC_URL:-https://lochin.trqsh.uz}"
 
 BUILD_DIR="$(mktemp -d "/tmp/falcn-build-${TAG}-XXXXXX")"
-trap 'rm -rf "$BUILD_DIR" "$ARCHIVE" ${IMAGES_ARCHIVE:+"$IMAGES_ARCHIVE"}' EXIT
+trap 'rm -rf "$BUILD_DIR" "$ARCHIVE" ${IMAGES_ARCHIVE:+"$IMAGES_ARCHIVE"} ${WEB_AUTH_ENV:+"$WEB_AUTH_ENV"}' EXIT
+if [ -n "$WEB_AUTH_ENV" ] && [ -f "$WEB_AUTH_ENV" ]; then
+  chmod 600 "$WEB_AUTH_ENV"
+fi
 
 uptime || true
 df -h / || true
@@ -52,7 +56,7 @@ if [ "$DEPLOY_WEB" = "true" ]; then
     sudo -n docker build --progress=plain -t "falcn-web:$TAG" "$BUILD_DIR/web"
   fi
   echo "switching web"
-  IMAGE="falcn-web:$TAG" PUBLIC_URL="$PUBLIC_URL" python3 -u "$BUILD_DIR/ops/deploy/switch_web.py"
+  IMAGE="falcn-web:$TAG" PUBLIC_URL="$PUBLIC_URL" EXTRA_ENV_FILE="$WEB_AUTH_ENV" python3 -u "$BUILD_DIR/ops/deploy/switch_web.py"
 fi
 
 echo "DEPLOY_OK tag=$TAG"

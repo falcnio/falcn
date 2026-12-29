@@ -56,11 +56,11 @@ export default function MediaViewer({
   if (!posterUrl && !lottieUrl) return null;
 
   return (
-    <figure className="card">
+    <figure className="card media-panel">
       <div
         onMouseEnter={() => void start()}
         onFocus={() => void start()}
-        className="relative mx-auto aspect-square w-full max-w-sm"
+        className="relative mx-auto aspect-square w-full max-w-sm transition-transform duration-500 hover:scale-[1.02]"
       >
         {posterUrl ? (
           // Hotlinked upstream poster (Fragment CDN allowlisted in next.config).

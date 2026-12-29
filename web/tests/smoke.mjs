@@ -53,12 +53,46 @@ const fixture = createServer(async (req, res) => {
   }
   if (url.pathname.endsWith("/history")) return send({ slug: "FixtureBloom-1", next_cursor: null, events: [{ seq: 1,
     event_id: "1".repeat(64), event_type: "item.minted", event_time: at, ingested_at: at, source: "telegram", finality: "final", payload: {} }] });
+  if (url.pathname.startsWith("/v1/items/") && url.pathname.endsWith("/media")) return send(media);
   if (url.pathname.startsWith("/v1/items/")) return send({ ...items[0], asset_type: "gift", collection: collections[0],
     attributes: { model: attribute("Model A"), pattern: attribute("Stars"), backdrop: attribute("Blue") },
     owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: null, flags: {}, media,
     listings: [{ market: "telegram", price: { currency: "GRAM", amount: "1234.123456789" }, listed_at: at, price_changed_at: at }],
     offer_min_stars: null, seq: 1, checked_at: at, updated_at: at });
   if (url.pathname === "/v1/coverage") return send({ as_of: at, totals: { collections: 151, issued: null, known: null, coverage_ratio: null, gap_count: null }, collections: [] });
+  if (url.pathname === "/v1/fx") return send({ ticks: [{ currency: "GRAM", usd_micro_per_major_unit: "12000000", observed_at: at, source: "fixture", usd_stale: false }], generated_at: at });
+  if (url.pathname === "/v1/status") return send({ status: "ok", mode: "foundation", version: "smoke", as_of: at, features: { coverage: true, live_ingestion: false, search: true, media_mirroring: false } });
+  if (url.pathname === "/health/live") return send({ status: "ok" });
+  if (url.pathname === "/health/ready") return send({ status: "ready" });
+  if (url.pathname === "/v1/schema") return send({ openapi: "3.1.0", info: { title: "Falcn API", version: "smoke" }, paths: {
+    "/v1/collections": { get: { summary: "List collections" } },
+    "/v1/items:search": { post: { summary: "Search items" } },
+    "/v1/items:batchGet": { post: { summary: "Batch get items" } },
+    "/v1/fx": { get: { summary: "Latest FX ticks" } },
+    "/v1/status": { get: { summary: "Service status" } },
+  } });
+  const fixtureName = (kind, value) => ({ kind, value, state: "for_sale", nft_address: null, owner_wallet: "EQfixturewallet", price: { currency: "GRAM", amount: "100" }, auction_ends_at: null, seq: 1, updated_at: at });
+  if (url.pathname === "/v1/usernames") return send({ names: [fixtureName("username", "fixtureuser")], next_cursor: null });
+  if (url.pathname.startsWith("/v1/usernames/")) return send(fixtureName("username", url.pathname.slice("/v1/usernames/".length)));
+  if (url.pathname === "/v1/numbers") return send({ names: [fixtureName("number", "88800001314")], next_cursor: null });
+  if (url.pathname.startsWith("/v1/numbers/")) return send(fixtureName("number", url.pathname.slice("/v1/numbers/".length)));
+  if (url.pathname === "/v1/items:search" && req.method === "POST") {
+    let text = ""; for await (const chunk of req) text += chunk;
+    const body = text ? JSON.parse(text) : {};
+    const limit = body.page?.limit ?? 60;
+    return send({ items: items.slice(0, limit), total: items.length, facets: [{ field: "model", values: [{ value: "Model A", count: 103, floors: [] }] }], next_cursor: null });
+  }
+  if (url.pathname === "/v1/items:batchGet" && req.method === "POST") {
+    let text = ""; for await (const chunk of req) text += chunk;
+    const { slugs } = JSON.parse(text);
+    const detailFor = (item) => ({ ...item, asset_type: "gift", collection: collections[0],
+      attributes: { model: attribute(item.model), pattern: attribute(item.pattern), backdrop: attribute(item.backdrop) },
+      owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: null, flags: {}, media,
+      listings: [], offer_min_stars: null, seq: 1, checked_at: at, updated_at: at });
+    const entries = slugs.map((slug) => { const found = items.find((i) => i.slug === slug); return { slug, item: found ? detailFor(found) : null }; });
+    return send({ requested: slugs.length, found: entries.filter((e) => e.item).length, entries });
+  }
+  if (url.pathname.startsWith("/v1/items/") && url.pathname.endsWith("/media")) return send(media);
   send({ detail: "Not found" }, 404);
 });
 
@@ -97,8 +131,31 @@ try {
   assert.equal(posters.status, 200, "authenticated media batch");
   assert.equal((await fetch(`${base}/backend/metrics`)).status, 404, "proxy is bounded");
   assert.equal((await fetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
+  const searchPage = await (await fetch(`${base}/search`)).text();
+  assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
+  const statusPage = await (await fetch(`${base}/status`)).text();
+  assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
+  const developersPage = await (await fetch(`${base}/developers`)).text();
+  assert(developersPage.includes("/v1/items:search"), "developers page (OpenAPI schema)");
+  const lookupPage = await (await fetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
+  assert(lookupPage.includes("FixtureBloom-1") && lookupPage.includes("Nope-9"), "lookup page (batchGet found/missing)");
+  const comparePage = await (await fetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();
+  assert(comparePage.includes("FixtureBloom-2"), "compare page (batchGet up to 4)");
+  const usernameDetail = await (await fetch(`${base}/usernames/fixtureuser`)).text();
+  assert(usernameDetail.includes("@fixtureuser"), "username detail page");
+  const numberDetail = await (await fetch(`${base}/numbers/88800001314`)).text();
+  assert(numberDetail.includes("+888 0000 1314"), "number detail page");
+  const proxiedSearch = await fetch(`${base}/backend/v1/items:search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: { limit: 2 } }) });
+  assert.equal(proxiedSearch.status, 200, "proxied items:search");
+  const proxiedBatch = await fetch(`${base}/backend/v1/items:batchGet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
+  assert.equal(proxiedBatch.status, 200, "proxied items:batchGet");
+  assert.equal((await proxiedBatch.json()).found, 1);
+  assert.equal((await fetch(`${base}/backend/v1/fx`)).status, 200, "proxied fx");
+  assert.equal((await fetch(`${base}/backend/v1/schema`)).status, 200, "proxied schema");
+  assert.equal((await fetch(`${base}/backend/v1/items/FixtureBloom-1/media`)).status, 200, "proxied item media");
+  assert.equal((await fetch(`${base}/backend/v1/items/FixtureBloom-1/history`)).status, 200, "proxied item history");
   assert(authenticatedRequests > 0);
-  console.log("PASS: catalog search, filters, posters, activity, exact money, keyed pagination/media, proxy bounds");
+  console.log("PASS: catalog search, filters, posters, activity, exact money, keyed pagination/media, proxy bounds, search/status/developers/lookup/compare/name-detail pages");
   if (keep) console.log(`SYNTHETIC PREVIEW ${base} ; fixture controls ${api}`);
 } catch (error) { console.error(error); stop(); process.exitCode = 1; }
 finally { if (!keep) stop(); }

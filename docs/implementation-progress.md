@@ -69,6 +69,13 @@ so the web tier now degrades gracefully: home retries limit=10 on
 failure, search retries once without facets (with an explanatory note),
 and the search collection dropdown hydrates client-side via the bounded
 proxy instead of competing with SSR for DB/CPU.
+Production deployment moved to GitHub Actions (`.github/workflows/deploy.yml`,
+manual dispatch): the runner packages tracked sources, and committed
+candidate/switch scripts (`ops/deploy/switch_gateway.py`,
+`switch_web.py`, driven by `remote-deploy.sh`) build and switch gateway/web
+on the server with health checks and rollback — no manual SSH deploys.
+Requires `DEPLOY_SSH_KEY` secret + `DEPLOY_HOST` variable (see
+`ops/deploy/README.md`).
 Same-day follow-up while deploying that fix: live candidate testing showed
 the gateway HTTP server's `WriteTimeout: 10s` closed sockets under those
 now-legitimate >10s search/list handlers ("other side closed" at 12–16s),

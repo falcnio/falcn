@@ -30,6 +30,7 @@ import time
 IMAGE = os.environ.get("IMAGE", "")
 CONTAINER = os.environ.get("CONTAINER", "falcn-web")
 PUBLIC_URL = os.environ.get("PUBLIC_URL", "https://lochin.trqsh.uz").rstrip("/")
+EXTRA_ENV_FILE = os.environ.get("EXTRA_ENV_FILE", "")
 TAG = IMAGE.rsplit(":", 1)[-1] if ":" in IMAGE else "deploy"
 CANDIDATE = f"{CONTAINER}-candidate"
 PREV = f"{CONTAINER}-prev-{TAG}"
@@ -77,6 +78,22 @@ def env_value(envs, key, default=None):
     return default
 
 
+def read_extra_env(path):
+    overrides = {}
+    if not path or not os.path.isfile(path):
+        return overrides
+    with open(path, "r", encoding="utf-8") as f:
+        for raw in f:
+            line = raw.rstrip("\r\n")
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            if k:
+                overrides[k] = v
+    return overrides
+
+
 def main():
     if not IMAGE:
         print("IMAGE env is required", file=sys.stderr)
@@ -87,6 +104,10 @@ def main():
         return 1
     old = json.loads(inspect.stdout)[0]
     envs = list(old.get("Config", {}).get("Env") or [])
+    extra_env = read_extra_env(EXTRA_ENV_FILE)
+    if extra_env:
+        envs = with_overrides(envs, extra_env)
+        print("extra_env_keys_applied=", len(extra_env))
     network_mode = (old.get("HostConfig") or {}).get("NetworkMode") or ""
     restart = ((old.get("HostConfig") or {}).get("RestartPolicy") or {}).get("Name") or "unless-stopped"
     container_port = int(env_value(envs, "PORT", "3000") or "3000")

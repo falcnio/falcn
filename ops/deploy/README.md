@@ -34,10 +34,14 @@ files by the switch scripts and are never printed or uploaded.
 
 1. Preflight: fail fast listing any missing secret/var.
 2. Package `git archive HEAD` (tracked files only — no `.env`,
-   `node_modules`, or local sessions) and `scp` it to the server.
+   `node_modules`, or local sessions). When the target server is
+   `x86_64`, build `falcn-gateway:<tag>` and/or `falcn-web:<tag>` on
+   the GitHub runner and `scp` the gzipped image tarball alongside the
+   source archive (avoiding heavy builds on a busy server).
 3. On the server (`remote-deploy.sh`): extract into a clean temp build
    directory (and sync the checkout without stale `web/app` routes),
-   build `falcn-gateway:<tag>` and/or `falcn-web:<tag>` images.
+   `docker load` the prebuilt images (or fall back to streaming server
+   `docker build` on non-`x86_64` hosts).
 4. Gateway: start a candidate on `127.0.0.1:18080` with the running
    container's env/network; require health + a signed empty-search
    answer, then retag and recreate only the gateway Compose service.

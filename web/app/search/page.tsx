@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import CollectionSelect from "@/components/CollectionSelect";
 import ItemCard from "@/components/ItemCard";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
-  getCollections,
   parseListParam,
   resolveMedia,
   searchItems,
@@ -69,40 +69,25 @@ function toggleValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-// The collection dropdown is the second-heaviest query on this page
-// (all collections with floors). It streams independently behind
-// Suspense so the form and results never wait on it; on failure it
-// degrades to a text input for the collection id.
-async function CollectionSelect({ value }: { value: string }) {
-  const t = getDictionary("en");
-  const collections = await getCollections(200);
-  if (!collections.ok) {
-    return (
-      <input
-        id="search-collection"
-        name="collection"
-        className="select-input mono"
-        defaultValue={value}
-        placeholder="gift-…"
-        aria-label={t.collection}
-      />
-    );
-  }
-  return (
-    <select id="search-collection" name="collection" className="select-input" defaultValue={value}>
-      <option value="">{t.all}</option>
-      {collections.data.collections.map((c) => (
-        <option key={c.id} value={c.id}>
-          {c.title || c.id}
-        </option>
-      ))}
-    </select>
-  );
-}
+// The collection dropdown options hydrate client-side via the proxy
+// (components/CollectionSelect) so this heavy query never competes
+// with the SSR search for DB/CPU on the small server.
 
 async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
   const t = getDictionary("en");
-  const result = await searchItems(query);
+  let result = await searchItems(query);
+  let facetsDegraded = false;
+  if (!result.ok) {
+    // Facet scans are the first thing to exhaust the gateway search
+    // budget under DB load (measured: results-only completes where
+    // results+facets 503). Retry once without facets so results still
+    // render; the form filters above remain fully functional.
+    const retry = await searchItems({ ...query, facetsLimit: 0 });
+    if (retry.ok) {
+      result = retry;
+      facetsDegraded = true;
+    }
+  }
   const media: Record<string, MediaHotlink> = {};
   if (result.ok && result.data.items.length) {
     const posters = await resolveMedia(result.data.items.map((i) => i.slug));
@@ -141,6 +126,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
   return (
     <>
+      {facetsDegraded ? <p className="card mt-6 hint">{t.facetsUnavailable}</p> : null}
       {result.data.facets.map((facet) => {
         if (!facet.values.length) return null;
         const label = facetLabels[facet.field] ?? facet.field;
@@ -240,20 +226,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="search-collection" className="field-label">{t.collection}</label>
-            <Suspense
-              fallback={
-                <input
-                  id="search-collection"
-                  name="collection"
-                  className="select-input mono"
-                  defaultValue={(query.collection ?? [])[0] ?? ""}
-                  placeholder="gift-…"
-                  aria-label={t.collection}
-                />
-              }
-            >
-              <CollectionSelect value={(query.collection ?? [])[0] ?? ""} />
-            </Suspense>
+            <CollectionSelect value={(query.collection ?? [])[0] ?? ""} label={t.collection} />
           </div>
           <div>
             <label htmlFor="search-listed" className="field-label">{t.listed}</label>

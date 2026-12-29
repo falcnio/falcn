@@ -20,10 +20,14 @@ async function CollectionsSection({
   withListings: boolean;
 }) {
   const t = getDictionary("en");
-  const [result, coverage] = await Promise.all([
+  const [first, coverage] = await Promise.all([
     getCollections(50, cursor),
     getCoverage(),
   ]);
+  // Under projection load the 50-row floors attach can exceed the
+  // gateway list budget; one lighter retry (same cursor) usually
+  // lands inside it and keeps the catalog browsable.
+  const result = first.ok ? first : await getCollections(10, cursor);
   const collections = result.ok ? result.data.collections : [];
   const needle = query.toLocaleLowerCase();
   const visible = collections.filter((collection) =>

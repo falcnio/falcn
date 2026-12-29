@@ -213,6 +213,9 @@ export type SearchParams = {
   sortDir?: "asc" | "desc";
   cursor?: string;
   limit?: number;
+  // 0 omits facet requests entirely (degraded retry path: facet scans
+  // are the most expensive part of a search under DB load).
+  facetsLimit?: number;
 };
 
 function inClause(field: string, values: string[]): Record<string, unknown> {
@@ -236,15 +239,18 @@ export function buildSearchRequest(p: SearchParams): SearchRequest {
     and.push({ num: { lte: p.numMax } });
   }
   const body: Record<string, unknown> = {
-    facets: [
-      { field: "collection", limit: 25 },
-      { field: "model", limit: 25 },
-      { field: "pattern", limit: 25 },
-      { field: "backdrop", limit: 25 },
-      { field: "market", limit: 25 },
-    ],
     page: { limit: p.limit ?? 60, ...(p.cursor ? { cursor: p.cursor } : {}) },
   };
+  if (p.facetsLimit !== 0) {
+    const facetLimit = p.facetsLimit ?? 25;
+    body.facets = [
+      { field: "collection", limit: facetLimit },
+      { field: "model", limit: facetLimit },
+      { field: "pattern", limit: facetLimit },
+      { field: "backdrop", limit: facetLimit },
+      { field: "market", limit: facetLimit },
+    ];
+  }
   if (and.length) body.where = and.length === 1 ? and[0] : { and };
   if (p.sortField) body.sort = [{ field: p.sortField, dir: p.sortDir ?? "asc" }];
   return body as SearchRequest;

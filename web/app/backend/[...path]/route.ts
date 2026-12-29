@@ -16,7 +16,14 @@ const SAFE_SEGMENT = /^[A-Za-z0-9._:-]+$/;
 function allowed(method: string, segments: string[]): boolean {
   const path = segments.join("/");
   if (method === "GET") {
-    if (path === "v1/items" || path === "v1/fx" || path === "v1/schema") return true;
+    if (
+      path === "v1/items" ||
+      path === "v1/collections" ||
+      path === "v1/fx" ||
+      path === "v1/schema"
+    ) {
+      return true;
+    }
     if (
       segments.length === 4 &&
       segments[0] === "v1" &&

@@ -150,6 +150,7 @@ try {
   const proxiedBatch = await fetch(`${base}/backend/v1/items:batchGet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
   assert.equal(proxiedBatch.status, 200, "proxied items:batchGet");
   assert.equal((await proxiedBatch.json()).found, 1);
+  assert.equal((await fetch(`${base}/backend/v1/collections?limit=5`)).status, 200, "proxied collections (client select)");
   assert.equal((await fetch(`${base}/backend/v1/fx`)).status, 200, "proxied fx");
   assert.equal((await fetch(`${base}/backend/v1/schema`)).status, 200, "proxied schema");
   assert.equal((await fetch(`${base}/backend/v1/items/FixtureBloom-1/media`)).status, 200, "proxied item media");

@@ -47,6 +47,21 @@ sinks + projector sharing Postgres with the gateway) heavy reads now
 complete in seconds behind skeletons instead of failing at 5s; small
 reads were already ~1s. Verified: gofmt/vet/test (api-gateway), web
 typecheck/build/smoke PASS.
+DB read-path optimization (owner-chosen after live EXPLAIN diagnosis):
+collections counts/floors and search facet queries seq-scanned all
+~893k listings rows (~10s each under backfill load; one facet measured
+46s) because planner hash-joins read the whole listings heap (258 MB,
+128 MB shared_buffers) and index-only scans were defeated by 137k dead
+tuples. Query-shape rewrites (single-pass GROUP BY/min, LATERAL) measured
+no better under saturation, so migration `009_db_read_indexes` adds a
+covering floors index `listings(item_id, currency, market, price_native)
+WHERE status=1 AND NOT is_stale`, per-gift attribute indexes
+`items(gift_id, model|pattern|backdrop_id)`, and sensitive autovacuum
+(2% scale) on items/listings. Live apply procedure: build indexes
+CONCURRENTLY outside the runner first, VACUUM ANALYZE, then the migrate
+runner records 009 (IF NOT EXISTS no-ops live; fresh DBs create normally).
+Verified locally: gofmt/vet, migrate package tests PASS; disposable-DB
+application is covered by the CI postgres-integration job.
 Same-day follow-up while deploying that fix: live candidate testing showed
 the gateway HTTP server's `WriteTimeout: 10s` closed sockets under those
 now-legitimate >10s search/list handlers ("other side closed" at 12–16s),

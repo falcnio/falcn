@@ -3,6 +3,7 @@ import { getOpenAPISchema, type OpenAPIDocument } from "@/lib/api";
 import { getDictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "API reference" };
 
 const TRY_LINKS: Record<string, { href: string; label: string }> = {
   "/v1/items:search": { href: "/search", label: "Try search" },

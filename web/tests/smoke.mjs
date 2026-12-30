@@ -237,6 +237,14 @@ try {
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
   const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");
+  for (const [html, title] of [
+    [catalog, "Collections"], [collection, "Fixture Bloom"], [item, "FixtureBloom-1"],
+    [searchPage, "Search gifts"], [statusPage, "System status"], [developersPage, "API reference"],
+    [lookupPage, "Batch lookup"], [comparePage, "Compare gifts"],
+    [usernameDetail, "@fixtureuser"], [numberDetail, "+888 0000 1314"],
+  ]) {
+    assert(html.includes(`<title>${title} · Falcn</title>`), `browser title for ${title}`);
+  }
   const proxiedSearch = await authenticatedFetch(`${base}/backend/v1/items:search`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ page: { limit: 2 } }) });
   assert.equal(proxiedSearch.status, 200, "proxied items:search");
   const proxiedBatch = await authenticatedFetch(`${base}/backend/v1/items:batchGet`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });

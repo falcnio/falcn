@@ -2742,3 +2742,15 @@ See the [decision records](decisions/0001-foundation.md).
 - Checked the 16-pixel rendering and the landing header at 320, 390
   and 1440 pixels. No header overflow. Windows vet, Go tests, HTTP
   contracts (301 tests, one POSIX skip), web build and synthetic smoke passed.
+
+## Page titles and approved symbol — 2026-12-30
+
+- Reread §19.1. Added page-specific browser titles to the catalog, search,
+  comparison, lookup, API reference, coverage, status, usernames, numbers
+  and not-found pages. Detail pages use the collection title, gift slug,
+  username or formatted number. Collection metadata and the page share
+  the same request-scoped read.
+- The owner approved the gold F and requested a standalone 512-pixel PNG
+  for their own GitHub organization upload. The website uses the approved
+  SVG, favicon and home-screen image. Web build, title assertions, HTTP
+  smoke, go vet, Go tests and 301 contract tests with one skip passed.

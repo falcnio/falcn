@@ -13,6 +13,8 @@ import {
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
+export const metadata = { title: "Search gifts" };
+
 type SP = Record<string, string | string[] | undefined>;
 
 const SORTS: Record<string, { field: SearchSortField; dir: "asc" | "desc" }> = {

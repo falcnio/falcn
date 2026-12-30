@@ -6,6 +6,8 @@ import DataState from "@/components/DataState";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
+export const metadata = { title: "Collections" };
+
 // The catalog streams independently of the workspace and search form.
 // A bounded page does not compete with an unrelated coverage aggregate.
 async function CollectionsSection({

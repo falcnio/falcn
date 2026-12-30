@@ -6,6 +6,10 @@ import { getDictionary } from "@/lib/i18n";
 
 export const revalidate = 60;
 
+export async function generateMetadata({ params }: { params: Promise<{ number: string }> }) {
+  return { title: nameDisplay("number", (await params).number) };
+}
+
 export default async function NumberDetailPage({
   params,
 }: {

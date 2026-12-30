@@ -5,6 +5,7 @@ import { getDictionary } from "@/lib/i18n";
 import { nameDisplay, stateBadgeClass } from "@/components/NameDetailView";
 
 export const revalidate = 60;
+export const metadata = { title: "Usernames" };
 
 const STATES = ["", "for_sale", "owned", "auction", "available", "assigned"] as const;
 

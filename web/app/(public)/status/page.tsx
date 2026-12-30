@@ -4,6 +4,7 @@ import { formatDateTime, formatUsdMicro } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "System status" };
 
 function Capability({ label, value }: { label: string; value: boolean | null }) {
   const t = getDictionary("en");

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { CollectionBrowse, CollectionFilters } from "@/components/CollectionBrowse";
 import DataState from "@/components/DataState";
 import { PageSkeleton } from "@/components/Skeleton";
@@ -9,6 +9,13 @@ import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
 type SearchParams = Record<string, string | string[] | undefined>;
+const readCollection = cache(getCollection);
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const collection = await readCollection(id);
+  return { title: collection.ok ? collection.data.title || collection.data.id : id };
+}
 
 async function CollectionHeader({ id, result }: { id: string; result: ReturnType<typeof getCollection> }) {
   const t = getDictionary("en");
@@ -41,7 +48,7 @@ export default async function CollectionPage({ params, searchParams }: { params:
   }
   const filters = collectionFilters(paramsFromURL);
   // Independent public API reads start together and stream separately.
-  const collection = getCollection(id);
+  const collection = readCollection(id);
   const attributes = getCollectionAttributes(id);
   const items = getItems(id, filters, collectionPageSize);
   const queryBase = itemsQuery(id, filters, collectionPageSize);

@@ -4,6 +4,7 @@ import { getCoverage } from "@/lib/api";
 import { getDictionary } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Coverage" };
 
 export default async function CoveragePage() {
   const t = getDictionary("en");

@@ -5,6 +5,8 @@ import { batchGetItems, itemSummaryFromDetail, parseListParam } from "@/lib/api"
 import { formatMoney, lowestByCurrency } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 
+export const metadata = { title: "Batch lookup" };
+
 const SLUG = /^[A-Za-z][A-Za-z0-9]*-[0-9]+$/;
 const MAX = 500;
 

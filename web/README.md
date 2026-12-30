@@ -33,9 +33,9 @@ missing data is never fabricated or labelled fresh.
 
 ## Routes
 
-- `/` — static landing HTML, bundled fonts and browser-only hotlinks for featured media. No gateway request
+- `/` — static landing HTML, bundled fonts and gift art hotlinked from api.changes.tg. No gateway request
 - `/login` — GitHub sign-in; clear setup/cancellation states; safe return to the requested workspace view
-- `/collections` — authenticated catalog, 50 collections per cursor page; exact-slug shortcut and page-scoped collection/listing filters; successful GETs revalidate after 60 seconds
+- `/collections` — authenticated gallery with one grid read, local catalog search, exact-slug shortcut and an optional listed-only filter
 - `/collections/[id]` — SSR facets (URL filter state), responsive
   poster grid (explicit cursor paging; optional media resolves after items render), attribute floors
 - `/items/[slug]` — poster + lazy Lottie (single-media endpoint fallback),
@@ -60,6 +60,7 @@ missing data is never fabricated or labelled fresh.
 - `POST /api/revalidate` — tag revalidation webhook (`x-revalidate-secret`)
 - `/backend/...` — bounded transport aliases for the read endpoints the
   browser islands use (`GET v1/items`, `v1/fx`, `v1/schema`,
+  `v1/collections:grid`, `v1/collections/{id}/original`,
   `v1/items/{slug}/media|history`; `POST v1/media:resolve`,
   `v1/items:search`, `v1/items:batchGet`); inject the server key, preserve
   upstream responses, reject other paths (metrics stays 404 here), cap
@@ -130,19 +131,13 @@ absent from the Next application and Docker runtime. The synthetic banner
 requires `LOCHIN_SYNTHETIC_PREVIEW=1` (display only, never an auth bypass).
 Do not use GitHub's actual authorization flow with the synthetic credentials.
 
-The landing and sign-in views hotlink featured model artwork from
-[@GiftChanges](https://t.me/GiftChanges) directly in the browser. The
-source credit is on the public status page. These editorial examples use
-no user credentials and do not represent indexed items or current prices.
-The browser needs access to api.changes.tg for posters and TGS playback.
-The landing keeps a single featured Lottie player across sections.
-Background previews use distinct collections and lazy posters. A desktop
-mouse hover starts only the selected preview, and leaving it destroys the
-player. Mobile and reduced-motion visitors keep still background previews.
-No artwork is stored in the repository.
+The landing and sign-in views use the local Falcn mark. The collection grid
+loads original gift records from Falcn in one request. The Telegram catalog
+identifies sticker documents without a public artwork URL. Collectible
+previews retain their existing upstream hotlinks.
 Data pages keep exact money and source freshness.
 Connection errors offer retry/status actions; missing source data remains
-unknown. The 50-row catalog filters apply to the current cursor page.
+unknown. The gallery searches all projected collections locally.
 
 References: [Auth.js GitHub configuration](https://authjs.dev/getting-started/providers/github),
 [GitHub OAuth and PKCE](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps).

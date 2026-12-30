@@ -1,7 +1,7 @@
 "use client";
 
 import type { AnimationItem } from "lottie-web";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 
 // Editorial model selection only. This never supplies observations to the index.
 // Model names at the time of sale: salestracker.tg/guides/most-expensive-telegram-gifts
@@ -12,7 +12,10 @@ export const gifts = [
   { name: "Heart Locket", model: "Turtles", path: "heartlocket/Turtles" },
   { name: "Swiss Watch", model: "Day Trader", path: "swisswatch/Day%20Trader" },
 ];
-const modelURL = (path: string) => "https://api.changes.tg/model/" + path;
+const source = "https://api.changes.tg";
+const modelURL = (path: string) => source + "/model/" + path;
+// The collection's original (not yet upgraded) gift, keyed by its exact ID.
+export const originalURL = (giftId: string) => source + "/original/" + encodeURIComponent(giftId);
 
 export function GiftPoster({ index }: { index: number }) {
   const [failed, setFailed] = useState(false);
@@ -22,8 +25,8 @@ export function GiftPoster({ index }: { index: number }) {
     onError={() => setFailed(true)} />;
 }
 
-async function readSticker(path: string, signal: AbortSignal) {
-  const response = await fetch(modelURL(path) + ".tgs", {
+async function readSticker(url: string, signal: AbortSignal) {
+  const response = await fetch(url + ".tgs", {
     credentials: "omit", referrerPolicy: "no-referrer", signal,
   });
   if (!response.ok || !response.body) throw new Error("Missing sticker");
@@ -37,11 +40,15 @@ async function readSticker(path: string, signal: AbortSignal) {
 // Decorative previews stay as stills until a desktop mouse rests on one.
 // Keep a stable hit area while the art plays. A scrolling pass should not
 // start a succession of requests for every thumbnail under the pointer.
-export function HoverGift({ path, size = 128, style }: {
-  path: string; size?: number; style?: CSSProperties;
+function HoverArt({ url, size, style, fallback }: {
+  url: string; size: number; style?: CSSProperties; fallback?: ReactNode;
 }) {
   const [hover, setHover] = useState(false);
   const [play, setPlay] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const image = useRef<HTMLImageElement>(null);
+  // An image can fail before React attaches its error handler.
+  useEffect(() => { if (image.current?.complete && !image.current.naturalWidth) setFailed(true); }, []);
   useEffect(() => {
     if (!hover) return;
     const media = matchMedia("(min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)");
@@ -57,21 +64,31 @@ export function HoverGift({ path, size = 128, style }: {
     <span className="gift-thumb" style={style}
       onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover(true); }}
       onPointerLeave={() => { setPlay(false); setHover(false); }}>
-      <img alt="" width={size} height={size} loading="lazy" decoding="async"
+      {failed ? fallback : <img ref={image} alt="" width={size} height={size} loading="lazy" decoding="async"
         fetchPriority="low" referrerPolicy="no-referrer"
-        src={modelURL(path) + ".png?size=" + (size > 64 ? 256 : 128)}
-        onError={(e) => { e.currentTarget.hidden = true; }} />
-      {play && <Sticker path={path} paused={false} />}
+        src={url + ".png?size=" + (size > 64 ? 256 : 128)}
+        onError={() => setFailed(true)} />}
+      {play && !failed && <Sticker url={url} paused={false} />}
     </span>
   );
 }
 
+export function HoverGift({ path, size = 128, style }: {
+  path: string; size?: number; style?: CSSProperties;
+}) {
+  return <HoverArt url={modelURL(path)} size={size} style={style} />;
+}
+
+export function OriginalGiftArt({ giftId, fallback }: { giftId: string; fallback: ReactNode }) {
+  return <HoverArt url={originalURL(giftId)} size={160} fallback={fallback} />;
+}
+
 export function GiftAnimation({ index, paused }: { index: number; paused: boolean }) {
-  return <Sticker path={gifts[index].path} paused={paused} posterIndex={index} />;
+  return <Sticker url={modelURL(gifts[index].path)} paused={paused} posterIndex={index} />;
 }
 
 // The light renderer excludes the expression engine.
-function Sticker({ path, paused, posterIndex }: { path: string; paused: boolean; posterIndex?: number }) {
+function Sticker({ url, paused, posterIndex }: { url: string; paused: boolean; posterIndex?: number }) {
   const host = useRef<HTMLSpanElement>(null);
   const player = useRef<AnimationItem | null>(null);
   const [ready, setReady] = useState(false);
@@ -95,7 +112,7 @@ function Sticker({ path, paused, posterIndex }: { path: string; paused: boolean;
     if (player.current) { player.current.play(); return; }
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 8000);
-    Promise.all([import("lottie-web/build/player/lottie_light"), readSticker(path, controller.signal)])
+    Promise.all([import("lottie-web/build/player/lottie_light"), readSticker(url, controller.signal)])
       .then(([{ default: lottie }, animationData]) => {
         if (!host.current || controller.signal.aborted) return;
         const anim = lottie.loadAnimation({
@@ -109,9 +126,9 @@ function Sticker({ path, paused, posterIndex }: { path: string; paused: boolean;
       .catch(() => { /* Leave the poster visible when playback is unsupported or offline. */ })
       .finally(() => window.clearTimeout(timeout));
     return () => { window.clearTimeout(timeout); controller.abort(); };
-  }, [path, run]);
+  }, [url, run]);
 
-  useEffect(() => () => { player.current?.destroy(); player.current = null; }, [path]);
+  useEffect(() => () => { player.current?.destroy(); player.current = null; }, [url]);
 
   return <span className="gift-animation" data-ready={ready} aria-hidden="true">
     {!ready && posterIndex !== undefined && <GiftPoster index={posterIndex} />}

@@ -2754,3 +2754,87 @@ See the [decision records](decisions/0001-foundation.md).
   for their own GitHub organization upload. The website uses the approved
   SVG, favicon and home-screen image. Web build, title assertions, HTTP
   smoke, go vet, Go tests and 301 contract tests with one skip passed.
+- The [web-only production release](https://github.com/falcnio/falcn/actions/runs/52750069888)
+  deployed `0b3c3c4`. The public SVG, ICO and Apple PNG matched local
+  files byte for byte. Verified the home, coverage, status and sign-in
+  titles over public HTTPS. The signed-in page title checks used fixtures.
+
+## Collection gallery and original gifts — 2026-12-30
+
+- Reread §§6.9, 7.2, 7.5, 7.7, 10.9 and 10.10. A single grid read
+  returns all projected collections, observed distinct trait counts and
+  optional original-gift records. The default query avoids a listing
+  scan. Local search and hover stats work across all 152 public collection
+  summaries in the preview. The preview uses synthetic authentication.
+- Removed the external artwork provider from the grid, landing, status and
+  sign-in pages. The gallery uses animated initials and displays a base
+  Stars price when observed. The promotional pages use the Falcn mark.
+- The Telegram adapter selects only the original sticker document ID, MIME
+  type and base Stars price. The full catalog travels independently of
+  the resale sweep. The typed catalog.original_observed event projects
+  into nullable collection fields through migration 010. A replay keeps
+  the same event ID and an older capture cannot replace a newer record.
+- GET /v1/collections/{id}/original resolves a collection ID, exact prefix
+  or Telegram gift ID. An unobserved original is null. Both this route
+  and GET /v1/collections:grid expose the observation time and decimal
+  strings for exact IDs and price. No document credentials, artwork bytes
+  or inferred URLs are recorded. The Telegram catalog provides a document,
+  and the current rights gate permits upstream hotlinks only.
+- Windows vet, Go tests, 301 contract tests with one skip, TypeScript,
+  Next build and smoke passed. The isolated PostgreSQL migration and
+  rollback-only constraints passed. No production rollout or new live
+  Telegram capture was performed for this change.
+- Isolated Linux database and HTTP checks covered the three collection
+  identifiers, incorrect prefix casing, missing records, anonymous
+  denial, older captures and the projection sequence. The first database
+  test exposed a missing supply event in the fixture. Added that event
+  and reran on a separate test database. The grid returned 151 records
+  in 28,617 bytes with no original observations, median 5.83 ms and
+  p95 70.18 ms over 20 loopback requests. This is a small sample,
+  not a production SLO. Both test databases passed the rollback checks.
+- The signed-in web proxy also exposes the two original-gift reads.
+  The rebuilt web smoke confirmed authenticated access, anonymous
+  denial and rejection of unlisted paths. Checked hover and local
+  search with MightyArm in the browser. The 152-card preview has no
+  original observations, so it displays initials and observed counts.
+- The Linux race suite completed in the isolated Compose project.
+  Reran the scheduler and gateway tests after the fixture updates,
+  then verified go test -p 1 -race ./... returned zero with 34
+  passing packages. The test PostgreSQL container is stopped and
+  the isolated volume was retained.
+
+## Speed and owner profile proposal — 2026-12-30
+
+- Owner asked for a plan only. Wrote
+  [a proposed build order](speed-and-owner-profiles-plan.md) after reading
+  §§9, 11.3, 14, 16 and 19.1, the code, and read-only production counts.
+  Not approved. No code, database or deployment changes.
+
+## Landing and collection motion — 2026-12-30
+
+- Owner found the artwork-free pages empty and chose real gift art again.
+  Reread §§10.9–10.10 and 19.1. Art is hotlinked from api.changes.tg
+  (third party; Telegram artwork rights remain unconfirmed). Nothing is
+  stored or re-served.
+- Landing: featured animated gift with switcher, floating gifts per scene
+  and a two-row gallery strip. Collections: original gift art by exact gift
+  ID, hover lift and playback, entrance motion and A–Z / issued / models
+  sorting. Motion respects reduced-motion.
+- Typecheck, build and synthetic smoke passed. Checked desktop and 375 px
+  in the browser with synthetic records. Hover playback was not confirmed.
+  Local only; not deployed, awaiting owner review.
+
+## Search page and gallery toolbar — 2026-12-30
+
+- Owner reported squeezed sort buttons and a hard-to-use search form.
+  Reread §§9.4, 9.5 and 19.1. Filters now sit beside the results (folded
+  behind a button on narrow screens), apply on change and stay in the URL.
+  Collections are chosen by name, traits from checklists of the chosen
+  collection, and each active filter can be removed on its own.
+- Typecheck, build and synthetic smoke passed. Browser check with sample
+  records at about 846 px and 375 px. Local only; not deployed.
+- Replaced both browser-default dropdowns (collection, sort) with a shared
+  `components/Dropdown.tsx`: keyboard and pointer selection, a search box for
+  long lists, hidden input for the form. Typecheck, build and smoke passed.
+  Browser check: keyboard sort choice, searchable collection choice, phone
+  width. Not checked with a screen reader. Choosing needs JavaScript.

@@ -224,7 +224,7 @@ func (r *Result) record(res applyResult) {
 
 func isProjectedType(typ string) bool {
 	switch typ {
-	case "catalog.collection_added", "catalog.supply_changed", "item.minted",
+	case "catalog.original_observed", "catalog.collection_added", "catalog.supply_changed", "item.minted",
 		"item.owner_changed", "listing.created", "listing.price_changed",
 		"listing.removed", "name.state_changed":
 		return true
@@ -244,6 +244,10 @@ func validateProjectedPayload(typ string, payload []byte) string {
 	var reason string
 	var validErr error
 	switch typ {
+	case "catalog.original_observed":
+		var p events.OriginalObservedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
 	case "catalog.collection_added":
 		var p events.CollectionAddedPayload
 		reason = unmarshal(&p)
@@ -449,6 +453,28 @@ func (p *Projector) ApplyDetailed(ctx context.Context, limit int) (Result, error
 
 func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent, mode ownerMode) (applyResult, error) {
 	switch r.typ {
+	case "catalog.original_observed":
+		var payload events.OriginalObservedPayload
+		if err := json.Unmarshal(r.payload, &payload); err != nil || payload.Validate() != nil {
+			return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
+		}
+		original := payload.Original
+		_, err := tx.ExecContext(ctx, `
+            INSERT INTO collections (gift_id, id, title, original_document_id, original_mime_type, original_stars, original_observed_at)
+            VALUES ($1, $2, $3, $4, $5, $6, $7)
+            ON CONFLICT (gift_id) DO UPDATE SET
+                title=COALESCE(collections.title, EXCLUDED.title),
+                original_document_id=EXCLUDED.original_document_id,
+                original_mime_type=EXCLUDED.original_mime_type,
+                original_stars=EXCLUDED.original_stars,
+                original_observed_at=EXCLUDED.original_observed_at
+            WHERE collections.original_observed_at IS NULL
+                OR collections.original_observed_at < EXCLUDED.original_observed_at`,
+			payload.GiftID, "gift-"+payload.GiftID, nullableString(payload.Title), original.DocumentID, original.MIMEType, original.Stars, r.eventTime)
+		if err != nil {
+			return applyResult{}, err
+		}
+		return applyResult{kind: outcomeApplied}, nil
 	case "catalog.collection_added":
 		var payload events.CollectionAddedPayload
 		if err := json.Unmarshal(r.payload, &payload); err != nil {

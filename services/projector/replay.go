@@ -242,6 +242,13 @@ func LoadPlan(paths []string, opts ReplayOptions) (Plan, error) {
 					return Plan{}, fmt.Errorf("replay: %s: collection_added: %w", item.file, err)
 				}
 				add(event)
+				if collection.Original != nil {
+					original, err := normalize.OriginalObserved(collection, item.catalog.ObservedAt, plan.Now)
+					if err != nil {
+						return Plan{}, fmt.Errorf("replay: %s: original_observed: %w", item.file, err)
+					}
+					add(original)
+				}
 			}
 		case "gift":
 			if err := item.gift.Validate(plan.Now); err != nil {

@@ -113,6 +113,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/collections:grid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * All projected collections with observed trait counts and original gift records.
+         * @description One snapshot. Counts reflect known distinct attributes, not a complete upstream catalog. Unknown supply and unknown attribute sets are null. Original records are null until a Telegram catalog observation is available.
+         */
+        get: operations["collectionGrid"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/collections/{id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Original Telegram gift by collection ID, exact prefix or gift ID.
+         * @description Returns the base gift from payments.getStarGifts. The document ID identifies the original sticker. A null original means the collection has no recorded original. Stars are the base price at observation time.
+         */
+        get: operations["getCollectionOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/collections/{id}": {
         parameters: {
             query?: never;
@@ -439,6 +479,34 @@ export interface components {
             gap_count: number | null;
             /** Format: date-time */
             last_full_reconcile_at: string | null;
+        };
+        CollectionGrid: {
+            collections: components["schemas"]["CollectionCard"][];
+        };
+        CollectionCard: {
+            id: string;
+            gift_id: string;
+            title: string | null;
+            slug_prefix: string | null;
+            issued: number | null;
+            models: number | null;
+            patterns: number | null;
+            backdrops: number | null;
+            original: components["schemas"]["OriginalGift"];
+        };
+        OriginalGift: {
+            document_id: string;
+            /** @enum {unknown} */
+            mime_type: "application/x-tgsticker" | "image/webp" | "video/webm";
+            stars: string;
+            /** Format: date-time */
+            observed_at: string;
+        } | null;
+        OriginalResponse: {
+            gift_id: string;
+            title: string | null;
+            slug_prefix: string | null;
+            original: components["schemas"]["OriginalGift"];
         };
         CollectionDetail: {
             id: string;
@@ -1150,6 +1218,107 @@ export interface operations {
                 };
             };
             /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    collectionGrid: {
+        parameters: {
+            query?: {
+                /** @description Require at least one active listing when true. */
+                listed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Collection grid. */
+            200: {
+                headers: {
+                    "Falcn-Index-Seq"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CollectionGrid"];
+                };
+            };
+            /** @description Invalid query. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Projection unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getCollectionOriginal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Original gift observation. */
+            200: {
+                headers: {
+                    "Falcn-Index-Seq"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OriginalResponse"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Unknown collection. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Projection unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

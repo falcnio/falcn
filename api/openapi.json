@@ -578,6 +578,36 @@
         }
       }
     },
+    "/v1/collections:grid": {
+      "get": {
+        "operationId": "collectionGrid",
+        "summary": "All projected collections with observed trait counts and original gift records.",
+        "description": "One snapshot. Counts reflect known distinct attributes, not a complete upstream catalog. Unknown supply and unknown attribute sets are null. Original records are null until a Telegram catalog observation is available.",
+        "parameters": [
+          {"name": "listed", "in": "query", "description": "Require at least one active listing when true.", "schema": {"type": "boolean"}}
+        ],
+        "responses": {
+          "200": {"description": "Collection grid.", "headers": {"Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/CollectionGrid"}}}},
+          "400": {"description": "Invalid query.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "Authentication required.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "Projection unavailable.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/collections/{id}/original": {
+      "get": {
+        "operationId": "getCollectionOriginal",
+        "summary": "Original Telegram gift by collection ID, exact prefix or gift ID.",
+        "description": "Returns the base gift from payments.getStarGifts. The document ID identifies the original sticker. A null original means the collection has no recorded original. Stars are the base price at observation time.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Original gift observation.", "headers": {"Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OriginalResponse"}}}},
+          "401": {"description": "Authentication required.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "Unknown collection.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "Projection unavailable.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/collections/{id}": {
       "get": {
         "operationId": "getCollection",
@@ -1257,6 +1287,52 @@
           "gap_count",
           "last_full_reconcile_at"
         ]
+      },
+      "CollectionGrid": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["collections"],
+        "properties": {
+          "collections": {"type": "array", "items": {"$ref": "#/components/schemas/CollectionCard"}}
+        }
+      },
+      "CollectionCard": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "gift_id", "title", "slug_prefix", "issued", "models", "patterns", "backdrops", "original"],
+        "properties": {
+          "id": {"type": "string"},
+          "gift_id": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+          "title": {"type": ["string", "null"]},
+          "slug_prefix": {"type": ["string", "null"]},
+          "issued": {"type": ["integer", "null"], "minimum": 0},
+          "models": {"type": ["integer", "null"], "minimum": 1},
+          "patterns": {"type": ["integer", "null"], "minimum": 1},
+          "backdrops": {"type": ["integer", "null"], "minimum": 1},
+          "original": {"$ref": "#/components/schemas/OriginalGift"}
+        }
+      },
+      "OriginalGift": {
+        "type": ["object", "null"],
+        "additionalProperties": false,
+        "required": ["document_id", "mime_type", "stars", "observed_at"],
+        "properties": {
+          "document_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "mime_type": {"enum": ["application/x-tgsticker", "image/webp", "video/webm"]},
+          "stars": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "observed_at": {"type": "string", "format": "date-time"}
+        }
+      },
+      "OriginalResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["gift_id", "title", "slug_prefix", "original"],
+        "properties": {
+          "gift_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+          "title": {"type": ["string", "null"]},
+          "slug_prefix": {"type": ["string", "null"]},
+          "original": {"$ref": "#/components/schemas/OriginalGift"}
+        }
       },
       "CollectionDetail": {
         "type": "object",

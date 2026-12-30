@@ -1,5 +1,11 @@
 # Dedicated Ubuntu test server
 
+**Note (2026-12-30): the current test host also runs production**
+(Compose project `falcn`). Its address is deliberately not written here. Test work there must stay in `lochin-testing` and
+must not restart, rebuild or remove `falcn` containers or volumes. The host has
+2 CPUs and about 2 GB RAM, so heavy tests slow production. The addresses and
+sizes below are history from earlier hosts.
+
 The owner authorized a dedicated Ubuntu test server for Docker and project
 testing on 2026-12-03. On 2026-12-11 the originally authorized host was
 unreachable (ping/TCP 22 timeouts) and the owner supplied

@@ -92,7 +92,7 @@ func validHash(value string) bool {
 
 func KnownType(value string) bool {
 	switch value {
-	case "catalog.collection_added", "catalog.supply_changed", "catalog.attributes_changed",
+	case "catalog.original_observed", "catalog.collection_added", "catalog.supply_changed", "catalog.attributes_changed",
 		"item.minted", "item.owner_changed", "item.custody_changed", "item.crafted", "item.burned", "item.fields_changed",
 		"listing.created", "listing.price_changed", "listing.removed", "sale.completed",
 		"offer.created", "offer.cancelled", "offer.expired", "offer.accepted",

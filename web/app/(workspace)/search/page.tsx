@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import CollectionSelect from "@/components/CollectionSelect";
+import SearchFilters, { type FilterValues, type TraitKind, type TraitOption } from "@/components/SearchFilters";
 import ItemGrid from "@/components/ItemGrid";
 import DataState from "@/components/DataState";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
+  getCollectionAttributes,
+  getCollectionGrid,
   parseListParam,
   searchItems,
   type SearchParams,
@@ -72,9 +74,60 @@ function toggleValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
 }
 
-// The collection dropdown options hydrate client-side via the proxy
-// (components/CollectionSelect) so this heavy query never competes
-// with the SSR search for DB/CPU on the small server.
+// Trait choices come from the chosen collection, read on the server.
+async function Filters({ values }: { values: FilterValues }) {
+  let traits: Record<TraitKind, TraitOption[]> | null = null;
+  if (values.collection && !values.collection.includes(",")) {
+    const result = await getCollectionAttributes(values.collection);
+    if (result.ok) {
+      const found: Record<TraitKind, TraitOption[]> = { model: [], pattern: [], backdrop: [] };
+      for (const attribute of result.data.attributes) {
+        const kind = attribute.kind as TraitKind;
+        found[kind]?.push({ name: attribute.name, count: attribute.item_count });
+      }
+      for (const list of Object.values(found)) list.sort((a, b) => a.name.localeCompare(b.name));
+      traits = found;
+    }
+  }
+  return <SearchFilters initial={values} traits={traits} />;
+}
+
+// Each chosen value is a link that removes just that value.
+async function ActiveFilters({ sp, query }: { sp: SP; query: SearchParams }) {
+  const names = new Map<string, string>();
+  if (query.collection?.length) {
+    const grid = await getCollectionGrid(false);
+    if (grid.ok) for (const c of grid.data.collections) if (c.title) names.set(c.id, c.title);
+  }
+  const chips: { label: string; href: string }[] = [];
+  for (const field of ["collection", "model", "pattern", "backdrop", "market"] as const) {
+    for (const value of query[field] ?? []) {
+      chips.push({ label: field === "collection" ? names.get(value) ?? value : value, href: withParams(sp, (p) => {
+        const next = (query[field] ?? []).filter((v) => v !== value);
+        if (next.length) p.set(field, next.join(","));
+        else p.delete(field);
+        if (field === "collection") for (const trait of ["model", "pattern", "backdrop"]) p.delete(trait);
+      }) });
+    }
+  }
+  const single = (label: string, key: string) => chips.push({ label, href: withParams(sp, (p) => p.delete(key)) });
+  if (query.listed !== undefined) single(query.listed ? "For sale" : "Not listed", "listed");
+  if (query.currency) single(query.currency, "currency");
+  if (query.numMin !== undefined) single("From #" + query.numMin, "num_min");
+  if (query.numMax !== undefined) single("To #" + query.numMax, "num_max");
+  if (!chips.length) return null;
+  return (
+    <ul className="active-filters" aria-label="Active filters">
+      {chips.map((chip) => (
+        <li key={chip.href}>
+          <Link href={chip.href} prefetch={false} scroll={false} className="chip chip-active" aria-label={"Remove " + chip.label}>
+            {chip.label} <span aria-hidden="true">×</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
   const t = getDictionary("en");
@@ -97,7 +150,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
   if (!result.ok) {
     return (
-      <div className="mt-6"><DataState status={result.status} />{query.facetsLimit !== 0 ? <Link href={withParams(sp, (p) => p.delete("counts"))} className="button mt-3">Search without facet counts →</Link> : null}</div>
+      <div><DataState status={result.status} />{query.facetsLimit !== 0 ? <Link href={withParams(sp, (p) => p.delete("counts"))} className="button mt-3">Search without facet counts →</Link> : null}</div>
     );
   }
 
@@ -107,7 +160,20 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
   return (
     <>
-      {query.facetsLimit === 0 ? <p className="hint mt-6">Want to see attribute counts and floors? <Link className="text-link" prefetch={false} href={withParams(sp, (p) => p.set("counts", "true"))}>Load facet insights →</Link></p> : null}
+      <p className="text-sm mb-4" style={{ color: "var(--muted)" }} aria-live="polite">
+        <strong style={{ color: "var(--text)" }}>{result.data.total.toLocaleString("en-US")}</strong>{" "}
+        {t.results} · {t.totalExact}
+      </p>
+      {result.data.items.length === 0 ? (
+        <p className="card">{t.noItems}</p>
+      ) : (
+        <ItemGrid key={JSON.stringify(query)} initialItems={result.data.items} initialCursor={null} queryBase="" loadMoreLabel={t.loadMore} loadingLabel={t.loading} errorLabel={t.loadFailed} itemsLabel="" compareAddLabel={t.compareAdd} compareRemoveLabel={t.compareRemove} compareFullLabel={t.compareFull} />
+      )}
+      {query.facetsLimit === 0 ? (
+        <p className="hint mt-6"><Link className="text-link" prefetch={false} scroll={false} href={withParams(sp, (p) => p.set("counts", "true"))}>Show attribute counts and floors →</Link></p>
+      ) : (
+        <details className="facet-insights" open>
+          <summary>Counts and floors</summary>
       {result.data.facets.map((facet) => {
         if (!facet.values.length) return null;
         const label = facetLabels[facet.field] ?? facet.field;
@@ -140,15 +206,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
           </section>
         );
       })}
-
-      <p className="text-sm mt-8 mb-4" style={{ color: "var(--muted)" }} aria-live="polite">
-        <strong style={{ color: "var(--text)" }}>{result.data.total.toLocaleString("en-US")}</strong>{" "}
-        {t.results} · {t.totalExact}
-      </p>
-      {result.data.items.length === 0 ? (
-        <p className="card">{t.noItems}</p>
-      ) : (
-        <ItemGrid key={JSON.stringify(query)} initialItems={result.data.items} initialCursor={null} queryBase="" loadMoreLabel={t.loadMore} loadingLabel={t.loading} errorLabel={t.loadFailed} itemsLabel="" compareAddLabel={t.compareAdd} compareRemoveLabel={t.compareRemove} compareFullLabel={t.compareFull} />
+        </details>
       )}
       <div className="mt-6 flex gap-2">
         {query.cursor ? (
@@ -166,11 +224,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   const t = getDictionary("en");
   const sp = await searchParams;
   const query = paramsToSearch(sp);
-  const sortValue =
-    typeof sp.sort === "string" && SORTS[sp.sort]
-      ? sp.sort
-      : `${query.sortField ?? ""}:${query.sortDir ?? ""}`;
-  const selected: Record<string, string[]> = {
+  const sortValue = typeof sp.sort === "string" && SORTS[sp.sort] ? sp.sort : ":";
+  const values: FilterValues = {
+    collection: (query.collection ?? []).join(","),
+    listed: query.listed === undefined ? "" : String(query.listed),
+    currency: query.currency ?? "",
+    sort: sortValue,
+    num_min: query.numMin === undefined ? "" : String(query.numMin),
+    num_max: query.numMax === undefined ? "" : String(query.numMax),
+    counts: sp.counts === "true" ? "true" : "",
     model: query.model ?? [],
     pattern: query.pattern ?? [],
     backdrop: query.backdrop ?? [],
@@ -179,78 +241,20 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   return (
     <div>
-      <h1 className="fade-up mt-4 text-3xl font-extrabold tracking-tight">{t.searchPage}</h1>
-      <p className="hint mt-1 fade-up" style={{ "--i": 1 } as React.CSSProperties}>
-        {t.searchSubtitle}
-      </p>
-
-      <form
-        action="/search"
-        className="card mt-6 fade-up"
-        aria-label={t.filters}
-        style={{ "--i": 2 } as React.CSSProperties}
-      >
-        {sp.counts === "true" ? <input type="hidden" name="counts" value="true" /> : null}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div>
-            <label htmlFor="search-collection" className="field-label">{t.collection}</label>
-            <CollectionSelect value={(query.collection ?? [])[0] ?? ""} label={t.collection} />
-          </div>
-          <div>
-            <label htmlFor="search-listed" className="field-label">{t.listed}</label>
-            <select id="search-listed" name="listed" className="select-input" defaultValue={query.listed === undefined ? "" : String(query.listed)}>
-              <option value="">{t.all}</option>
-              <option value="true">{t.onlyListed}</option>
-              <option value="false">Not listed</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="search-currency" className="field-label">{t.currency}</label>
-            <select id="search-currency" name="currency" className="select-input" defaultValue={query.currency ?? ""}>
-              <option value="">{t.all}</option>
-              <option value="STARS">STARS</option>
-              <option value="GRAM">GRAM</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="search-sort" className="field-label">{t.sort}</label>
-            <select id="search-sort" name="sort" className="select-input" defaultValue={sortValue} data-search-input>
-              <option value=":">{t.sortDefault}</option>
-              <option value="num:asc">{t.sortNumAsc}</option>
-              <option value="num:desc">{t.sortNumDesc}</option>
-              <option value="listing.price.stars:asc">{t.sortPriceAsc} (STARS)</option>
-              <option value="listing.price.stars:desc">{t.sortPriceDesc} (STARS)</option>
-              <option value="listing.price.gram:asc">{t.sortPriceAsc} (GRAM)</option>
-              <option value="listing.price.gram:desc">{t.sortPriceDesc} (GRAM)</option>
-              <option value="listing.price.usd:asc">{t.sortPriceAsc} (USD)</option>
-              <option value="listing.price.usd:desc">{t.sortPriceDesc} (USD)</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="search-num-min" className="field-label">{t.numMin}</label>
-            <input id="search-num-min" name="num_min" type="number" min={0} className="text-input" defaultValue={query.numMin ?? ""} />
-          </div>
-          <div>
-            <label htmlFor="search-num-max" className="field-label">{t.numMax}</label>
-            <input id="search-num-max" name="num_max" type="number" min={0} className="text-input" defaultValue={query.numMax ?? ""} />
-          </div>
-          {(["model", "pattern", "backdrop", "market"] as const).map((field) => <div key={field}><label htmlFor={`search-${field}`} className="field-label">{({ model: t.attributesModel, pattern: t.attributesPattern, backdrop: t.attributesBackdrop, market: "Market" })[field]}</label><input id={`search-${field}`} name={field} className="text-input" defaultValue={selected[field].join(",")} placeholder="Any · comma-separated values" /></div>)}
-          <div className="flex items-end gap-2">
-            <button type="submit" className="button button-primary flex-1">{t.search}</button>
-            <Link href="/search" className="button button-ghost">{t.clearFilters}</Link>
-          </div>
+      <h1 className="mt-4 mb-5 text-3xl font-extrabold tracking-tight">{t.searchPage}</h1>
+      <div className="search-layout">
+        <Suspense fallback={<div className="search-filters hint" aria-busy="true">{t.loading}</div>}>
+          <Filters values={values} />
+        </Suspense>
+        <div className="search-results">
+          <Suspense fallback={null}>
+            <ActiveFilters sp={sp} query={query} />
+          </Suspense>
+          <Suspense fallback={<div aria-busy="true" aria-label={t.loading}><PageSkeleton wide /></div>}>
+            <SearchResults sp={sp} query={query} />
+          </Suspense>
         </div>
-      </form>
-
-      <Suspense
-        fallback={
-          <div aria-busy="true" aria-label={t.loading} className="mt-6">
-            <PageSkeleton wide />
-          </div>
-        }
-      >
-        <SearchResults sp={sp} query={query} />
-      </Suspense>
+      </div>
     </div>
   );
 }

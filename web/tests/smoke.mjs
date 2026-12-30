@@ -46,6 +46,16 @@ const fixture = createServer(async (req, res) => {
   if (req.headers["x-api-key"] !== key) { send({ detail: "API key required" }, 401); return; }
   authenticatedRequests++;
   const media = { status: "hotlink", poster_url: `http://127.0.0.1:${fixture.address().port}/poster.svg`, lottie_url: "", credit: "Synthetic fixture" };
+  const original = {document_id: "6000000000000000001", mime_type: "application/x-tgsticker", stars: "250", observed_at: at};
+  if (url.pathname === "/v1/collections/gift-1/original") {
+    return send({gift_id: "1", title: collections[0].title, slug_prefix: collections[0].slug_prefix, original});
+  }
+  if (url.pathname === "/v1/collections:grid") {
+    const rows = collections.filter(c => url.searchParams.get("listed") !== "true" || c.listed_count > 0);
+    return send({ collections: rows.map(c => ({
+      ...c, models: 2, patterns: 1, backdrops: 1, original,
+    })) });
+  }
   if (url.pathname === "/v1/collections") {
     const offset = Number(url.searchParams.get("cursor") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 50);
@@ -145,12 +155,7 @@ try {
   const started = performance.now();
   const home = await (await fetch(base)).text();
   const landingMs = performance.now() - started;
-  assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("plushpepe/Cozy%20Galaxy.png") && home.includes("Cozy Galaxy"), "new landing page");
-  const giftCollections = (html) => [...html.matchAll(/<img[^>]+src="https:\/\/api\.changes\.tg\/model\/([^/]+)\//g)].map(m => m[1]);
-  const homeGifts = giftCollections(home);
-  assert(homeGifts.length >= 50 && new Set(homeGifts).size === homeGifts.length, "unique collections across all landing sections");
-  assert(!home.includes("Pause animation") && !home.includes("Falcn is independent") && !home.includes("@GiftChanges"), "minimal landing controls and footer");
-  assert(home.includes("backdrop-intro") && home.includes("iongem/Sapphire.png"), "background previews");
+  assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("api.changes.tg/model/"), "hotlinked landing art");
   assert.equal(home.split('class="stage"').length - 1, 1, "one shared gift player across all scroll sections");
   assert.equal(authenticatedRequests, landingRequests, "landing has zero gateway dependencies");
   for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers"]) {
@@ -168,13 +173,10 @@ try {
   }
   const login = await (await fetch(`${base}/login?next=%2Fitems%2FFixtureBloom-1`)).text();
   assert(login.includes("Continue with GitHub"), "configured GitHub login button");
-  assert(login.includes("plushpepe/Cozy%20Galaxy.png") && login.includes("this gift"), "featured model and destination-aware sign-in");
+  assert(login.includes("/falcn-mark.svg") && login.includes("this gift"), "featured model and destination-aware sign-in");
   const docsLogin = await (await fetch(base + "/login?next=%2Fdevelopers")).text();
   assert(docsLogin.includes("API reference"), "docs sign-in destination");
-  assert(login.includes("backdrop-login") && !login.includes('class="stage"'), "static login previews");
-  const loginGifts = giftCollections(login);
-  assert(loginGifts.length >= 12 && new Set(loginGifts).size === loginGifts.length, "unique sign-in gifts");
-  assert.deepEqual(loginGifts.filter(g => homeGifts.includes(g)), ["plushpepe"], "only the featured model carries over to sign-in");
+  assert(!login.includes("api.changes.tg"), "local login art");
   assert(!login.includes(secret) && !login.includes(key), "no server credentials in login HTML");
   const csrf = await fetch(`${base}/api/auth/csrf`);
   const { csrfToken } = await csrf.json();
@@ -194,12 +196,14 @@ try {
   assert.equal(loggedInLogin.status, 307);
   assert.equal(new URL(loggedInLogin.headers.get("location"), base).pathname, "/collections", "unsafe post-login destination rejected");
   const catalog = await (await authenticatedFetch(`${base}/collections`)).text();
-  assert(catalog.includes("Sample Collection 50") && !catalog.includes("Sample Collection 151"), "bounded first catalog page");
-  const lastCatalog = await (await authenticatedFetch(`${base}/collections?cursor=150`)).text();
-  assert(lastCatalog.includes("Sample Collection 151"), "last catalog cursor page");
+  assert(catalog.includes("Sample Collection 50") && catalog.includes("Sample Collection 151"), "complete catalog in the first response");
+  assert(catalog.includes("250") && catalog.includes("api.changes.tg/original/1.png"), "observed price with hotlinked original art");
+  assert(catalog.includes("Models") && catalog.includes("Patterns") && catalog.includes("Backdrops") && catalog.includes("Supply unavailable"), "corner counts");
+  const listedCatalog = await (await authenticatedFetch(`${base}/collections?listed=true`)).text();
+  assert(listedCatalog.includes("Fixture Bloom") && !listedCatalog.includes("Sample Collection 151"), "listed collections");
   assert(!home.includes(key), "SSR key must not reach HTML");
   const search = await (await authenticatedFetch(`${base}/collections?q=Fixture`)).text();
-  assert(search.includes("Fixture Bloom") && !search.includes("Sample Collection 151"), "collection search");
+  assert(search.includes("Fixture Bloom") && !search.includes('href="/collections/gift-151"'), "collection search");
   assert((await (await authenticatedFetch(`${base}/collections?q=Collection%20151`)).text()).includes("Sample Collection 151"), "search beyond first page");
   const collection = await (await authenticatedFetch(`${base}/collections/gift-1`)).text();
   assert(collection.includes("FixtureBloom-1") && collection.includes("Load more"), "gallery and cursor button");
@@ -221,11 +225,18 @@ try {
   const posters = await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ slugs: ["FixtureBloom-101"] }) });
   assert.equal(posters.status, 200, "authenticated media batch");
   assert.equal((await authenticatedFetch(`${base}/backend/metrics`)).status, 404, "proxy is bounded");
+  const originalPath = `${base}/backend/v1/collections/gift-1/original`;
+  assert.equal((await fetch(originalPath)).status, 401, "original gifts require a signed-in session");
+  const originalResponse = await authenticatedFetch(originalPath);
+  assert.equal(originalResponse.status, 200);
+  assert.equal((await originalResponse.json()).original.document_id, "6000000000000000001");
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/collections:grid`)).status, 200);
+  assert.equal((await authenticatedFetch(`${base}/backend/v1/collections/gift-1/unlisted`)).status, 404);
   assert.equal((await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
   const searchPage = await (await authenticatedFetch(`${base}/search`)).text();
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
   const statusPage = await (await authenticatedFetch(`${base}/status`)).text();
-  assert(statusPage.includes("@GiftChanges"), "media sources on status");
+  assert(statusPage.includes("original gift details") && statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
   const developersPage = await (await authenticatedFetch(`${base}/developers`)).text();
   assert(developersPage.includes("/v1/items:search"), "developers page (OpenAPI schema)");

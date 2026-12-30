@@ -78,6 +78,7 @@ type BackfillInvalidNum struct {
 
 // BackfillBundle is the closed runner output shape.
 type BackfillBundle struct {
+	Catalog       *sources.Catalog     `json:"catalog,omitempty"`
 	SchemaVersion int                  `json:"schema_version"`
 	ObservedAt    time.Time            `json:"observed_at"`
 	Complete      bool                 `json:"complete"`
@@ -251,6 +252,22 @@ func BundleEvents(bundle BackfillBundle, previousSupply map[string]sources.Colle
 	emit := func(ev events.Event) {
 		out = append(out, ev)
 		report.EventsByType[ev.EventType]++
+	}
+
+	if catalog := bundle.Catalog; catalog != nil {
+		if catalog.Validate(now) != nil || catalog.ObservedAt.After(bundle.ObservedAt) {
+			return nil, report, ErrInvalid
+		}
+		for _, entry := range catalog.Collections {
+			if entry.Original == nil {
+				continue
+			}
+			ev, err := normalize.OriginalObserved(entry, catalog.ObservedAt, now)
+			if err != nil {
+				return nil, report, ErrInvalid
+			}
+			emit(ev)
+		}
 	}
 
 	for _, c := range collections {

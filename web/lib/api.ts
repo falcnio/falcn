@@ -13,6 +13,8 @@ export type ItemPage = components["schemas"]["ItemPage"];
 export type ItemSummary = components["schemas"]["ItemSummary"];
 export type TelegramPage = components["schemas"]["TelegramRefreshPage"];
 export type CollectionAttributes = components["schemas"]["CollectionAttributes"];
+export type CollectionGrid = components["schemas"]["CollectionGrid"];
+export type CollectionCard = components["schemas"]["CollectionCard"];
 export type Coverage = components["schemas"]["Coverage"];
 export type MediaHotlink = components["schemas"]["MediaHotlink"];
 export type MediaResolveResult = components["schemas"]["MediaResolveResult"];
@@ -80,6 +82,10 @@ export function getCollections(limit = 200, cursor?: string, term = "", listed =
   if (term) query.set("q", term);
   if (listed) query.set("listed", "true");
   return getJSON<CollectionPage>(`/v1/collections?${query}`, ["collections"]);
+}
+
+export function getCollectionGrid(listed: boolean): Promise<ApiResult<CollectionGrid>> {
+  return getJSON<CollectionGrid>(`/v1/collections:grid${listed ? "?listed=true" : ""}`, ["collections"]);
 }
 
 export function getCollection(id: string): Promise<ApiResult<CollectionDetail>> {

@@ -63,9 +63,10 @@ func TestPrecheckAcceptsValidTypedPayloads(t *testing.T) {
 	gram := "GRAM"
 	issuedNew, totalNew := uint32(0), uint32(5)
 	cases := map[string]json.RawMessage{
-		"catalog.collection_added": marshalPayload(t, events.CollectionAddedPayload{GiftID: "1"}),
-		"catalog.supply_changed":   marshalPayload(t, events.SupplyChangedPayload{GiftID: "1", NewIssued: &issuedNew, NewTotal: &totalNew}),
-		"item.minted":              marshalPayload(t, validMintedPayload()),
+		"catalog.original_observed": marshalPayload(t, events.OriginalObservedPayload{GiftID: "1", Original: events.OriginalGift{DocumentID: "2", Stars: "100", MIMEType: "application/x-tgsticker"}}),
+		"catalog.collection_added":  marshalPayload(t, events.CollectionAddedPayload{GiftID: "1"}),
+		"catalog.supply_changed":    marshalPayload(t, events.SupplyChangedPayload{GiftID: "1", NewIssued: &issuedNew, NewTotal: &totalNew}),
+		"item.minted":               marshalPayload(t, validMintedPayload()),
 		"item.owner_changed": marshalPayload(t, events.OwnerChangedPayload{
 			NFTAddress: "0:" + strings.Repeat("1", 64), CollectionAddress: "0:" + strings.Repeat("c", 64),
 			ToWallet: &wallet, TxHash: strings.Repeat("a", 64), LT: "7",
@@ -112,6 +113,7 @@ func TestPrecheckRejectsInvalidTypedPayloads(t *testing.T) {
 	}{
 		"collection noncanonical gift id": {"catalog.collection_added", json.RawMessage(`{"gift_id":"01","title":null}`)},
 		"collection gift id wrong type":   {"catalog.collection_added", json.RawMessage(`{"gift_id":1,"title":null}`)},
+		"original credential":             {"catalog.original_observed", json.RawMessage(`{"gift_id":"1","title":null,"original":{"document_id":"2","mime_type":"image/webp","stars":"100","file_reference":"secret"}}`)},
 		"collection unknown field":        {"catalog.collection_added", json.RawMessage(`{"gift_id":"1","title":null,"sender":"mallory"}`)},
 		"supply no change":                {"catalog.supply_changed", json.RawMessage(`{"gift_id":"1","old_issued":3,"new_issued":3,"old_total":9,"new_total":9}`)},
 		"supply issued above total":       {"catalog.supply_changed", json.RawMessage(`{"gift_id":"1","old_issued":null,"new_issued":10,"old_total":null,"new_total":9}`)},

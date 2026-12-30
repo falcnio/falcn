@@ -2716,3 +2716,29 @@ See the [decision records](decisions/0001-foundation.md).
   34 passing packages, zero failures and no race warnings. Stopped the
   test PostgreSQL container and retained its volume. The production
   gateway remained healthy and the resumed backfill service active.
+
+## Production collection filters and Telegram refresh — 2026-12-30
+
+- Deployed revision `7b3cfd8` via [the production workflow](https://github.com/falcnio/falcn/actions/runs/52720395008).
+  Foundation and schema checks passed. The gateway mounts only the private
+  refresh socket. The owner approved reassigning shard 1 after its bundle
+  completed. Backfill shard 1 is disabled with its journal retained.
+  Shard 0 remains active. The refresh service is enabled and running.
+- The production API returned MightyArm-5 in 2,872 ms with 115,479 STARS.
+  The signed-in public page then checked Knockout, Porrige and Jade Green
+  and displayed one matching resale listing at 12:17:27 UTC, priced at
+  2,500 GRAM and 115,477 STARS. The projected row matched both prices and
+  observation time. The check covers one filter and one page.
+- The public site requires GitHub sign-in. This release does not certify
+  the performance target or imply complete listing freshness.
+
+## Falcn symbol and browser icon — 2026-12-30
+
+- Reread §§16.1 and 19.1. The owner requested a simpler symbol after
+  reviewing the falcon concept. Used a single gold F with a rounded
+  shoulder and parallel angled ends on the landing page's midnight blue.
+  The public and workspace headers share the mark. Added SVG, multi-size
+  ICO and a 180-pixel home-screen icon.
+- Checked the 16-pixel rendering and the landing header at 320, 390
+  and 1440 pixels. No header overflow. Windows vet, Go tests, HTTP
+  contracts (301 tests, one POSIX skip), web build and synthetic smoke passed.

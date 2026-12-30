@@ -9,6 +9,7 @@
   .topbar-actions { gap:8px; }
 }
 @media(max-width:740px) {
+  .brand { font-size:21px; }
   .workspace-notice,.workspace-footer { font-size:.7rem; gap:10px; }
   .workspace-notice { margin-bottom:14px; }
   .workspace-content { padding:16px 0 44px; }

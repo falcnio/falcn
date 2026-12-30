@@ -2,7 +2,10 @@ import Link from "next/link";
 import { GitHubIcon } from "./Icons";
 
 export function Brand() {
-  return <Link href="/" className="brand" aria-label="Falcn home">falc<span>n</span></Link>;
+  return <Link href="/" className="brand" aria-label="Falcn home">
+    <span className="brand-mark" aria-hidden="true" />
+    falc<span>n</span>
+  </Link>;
 }
 
 export function MarketingHeader({ home = false }: { home?: boolean }) {

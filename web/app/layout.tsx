@@ -8,6 +8,10 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Falcn — Telegram gift explorer and API", template: "%s · Falcn" },
+  icons: {
+    icon: { url: "/falcn-mark.svg", type: "image/svg+xml", sizes: "any" },
+    apple: { url: "/apple-icon.png", type: "image/png", sizes: "180x180" },
+  },
   description: "Explore Telegram gifts, compare traits and saved listings, and build with the Falcn API.",
 };
 export const viewport: Viewport = { themeColor: "#0c1033" };

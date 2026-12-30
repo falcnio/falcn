@@ -114,9 +114,17 @@ def main():
     with os.fdopen(fd, "w") as f:
         f.write("\n".join(envs) + "\n")
 
-    def compose_up():
-        return run(["sudo", "-n", "docker", "compose", "-p", project, "up", "-d",
-                    "--no-deps", service], cwd=workdir, timeout=300)
+    refresh_dir = "/home/ubuntu/lochin-refresh"
+    refresh_socket = "/run/telegram-refresh/worker.sock"
+    refresh = os.path.isdir(refresh_dir)
+
+    def compose_up(enable_refresh):
+        command = ["sudo", "-n", "docker", "compose", "-p", project]
+        if enable_refresh:
+            command = ["sudo", "-n", "env", f"LOCHIN_REFRESH_SOCKET_DIR={refresh_dir}",
+                       "docker", "compose", "-p", project, "-f", "compose.yaml",
+                       "-f", "ops/compose.telegram-refresh.yaml"]
+        return run(command + ["up", "-d", "--no-deps", service], cwd=workdir, timeout=300)
 
     try:
         sudo("rm", "-f", CANDIDATE)
@@ -124,6 +132,9 @@ def main():
                      "--env-file", env_path, "-p", f"127.0.0.1:{CANDIDATE_PORT}:8080"]
         if network_mode and network_mode != "host":
             cand_args += ["--network", network_mode]
+        if refresh:
+            cand_args += ["-e", f"LOCHIN_TELEGRAM_REFRESH_SOCKET={refresh_socket}",
+                          "--mount", f"type=bind,src={refresh_dir},dst=/run/telegram-refresh,readonly"]
         cand_args.append(IMAGE)
         r = sudo(*cand_args)
         print("gw_candidate_start_rc=", r.returncode)
@@ -144,7 +155,7 @@ def main():
         prev_tag = f"{image_base}:prev-{TAG}"
         sudo("tag", f"{image_base}:latest", prev_tag)
         sudo("tag", IMAGE, f"{image_base}:latest")
-        r = compose_up()
+        r = compose_up(refresh)
         print("compose_up_rc=", r.returncode)
         if r.returncode != 0:
             print("compose stderr tail:", (r.stderr or "")[-800:])
@@ -159,7 +170,7 @@ def main():
         if not final_ok:
             print("GW_FINAL_FAILED_ROLLING_BACK")
             sudo("tag", prev_tag, f"{image_base}:latest")
-            compose_up()
+            compose_up(bool(env_map.get("LOCHIN_TELEGRAM_REFRESH_SOCKET")))
             time.sleep(3)
             print("rollback_health=", http_code(f"http://127.0.0.1:{host_port}/health/live"))
             return 2

@@ -39,6 +39,7 @@ function allowed(method: string, segments: string[]): boolean {
   if (method === "POST") {
     return (
       path === "v1/media:resolve" ||
+      path === "v1/items:refreshTelegram" ||
       path === "v1/items:search" ||
       path === "v1/items:batchGet"
     );
@@ -57,6 +58,10 @@ async function forward(request: NextRequest, context: Context): Promise<Response
     });
   }
   const path = segments.join("/");
+  if (path === "v1/items:refreshTelegram" &&
+      (request.headers.get("sec-fetch-site") === "cross-site" || !request.headers.get("content-type")?.startsWith("application/json"))) {
+    return Response.json({ detail: "Expected a same-site JSON request." }, { status: 400 });
+  }
 
   const headers = gatewayHeaders();
   let body: Uint8Array | undefined;

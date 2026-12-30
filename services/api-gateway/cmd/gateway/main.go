@@ -81,6 +81,17 @@ func main() {
 				}
 				if itemSource, sourceErr := gateway.NewDBItemSource(db); sourceErr == nil {
 					options.Items = itemSource
+					if socket := os.Getenv("LOCHIN_TELEGRAM_REFRESH_SOCKET"); socket != "" {
+						if len(options.APIKeys) == 0 {
+							logger.Error("Telegram refresh requires gateway API keys")
+							os.Exit(1)
+						}
+						options.TelegramRefresh, sourceErr = gateway.NewTelegramRefresh(itemSource, socket)
+						if sourceErr != nil {
+							logger.Error("Telegram refresh configuration unavailable")
+							os.Exit(1)
+						}
+					}
 				}
 				if nameSource, sourceErr := gateway.NewDBNameSource(db); sourceErr == nil {
 					options.Names = nameSource

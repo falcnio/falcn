@@ -49,7 +49,9 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname === "/v1/collections") {
     const offset = Number(url.searchParams.get("cursor") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 50);
-    return send({ collections: collections.slice(offset, offset + limit), next_cursor: offset + limit < collections.length ? String(offset + limit) : null });
+    const term = url.searchParams.get("q")?.toLowerCase() ?? "";
+    const matches = collections.filter(c => c.title.toLowerCase().includes(term) && (url.searchParams.get("listed") !== "true" || c.listed_count > 0));
+    return send({ collections: matches.slice(offset, offset + limit), next_cursor: offset + limit < matches.length ? String(offset + limit) : null });
   }
   if (url.pathname.endsWith("/attributes")) return send({ collection_id: "gift-1", attributes: ["Model A", "Model B"].map((name) => ({
     ...attribute(name), kind: "model", item_count: name === "Model A" ? 103 : 102, listed_count: 100, floors: collections[0].floors,
@@ -61,6 +63,16 @@ const fixture = createServer(async (req, res) => {
     const offset = Number(url.searchParams.get("cursor") ?? 0);
     const limit = Number(url.searchParams.get("limit") ?? 100);
     return send({ items: selected.slice(offset, offset + limit), next_cursor: offset + limit < selected.length ? String(offset + limit) : null });
+  }
+  if (url.pathname === "/v1/items:refreshTelegram") {
+    let text = ""; for await (const chunk of req) text += chunk;
+    const { collection, model, pattern, backdrop, limit } = JSON.parse(text);
+    const matches = items.filter(item => collection === "gift-1" &&
+      (!model.length || model.includes(item.model)) && (!pattern.length || pattern.includes(item.pattern)) &&
+      (!backdrop.length || backdrop.includes(item.backdrop)));
+    return send({ items: matches.slice(0, limit).map(item => ({ ...item,
+      offers: [{ market: "telegram", price: { amount: "1234.123456789", currency: "GRAM" }, observed_at: at, is_stale: false }] })),
+      has_more: matches.length > limit, observed_at: at });
   }
   if (url.pathname === "/v1/media:resolve") {
     let text = ""; for await (const chunk of req) text += chunk;
@@ -148,6 +160,7 @@ try {
   }
   const beforeAnonymous = authenticatedRequests;
   assert.equal((await fetch(`${base}/backend/v1/items?collection=gift-1`)).status, 401, "anonymous proxy denies data");
+  assert.equal((await fetch(`${base}/backend/v1/items:refreshTelegram`, { method: "POST" })).status, 401, "anonymous refresh denied");
   assert.equal((await fetch(`${base}/backend/v1/items:search`, { method: "POST", body: "{}" })).status, 401, "anonymous POST proxy denied");
   assert.equal(authenticatedRequests, beforeAnonymous, "anonymous proxy never reaches gateway");
   for (const cookie of [invalidCookie, expiredCookie]) {
@@ -187,10 +200,19 @@ try {
   assert(!home.includes(key), "SSR key must not reach HTML");
   const search = await (await authenticatedFetch(`${base}/collections?q=Fixture`)).text();
   assert(search.includes("Fixture Bloom") && !search.includes("Sample Collection 151"), "collection search");
+  assert((await (await authenticatedFetch(`${base}/collections?q=Collection%20151`)).text()).includes("Sample Collection 151"), "search beyond first page");
   const collection = await (await authenticatedFetch(`${base}/collections/gift-1`)).text();
   assert(collection.includes("FixtureBloom-1") && collection.includes("Load more"), "gallery and cursor button");
   const filtered = await (await authenticatedFetch(`${base}/collections/gift-1?model=Model%20A`)).text();
   assert(filtered.includes("FixtureBloom-1") && !filtered.includes('href="/items/FixtureBloom-2"'), "model filter");
+  const refresh = await authenticatedFetch(`${base}/backend/v1/items:refreshTelegram`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ collection: "gift-1", model: ["Model B"], pattern: ["Stars"], backdrop: ["Blue"], limit: 24 }),
+  });
+  assert.equal(refresh.status, 200);
+  const checked = await refresh.json();
+  assert.equal(checked.items.length, 24);
+  assert(checked.items.every(item => item.model === "Model B" && item.offers[0].price.amount === "1234.123456789"));
   const item = await (await authenticatedFetch(`${base}/items/FixtureBloom-1`)).text();
   assert(item.includes("1,234.123456789 GRAM") && item.includes("Item observed"), "exact decimal money and activity");
   const next = await authenticatedFetch(`${base}/backend/v1/items?collection=gift-1&limit=100&cursor=100`);

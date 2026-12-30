@@ -67,6 +67,14 @@ func (s *TypesenseItemSource) Collection(ctx context.Context, id string) (Collec
 	return s.wrapped.Collection(ctx, id)
 }
 
+func (s *TypesenseItemSource) collectionIdentity(ctx context.Context, id string) (CollectionDetail, error) {
+	return resolveCollection(ctx, s.wrapped, id)
+}
+
+func (s *TypesenseItemSource) catalog(ctx context.Context, cursor *int64, limit int, term string, listed bool) (CollectionPage, error) {
+	return readCatalog(ctx, s.wrapped, cursor, limit, term, listed)
+}
+
 func (s *TypesenseItemSource) Collections(ctx context.Context, cursorGiftID *int64, limit int) (CollectionPage, error) {
 	return s.wrapped.Collections(ctx, cursorGiftID, limit)
 }

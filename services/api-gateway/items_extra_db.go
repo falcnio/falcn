@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"time"
 
@@ -12,131 +13,98 @@ import (
 	"github.com/falcnio/falcn/libs/money"
 )
 
-var kindInfo = map[string]struct {
-	id   int
-	fk   string
-	name string
-}{
-	"model":    {1, "i.model_id", "model"},
-	"pattern":  {2, "i.pattern_id", "pattern"},
-	"backdrop": {3, "i.backdrop_id", "backdrop"},
-}
+// Each item contributes one attribute per kind. Compute counts and floors
+// from the same snapshot, keeping multiple venue offers distinct from items.
+const attributeStatsQuery = `
+    WITH observations AS MATERIALIZED (
+        SELECT i.item_id, a.attr_id, l.market, l.currency, l.price_native, l.is_stale
+        FROM items i
+        CROSS JOIN LATERAL (VALUES (1,i.model_id),(2,i.pattern_id),(3,i.backdrop_id)) a(kind,attr_id)
+        LEFT JOIN listings l ON l.item_id=i.item_id AND l.status=1
+        WHERE i.gift_id=$1 AND ($2::int=0 OR a.kind=$2)
+    ), counts AS (
+        SELECT attr_id, count(DISTINCT item_id) AS items,
+            count(DISTINCT item_id) FILTER (WHERE market IS NOT NULL) AS listed
+        FROM observations GROUP BY attr_id
+    ), floors AS (
+        SELECT DISTINCT ON (attr_id,currency) attr_id,market,currency,price_native
+        FROM observations WHERE NOT is_stale
+        ORDER BY attr_id,currency,price_native,market
+    )
+    SELECT a.attr_id,a.kind,a.name,a.rarity_permille,a.rarity_tier,a.backdrop_id,a.doc_id::text,a.colors,
+        COALESCE(c.items,0),COALESCE(c.listed,0),f.market,f.currency,f.price_native::text
+    FROM attributes a
+    LEFT JOIN counts c ON c.attr_id=a.attr_id
+    LEFT JOIN floors f ON f.attr_id=a.attr_id
+    WHERE a.gift_id=$1 AND ($2=0 OR a.kind=$2)
+    ORDER BY a.kind,a.name,f.currency`
 
 func (s *DBItemSource) CollectionAttributes(ctx context.Context, id string, kind string) (CollectionAttributes, error) {
 	ctx, cancel := dbQueryCtx(ctx)
 	defer cancel()
-	collection, err := s.Collection(ctx, id)
+	collection, err := s.collectionByID(ctx, s.db, id)
 	if err != nil {
 		return CollectionAttributes{}, err
 	}
-	giftID, err := strconv.ParseInt(collection.GiftID, 10, 64)
+	kinds := []string{"", "model", "pattern", "backdrop"}
+	kindID := slices.Index(kinds, kind)
+	if kindID < 0 {
+		return CollectionAttributes{}, ErrNotFound
+	}
+	rows, err := s.db.QueryContext(ctx, attributeStatsQuery, collection.GiftID, kindID)
 	if err != nil {
 		return CollectionAttributes{}, err
 	}
-	kinds := []string{"model", "pattern", "backdrop"}
-	if kind != "" {
-		kinds = []string{kind}
-	}
+	defer rows.Close()
 	result := CollectionAttributes{CollectionID: collection.ID, Attributes: []AttributeStat{}}
-	for _, k := range kinds {
-		info := kindInfo[k]
-		rows, err := s.db.QueryContext(ctx, `
-			SELECT a.name, a.rarity_permille, a.rarity_tier, a.backdrop_id, a.doc_id::text, a.colors,
-				count(i.*),
-				count(*) FILTER (WHERE EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1))
-			FROM attributes a
-			LEFT JOIN items i ON `+info.fk+`=a.attr_id AND i.gift_id=$1
-			WHERE a.gift_id=$1 AND a.kind=$2
-			GROUP BY a.attr_id ORDER BY a.name`, giftID, info.id)
-		if err != nil {
+	var previous int
+	for rows.Next() {
+		var attrID, code int
+		var stat AttributeStat
+		var permille, tier, backdropID, market, currency sql.NullInt64
+		var docID, price sql.NullString
+		var colors []byte
+		if err := rows.Scan(&attrID, &code, &stat.Name, &permille, &tier, &backdropID, &docID, &colors,
+			&stat.ItemCount, &stat.ListedCount, &market, &currency, &price); err != nil {
 			return CollectionAttributes{}, err
 		}
-		var stats []AttributeStat
-		for rows.Next() {
-			var name string
-			var permille, tier, backdropID sql.NullInt64
-			var docID sql.NullString
-			var colors []byte
-			var itemCount, listedCount int
-			if err := rows.Scan(&name, &permille, &tier, &backdropID, &docID, &colors, &itemCount, &listedCount); err != nil {
-				rows.Close()
-				return CollectionAttributes{}, err
-			}
-			stat := AttributeStat{Kind: k, Name: name, ItemCount: itemCount, ListedCount: listedCount, Floors: []ListingFloor{}}
+		if previous != attrID {
+			stat.Kind = kinds[code]
+			stat.Floors = []ListingFloor{}
 			if permille.Valid {
-				v := uint16(permille.Int64)
-				stat.Rarity.Permille = &v
+				value := uint16(permille.Int64)
+				stat.Rarity.Permille = &value
 			}
 			if tier.Valid {
-				v := tierName(int(tier.Int64))
-				stat.Rarity.Tier = &v
+				value := tierName(int(tier.Int64))
+				stat.Rarity.Tier = &value
 			}
 			if backdropID.Valid {
-				v := uint32(backdropID.Int64)
-				stat.BackdropID = &v
+				value := uint32(backdropID.Int64)
+				stat.BackdropID = &value
 			}
 			if docID.Valid {
-				v := docID.String
-				stat.DocumentID = &v
+				stat.DocumentID = &docID.String
 			}
-			if len(colors) > 0 {
-				decoded := map[string]string{}
-				if err := decodeColors(colors, &decoded); err == nil {
+			if len(colors) != 0 {
+				var decoded map[string]string
+				if json.Unmarshal(colors, &decoded) == nil {
 					stat.Colors = decoded
 				}
 			}
-			stats = append(stats, stat)
+			result.Attributes = append(result.Attributes, stat)
+			previous = attrID
 		}
-		if err := rows.Err(); err != nil {
-			rows.Close()
-			return CollectionAttributes{}, err
-		}
-		rows.Close()
-		if err := s.attributeFloors(ctx, giftID, info.fk, stats); err != nil {
-			return CollectionAttributes{}, err
-		}
-		result.Attributes = append(result.Attributes, stats...)
-	}
-	return result, nil
-}
-
-func decodeColors(data []byte, out *map[string]string) error {
-	return json.Unmarshal(data, out)
-}
-
-func (s *DBItemSource) attributeFloors(ctx context.Context, giftID int64, fk string, stats []AttributeStat) error {
-	rows, err := s.db.QueryContext(ctx, `
-		SELECT value, market, currency, price_text FROM (
-			SELECT a.name AS value, l.market AS market, l.currency AS currency, l.price_native::text AS price_text,
-				ROW_NUMBER() OVER (PARTITION BY a.name, l.currency ORDER BY l.price_native ASC, l.market ASC) AS rn
-			FROM attributes a
-			JOIN items i ON `+fk+`=a.attr_id AND i.gift_id=$1
-			JOIN listings l ON l.item_id=i.item_id AND l.status=1
-			WHERE a.gift_id=$1
-		) ranked WHERE rn=1 ORDER BY value, currency`, giftID)
-	if err != nil {
-		return err
-	}
-	defer rows.Close()
-	byName := make(map[string]*AttributeStat, len(stats))
-	for i := range stats {
-		byName[stats[i].Name] = &stats[i]
-	}
-	for rows.Next() {
-		var value, priceText string
-		var market, currencyID int
-		if err := rows.Scan(&value, &market, &currencyID, &priceText); err != nil {
-			return err
-		}
-		amount, err := money.FromMinor(currencyName(currencyID), priceText)
-		if err != nil {
-			return err
-		}
-		if stat, ok := byName[value]; ok {
-			stat.Floors = append(stat.Floors, ListingFloor{Market: marketName(market), Price: amount})
+		if market.Valid {
+			amount, err := money.FromMinor(currencyName(int(currency.Int64)), price.String)
+			if err != nil {
+				return CollectionAttributes{}, err
+			}
+			current := &result.Attributes[len(result.Attributes)-1]
+			current.Floors = append(current.Floors, ListingFloor{Market: marketName(int(market.Int64)), Price: amount})
 		}
 	}
-	return rows.Err()
+	return result, rows.Err()
 }
 
 // BatchGet loads all requested items in three queries total (items by slug

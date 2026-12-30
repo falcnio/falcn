@@ -33,10 +33,11 @@ type CoverageSource interface {
 }
 
 type Options struct {
-	Coverage       CoverageSource
-	EnableCoverage bool
-	Items          ItemSource
-	Names          NameSource
+	TelegramRefresh *TelegramRefresh
+	Coverage        CoverageSource
+	EnableCoverage  bool
+	Items           ItemSource
+	Names           NameSource
 	// Fx, when nil, makes GET /v1/fx return an honest 503 (no tick
 	// projection connected), mirroring Items/Names without a database.
 	Fx FxSource
@@ -105,6 +106,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/collections/{id}/attributes", s.collectionAttributes)
 	s.mux.HandleFunc("GET /v1/items", s.itemsList)
 	s.mux.HandleFunc("POST /v1/items:search", s.itemsSearch)
+	s.mux.HandleFunc("POST /v1/items:refreshTelegram", s.refreshTelegram)
 	s.mux.HandleFunc("POST /v1/items:batchGet", s.itemsBatchGet)
 	s.mux.HandleFunc("POST /v1/media:resolve", s.mediaResolve)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
@@ -129,6 +131,8 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
+	case "/v1/items:refreshTelegram":
+		return true
 	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true
 	}

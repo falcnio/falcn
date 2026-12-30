@@ -147,6 +147,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items:refreshTelegram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check the first Telegram resale page for the selected collection and attributes, in gift number order.
+         * @description Requires an API key and a configured Telegram worker. Values within one attribute kind are alternatives. Different kinds must all match. This request may append validated observations and wait for projection. The result covers only the observed Telegram resale page, including an empty page. It does not imply delistings or full collection coverage.
+         */
+        post: operations["refreshTelegramResale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items:search": {
         parameters: {
             query?: never;
@@ -463,6 +483,13 @@ export interface components {
             burned: boolean;
             has_theme: boolean;
         };
+        /** @description Plan 13.5 freshness classification of the underlying observation (age vs the data-class target; stale beyond 5x). age_ms is null only when unavailable. */
+        Freshness: {
+            /** @enum {string} */
+            state: "fresh" | "delayed" | "stale" | "unavailable";
+            source: string;
+            age_ms: number | null;
+        };
         ItemDetail: {
             /** @enum {string} */
             asset_type: "gift";
@@ -484,6 +511,7 @@ export interface components {
             checked_at: string;
             /** Format: date-time */
             updated_at: string;
+            freshness?: components["schemas"]["Freshness"];
         };
         ItemSummary: {
             slug: string;
@@ -493,6 +521,29 @@ export interface components {
             model: string;
             pattern: string;
             backdrop: string;
+            offers?: components["schemas"]["ItemOffer"][];
+        };
+        TelegramRefreshRequest: {
+            collection: string;
+            limit: number;
+            model?: components["schemas"]["TelegramAttributeNames"];
+            pattern?: components["schemas"]["TelegramAttributeNames"];
+            backdrop?: components["schemas"]["TelegramAttributeNames"];
+        };
+        TelegramAttributeNames: string[];
+        TelegramRefreshPage: {
+            items: components["schemas"]["ItemSummary"][];
+            /** Format: date-time */
+            observed_at: string;
+            has_more: boolean;
+        };
+        ItemOffer: {
+            market: string;
+            price: components["schemas"]["Money"];
+            price_2?: components["schemas"]["Money"];
+            /** Format: date-time */
+            observed_at: string;
+            is_stale: boolean;
         };
         ItemPage: {
             items: components["schemas"]["ItemSummary"][];
@@ -510,10 +561,14 @@ export interface components {
         ListingDetail: {
             market: string;
             price: components["schemas"]["Money"];
+            /** @description Second observed price of the same listing (dual-currency Telegram listings); null for single-currency listings. Floors/search price filters use the primary price. */
+            price_2: components["schemas"]["Money"] | null;
             /** Format: date-time */
             listed_at: string;
             /** Format: date-time */
             price_changed_at: string;
+            freshness?: components["schemas"]["Freshness"];
+            is_stale: boolean;
         };
         ListingFloor: {
             market: string;
@@ -1061,6 +1116,10 @@ export interface operations {
     listCollections: {
         parameters: {
             query?: {
+                /** @description Case-insensitive substring of title, observed prefix or ID across the catalog before pagination. */
+                q?: string;
+                /** @description When true require at least one active listing. Reuse the cursor only with the same filters. */
+                listed?: boolean;
                 limit?: number;
                 cursor?: string;
             };
@@ -1153,6 +1212,8 @@ export interface operations {
                 listed?: boolean;
                 /** @description Comma-separated listing markets. Applies standalone (items with an active listing on any listed market), with or without listed=true. */
                 market?: string;
+                /** @description Include observed active offers for the returned page, restricted to selected markets. */
+                offers?: boolean;
                 limit?: number;
                 cursor?: string;
             };
@@ -1192,6 +1253,75 @@ export interface operations {
                 };
             };
             /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refreshTelegramResale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TelegramRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Checked Telegram resale page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TelegramRefreshPage"];
+                };
+            };
+            /** @description Invalid filter. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Authentication required. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Collection unavailable. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Rate or concurrency limit reached. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Source, mapping or projection unavailable. */
             503: {
                 headers: {
                     [name: string]: unknown;

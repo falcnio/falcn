@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ItemSummary, MediaHotlink } from "@/lib/api";
 import { readCompare, toggleCompare, COMPARE_EVENT, COMPARE_MAX } from "@/lib/compare";
+import { formatMoney } from "@/lib/format";
 
 type Props = {
   item: ItemSummary;
@@ -80,6 +81,14 @@ export default function ItemCard({ item, media, compareLabels, index = 0 }: Prop
           <span className="gift-sub">
             {item.pattern} · {item.backdrop}
           </span>
+          {item.offers?.map(offer => (
+            <span key={offer.market} className="gift-sub">
+              {offer.market} · {formatMoney(offer.price)}
+              {offer.price_2 ? ` · ${formatMoney(offer.price_2)}` : ""}
+              {offer.is_stale ? " · Stale" : ""}
+              <time className="block" dateTime={offer.observed_at}>{offer.observed_at.slice(0, 19).replace("T", " ")} UTC</time>
+            </span>
+          ))}
         </div>
       </Link>
     </div>

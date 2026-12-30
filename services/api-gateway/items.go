@@ -142,16 +142,26 @@ type ItemDetail struct {
 }
 
 type ItemSummary struct {
-	Slug     string `json:"slug"`
-	ID       uint32 `json:"id"`
-	Num      uint32 `json:"num"`
-	GiftID   string `json:"gift_id"`
-	Model    string `json:"model"`
-	Pattern  string `json:"pattern"`
-	Backdrop string `json:"backdrop"`
+	Offers   []ItemOffer `json:"offers,omitempty"`
+	Slug     string      `json:"slug"`
+	ID       uint32      `json:"id"`
+	Num      uint32      `json:"num"`
+	GiftID   string      `json:"gift_id"`
+	Model    string      `json:"model"`
+	Pattern  string      `json:"pattern"`
+	Backdrop string      `json:"backdrop"`
+}
+
+type ItemOffer struct {
+	Market     string        `json:"market"`
+	Price      money.Amount  `json:"price"`
+	Price2     *money.Amount `json:"price_2,omitempty"`
+	ObservedAt time.Time     `json:"observed_at"`
+	IsStale    bool          `json:"is_stale"`
 }
 
 type ItemPage struct {
+	indexSeq   *uint64
 	Items      []ItemSummary `json:"items"`
 	NextCursor *string       `json:"next_cursor"`
 }
@@ -174,6 +184,7 @@ type ItemQuery struct {
 	CursorGiftID     *int64
 	CursorNum        *uint32
 	Limit            int
+	IncludeOffers    bool
 }
 
 // ItemSource reads projected catalog/item state.
@@ -229,6 +240,17 @@ func (s *Server) collectionsList(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
 		return
 	}
+	values := r.URL.Query()
+	term := strings.TrimSpace(values.Get("q"))
+	listed := values.Get("listed")
+	if len([]rune(term)) > 256 || (listed != "" && listed != "true" && listed != "false") {
+		s.problem(w, 400, "VALIDATION_FAILED", "Invalid catalog filter.")
+		return
+	}
+	if term != "" || listed == "true" {
+		s.filteredCollections(w, r, source, term, listed == "true")
+		return
+	}
 	limit, cursorGift, valid := s.parseLimitCursor(w, r)
 	if !valid {
 		return
@@ -263,7 +285,7 @@ func (s *Server) itemDetail(w http.ResponseWriter, r *http.Request) {
 
 var allowedItemParams = map[string]bool{
 	"collection": true, "model": true, "pattern": true, "backdrop": true,
-	"listed": true, "market": true, "limit": true, "cursor": true,
+	"listed": true, "market": true, "limit": true, "cursor": true, "offers": true,
 }
 
 var marketIDsByName = map[string]int{
@@ -287,9 +309,13 @@ func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
 	if !valid {
 		return
 	}
-	query := ItemQuery{Limit: limit}
+	query := ItemQuery{Limit: limit, IncludeOffers: values.Get("offers") == "true"}
+	if raw := values.Get("offers"); raw != "" && raw != "true" && raw != "false" {
+		s.problem(w, 400, "VALIDATION_FAILED", "Invalid offers flag.")
+		return
+	}
 	if raw := values.Get("collection"); raw != "" {
-		collection, err := source.Collection(r.Context(), raw)
+		collection, err := resolveCollection(r.Context(), source, raw)
 		if errors.Is(err, ErrNotFound) {
 			s.problem(w, 404, "COLLECTION_NOT_FOUND", "Collection not found.")
 			return
@@ -359,7 +385,11 @@ func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is unavailable.")
 		return
 	}
-	s.withIndexSeq(w, r, source)
+	if page.indexSeq != nil {
+		w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(*page.indexSeq, 10))
+	} else {
+		s.withIndexSeq(w, r, source)
+	}
 	s.json(w, 200, page)
 }
 
@@ -384,14 +414,9 @@ func parseInList(w http.ResponseWriter, raw string) ([]string, bool) {
 }
 
 func (s *Server) parseLimitCursor(w http.ResponseWriter, r *http.Request) (int, *int64, bool) {
-	limit := 50
-	if raw := r.URL.Query().Get("limit"); raw != "" {
-		parsed, err := strconv.Atoi(raw)
-		if err != nil || parsed < 1 || parsed > 200 {
-			s.problem(w, 400, "VALIDATION_FAILED", "limit must be between 1 and 200.")
-			return 0, nil, false
-		}
-		limit = parsed
+	limit, valid := s.parseLimit(w, r)
+	if !valid {
+		return 0, nil, false
 	}
 	var cursorGift *int64
 	if raw := r.URL.Query().Get("cursor"); raw != "" {
@@ -403,6 +428,19 @@ func (s *Server) parseLimitCursor(w http.ResponseWriter, r *http.Request) (int, 
 		cursorGift = &giftID
 	}
 	return limit, cursorGift, true
+}
+
+func (s *Server) parseLimit(w http.ResponseWriter, r *http.Request) (int, bool) {
+	limit := 50
+	if raw := r.URL.Query().Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 200 {
+			s.problem(w, 400, "VALIDATION_FAILED", "limit must be between 1 and 200.")
+			return 0, false
+		}
+		limit = parsed
+	}
+	return limit, true
 }
 
 func encodeCursor(giftID int64, num uint32) string {

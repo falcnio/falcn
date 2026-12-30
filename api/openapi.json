@@ -566,6 +566,8 @@
         "operationId": "listCollections",
         "summary": "Projected collections with observed supply (null when unavailable).",
         "parameters": [
+          {"name": "q", "in": "query", "description": "Case-insensitive substring of title, observed prefix or ID across the catalog before pagination.", "schema": {"type": "string", "maxLength": 256}},
+          {"name": "listed", "in": "query", "description": "When true require at least one active listing. Reuse the cursor only with the same filters.", "schema": {"type": "boolean"}},
           {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
@@ -599,6 +601,7 @@
           {"name": "backdrop", "in": "query", "schema": {"type": "string"}},
           {"name": "listed", "in": "query", "schema": {"type": "boolean"}},
           {"name": "market", "in": "query", "description": "Comma-separated listing markets. Applies standalone (items with an active listing on any listed market), with or without listed=true.", "schema": {"type": "string"}},
+          {"name": "offers", "in": "query", "description": "Include observed active offers for the returned page, restricted to selected markets.", "schema": {"type": "boolean"}},
           {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
@@ -607,6 +610,22 @@
           "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
           "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/items:refreshTelegram": {
+      "post": {
+        "operationId": "refreshTelegramResale",
+        "summary": "Check the first Telegram resale page for the selected collection and attributes, in gift number order.",
+        "description": "Requires an API key and a configured Telegram worker. Values within one attribute kind are alternatives. Different kinds must all match. This request may append validated observations and wait for projection. The result covers only the observed Telegram resale page, including an empty page. It does not imply delistings or full collection coverage.",
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TelegramRefreshRequest"}}}},
+        "responses": {
+          "200": {"description": "Checked Telegram resale page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/TelegramRefreshPage"}}}},
+          "400": {"description": "Invalid filter.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "Authentication required.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "Collection unavailable.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "Rate or concurrency limit reached.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "Source, mapping or projection unavailable.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
         }
       }
     },
@@ -1353,9 +1372,45 @@
           "gift_id": {"type": "string"},
           "model": {"type": "string"},
           "pattern": {"type": "string"},
-          "backdrop": {"type": "string"}
+          "backdrop": {"type": "string"},
+          "offers": {"type": "array", "items": {"$ref": "#/components/schemas/ItemOffer"}}
         },
         "required": ["slug", "id", "num", "gift_id", "model", "pattern", "backdrop"]
+      },
+      "TelegramRefreshRequest": {
+        "type": "object",
+        "required": ["collection", "limit"],
+        "additionalProperties": false,
+        "properties": {
+          "collection": {"type": "string", "minLength": 1, "maxLength": 256},
+          "limit": {"type": "integer", "minimum": 1, "maximum": 50},
+          "model": {"$ref": "#/components/schemas/TelegramAttributeNames"},
+          "pattern": {"$ref": "#/components/schemas/TelegramAttributeNames"},
+          "backdrop": {"$ref": "#/components/schemas/TelegramAttributeNames"}
+        }
+      },
+      "TelegramAttributeNames": {"type": "array", "maxItems": 32, "items": {"type": "string", "minLength": 1, "maxLength": 256}},
+      "TelegramRefreshPage": {
+        "type": "object",
+        "required": ["items", "observed_at", "has_more"],
+        "additionalProperties": false,
+        "properties": {
+          "items": {"type": "array", "items": {"$ref": "#/components/schemas/ItemSummary"}},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "has_more": {"type": "boolean"}
+        }
+      },
+      "ItemOffer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["market", "price", "observed_at", "is_stale"],
+        "properties": {
+          "market": {"type": "string"},
+          "price": {"$ref": "#/components/schemas/Money"},
+          "price_2": {"$ref": "#/components/schemas/Money"},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "is_stale": {"type": "boolean"}
+        }
       },
       "ItemPage": {
         "type": "object",

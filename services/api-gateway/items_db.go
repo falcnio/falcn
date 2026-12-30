@@ -240,7 +240,7 @@ func (s *DBItemSource) batchCollectionListings(ctx context.Context, q dbQuerier,
 		return counts, floors, nil
 	}
 	countRows, err := q.QueryContext(ctx, `
-		SELECT i.gift_id, count(*) FROM listings l JOIN items i ON i.item_id=l.item_id
+		SELECT i.gift_id, count(DISTINCT i.item_id) FROM listings l JOIN items i ON i.item_id=l.item_id
 		WHERE i.gift_id = ANY($1) AND l.status=1 GROUP BY i.gift_id`, pq.Array(giftIDs))
 	if err != nil {
 		return nil, nil, err
@@ -318,12 +318,20 @@ func collectionDetail(giftID int64, rowID, slugPrefix, title sql.NullString, iss
 }
 
 func (s *DBItemSource) Collections(ctx context.Context, cursorGiftID *int64, limit int) (CollectionPage, error) {
+	return s.catalog(ctx, cursorGiftID, limit, "", false)
+}
+
+func (s *DBItemSource) catalog(ctx context.Context, cursorGiftID *int64, limit int, term string, listed bool) (CollectionPage, error) {
 	ctx, cancel := dbListCtx(ctx)
 	defer cancel()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT gift_id, id, slug_prefix, title, issued, total, ton_collection
-		FROM collections WHERE ($1::bigint IS NULL OR gift_id > $1)
-		ORDER BY gift_id LIMIT $2`, nullableInt64(cursorGiftID), limit+1)
+		FROM collections c WHERE ($1::bigint IS NULL OR gift_id > $1)
+		  AND ($3 = '' OR strpos(lower(title),lower($3)) > 0 OR strpos(lower(slug_prefix),lower($3)) > 0
+		    OR strpos(lower(id),lower($3)) > 0 OR strpos(gift_id::text,$3) > 0)
+		  AND (NOT $4 OR EXISTS (SELECT 1 FROM items i JOIN listings l ON l.item_id=i.item_id
+		    WHERE i.gift_id=c.gift_id AND l.status=1))
+		ORDER BY gift_id LIMIT $2`, nullableInt64(cursorGiftID), limit+1, term, listed)
 	if err != nil {
 		return CollectionPage{}, err
 	}
@@ -592,22 +600,33 @@ func tierName(n int) string {
 // listing is a listing). The previous combined clause made the market
 // predicate unreachable unless listed was also set.
 const itemsListQuery = `
-		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name
+		WITH page AS MATERIALIZED (
+		SELECT i.item_id, i.gift_id, i.num, i.slug, i.model_id, i.pattern_id, i.backdrop_id
 		FROM items i
-		JOIN attributes ma ON ma.attr_id = i.model_id
-		JOIN attributes pa ON pa.attr_id = i.pattern_id
-		JOIN attributes ba ON ba.attr_id = i.backdrop_id
 		WHERE ($1::bigint IS NULL OR i.gift_id = $1)
-		  AND ($2::text[] IS NULL OR ma.name = ANY($2))
-		  AND ($3::text[] IS NULL OR pa.name = ANY($3))
-		  AND ($4::text[] IS NULL OR ba.name = ANY($4))
+		  AND ($2::text[] IS NULL OR i.model_id IN (SELECT attr_id FROM attributes WHERE kind=1 AND ($1 IS NULL OR gift_id=$1) AND name=ANY($2)))
+		  AND ($3::text[] IS NULL OR i.pattern_id IN (SELECT attr_id FROM attributes WHERE kind=2 AND ($1 IS NULL OR gift_id=$1) AND name=ANY($3)))
+		  AND ($4::text[] IS NULL OR i.backdrop_id IN (SELECT attr_id FROM attributes WHERE kind=3 AND ($1 IS NULL OR gift_id=$1) AND name=ANY($4)))
 		  AND ($5::bigint IS NULL OR (i.gift_id, i.num) > ($5, $6))
 		  AND ($8::boolean IS NULL OR (($8) = EXISTS (
 				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1)))
 		  AND ($9::int[] IS NULL OR EXISTS (
 				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1
 				  AND l.market = ANY($9)))
-		ORDER BY i.gift_id, i.num LIMIT $7`
+		ORDER BY i.gift_id, i.num LIMIT $7)
+		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name,
+			COALESCE((SELECT last_seq FROM projection_checkpoints
+				WHERE projection='catalog-items' AND version=1 AND partition_key='all'),0),
+			(SELECT json_agg(json_build_object('market',l.market,'currency',l.currency,
+				'price',l.price_native::text,'currency2',l.currency_2,'price2',l.price_native_2::text,
+				'observed',l.confirmed_at,'stale',l.is_stale) ORDER BY l.market)
+			 FROM listings l WHERE $10::boolean AND l.item_id=i.item_id AND l.status=1
+			 AND (l.market=ANY($9) OR $9::int[] IS NULL))
+		FROM page i
+		JOIN attributes ma ON ma.attr_id = i.model_id
+		JOIN attributes pa ON pa.attr_id = i.pattern_id
+		JOIN attributes ba ON ba.attr_id = i.backdrop_id
+		ORDER BY i.gift_id,i.num`
 
 func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error) {
 	ctx, cancel := dbListCtx(ctx)
@@ -617,12 +636,13 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		nullableInt64(q.CollectionGiftID),
 		nullableStrings(q.Models), nullableStrings(q.Patterns), nullableStrings(q.Backdrops),
 		nullableInt64(q.CursorGiftID), nullableUint32(q.CursorNum), q.Limit+1,
-		nullableBool(q.Listed), nullableInts(q.MarketIDs))
+		nullableBool(q.Listed), nullableInts(q.MarketIDs), q.IncludeOffers)
 	if err != nil {
 		return ItemPage{}, err
 	}
 	defer rows.Close()
 	page := ItemPage{Items: []ItemSummary{}}
+	var seq uint64
 	var lastGiftID int64
 	var lastNum uint32
 	count := 0
@@ -631,9 +651,11 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		var giftID int64
 		var num int32
 		var summary ItemSummary
-		if err := rows.Scan(&itemID, &giftID, &num, &summary.Slug, &summary.Model, &summary.Pattern, &summary.Backdrop); err != nil {
+		var offers []byte
+		if err := rows.Scan(&itemID, &giftID, &num, &summary.Slug, &summary.Model, &summary.Pattern, &summary.Backdrop, &seq, &offers); err != nil {
 			return ItemPage{}, err
 		}
+		page.indexSeq = &seq
 		count++
 		if count > q.Limit {
 			cursor := encodeCursor(lastGiftID, lastNum)
@@ -644,9 +666,45 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		summary.ID = uint32(itemID)
 		summary.Num = uint32(num)
 		summary.GiftID = fmt.Sprint(giftID)
+		if len(offers) > 0 {
+			summary.Offers, err = decodeOffers(offers, s.clock())
+			if err != nil {
+				return ItemPage{}, err
+			}
+		}
 		page.Items = append(page.Items, summary)
 	}
 	return page, rows.Err()
+}
+
+func decodeOffers(data []byte, now time.Time) ([]ItemOffer, error) {
+	var rows []struct {
+		Market, Currency, Currency2 int
+		Price, Price2               string
+		Observed                    time.Time
+		Stale                       bool
+	}
+	if err := json.Unmarshal(data, &rows); err != nil {
+		return nil, err
+	}
+	offers := make([]ItemOffer, 0, len(rows))
+	for _, row := range rows {
+		amount, err := money.FromMinor(currencyName(row.Currency), row.Price)
+		if err != nil {
+			return nil, err
+		}
+		offer := ItemOffer{Market: marketName(row.Market), Price: amount, ObservedAt: row.Observed,
+			IsStale: row.Stale || row.Observed.IsZero() || row.Observed.After(now) || now.Sub(row.Observed) > 5*listingFreshnessTarget}
+		if row.Currency2 != 0 {
+			second, err := money.FromMinor(currencyName(row.Currency2), row.Price2)
+			if err != nil {
+				return nil, err
+			}
+			offer.Price2 = &second
+		}
+		offers = append(offers, offer)
+	}
+	return offers, nil
 }
 
 func nullableInt64(v *int64) any {

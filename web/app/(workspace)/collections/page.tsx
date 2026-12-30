@@ -18,13 +18,8 @@ async function CollectionsSection({
   withListings: boolean;
 }) {
   const t = getDictionary("en");
-  const result = await getCollections(50, cursor);
-  const collections = result.ok ? result.data.collections : [];
-  const needle = query.toLocaleLowerCase();
-  const visible = collections.filter((collection) =>
-    (!withListings || collection.listed_count > 0) &&
-    [collection.title, collection.slug_prefix, collection.id].some((value) => value?.toLocaleLowerCase().includes(needle)))
-    .sort((a, b) => b.listed_count - a.listed_count || (a.title ?? a.id).localeCompare(b.title ?? b.id));
+  const result = await getCollections(50, cursor, query, withListings);
+  const visible = result.ok ? result.data.collections : [];
   const itemSlug = /^[A-Za-z][A-Za-z0-9]*-[1-9][0-9]*$/.test(query) ? query : null;
   const more = new URLSearchParams();
   if (result.ok && result.data.next_cursor) more.set("cursor", result.data.next_cursor);
@@ -50,7 +45,6 @@ async function CollectionsSection({
         ) : null}
       </div>
 
-      {result.ok && result.data.next_cursor ? <p className="hint mb-4">Search and listing filters apply to this page. Use the next page to explore more collections.</p> : null}
       {!result.ok ? (
         <DataState status={result.status} />
       ) : visible.length === 0 ? (

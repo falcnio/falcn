@@ -438,8 +438,16 @@ class TelethonResaleClient:
     # to clients advertising it (duck-typed fakes keep the 3-arg call).
     supports_sort_by_price = True
 
-    async def fetch_resale_page(self, gift_id, offset, limit, sort_by_price=False):
-        from telethon import functions
+    async def fetch_resale_page(self, gift_id, offset, limit, sort_by_price=False, *, filters=None):
+        from telethon import functions, types
+
+        attributes = None
+        if filters:
+            attributes = [
+                *(types.StarGiftAttributeIdModel(int(value)) for value in filters.get("model", [])),
+                *(types.StarGiftAttributeIdPattern(int(value)) for value in filters.get("pattern", [])),
+                *(types.StarGiftAttributeIdBackdrop(int(value)) for value in filters.get("backdrop", [])),
+            ]
 
         # sort_by_num: full reads walk in num order so price changes
         # cannot shift the page window mid-sweep (owner direction
@@ -449,7 +457,8 @@ class TelethonResaleClient:
         # path consumes replay/fixture pages, not this client, so its
         # repriced-first assumption is unaffected.
         request = functions.payments.GetResaleStarGiftsRequest(
-            gift_id=int(gift_id), offset=offset, limit=limit, attributes_hash=0,
+            gift_id=int(gift_id), offset=offset, limit=limit,
+            attributes_hash=0 if filters is None else None, attributes=attributes,
             sort_by_price=True if sort_by_price else None,
             sort_by_num=None if sort_by_price else True)
         return await self._client(request)
@@ -739,7 +748,7 @@ class ResalePageSource:
     # -- one page ------------------------------------------------------------
 
     async def resale_page(self, gift_id, offset="", limit=DEFAULT_PAGE_SIZE,
-                          sort_by_price=False):
+                          sort_by_price=False, *, filters=None):
         """Fetch one resale page: ``{listings, gifts, skipped_gifts, next_offset, has_more}``.
 
         ``next_offset`` is the upstream opaque cursor passed through
@@ -761,7 +770,9 @@ class ResalePageSource:
         async with self._inflight:
             await self._bucket.wait()
             try:
-                if sort_by_price and getattr(client, "supports_sort_by_price", False):
+                if filters is not None:
+                    fetch = client.fetch_resale_page(int(gift_id), offset, limit, filters=filters)
+                elif sort_by_price and getattr(client, "supports_sort_by_price", False):
                     fetch = client.fetch_resale_page(int(gift_id), offset, limit, True)
                 else:
                     fetch = client.fetch_resale_page(int(gift_id), offset, limit)
@@ -786,6 +797,27 @@ class ResalePageSource:
                 raise
             self._bucket.record_success()
             return page
+
+    async def checked_resale_page(self, gift_id, filters, limit):
+        """A first page only. A partial or out-of-scope response cannot verify a filter."""
+        if not isinstance(filters, dict) or not filters.keys() <= {"model", "pattern", "backdrop"}:
+            raise ResaleValidationError("invalid resale filters")
+        for kind, values in filters.items():
+            maximum = 2147483647 if kind == "backdrop" else 9223372036854775807
+            if not isinstance(values, list) or not 1 <= len(values) <= 32 or any(
+                    not isinstance(v, str) or not v.isascii() or not v.isdigit()
+                    or len(v) > 19 or not 0 < int(v) <= maximum for v in values):
+                raise ResaleValidationError("invalid resale attribute IDs")
+        page = await self.resale_page(gift_id, limit=limit, filters=filters)
+        if (page["skipped_gifts"] or len(page["gifts"]) != len(page["listings"])
+                or (not page["gifts"] and page["count"] != 0)):
+            raise ResaleProtocolError("incomplete filtered page")
+        for gift in page["gifts"]:
+            for kind, values in filters.items():
+                key = "backdrop_id" if kind == "backdrop" else "document_id"
+                if str(gift["attributes"][kind][key]) not in values:
+                    raise ResaleProtocolError("filtered page contains an unexpected attribute")
+        return page
 
     # Go-name mirror (resalepoll.Source.ResalePage).
     ResalePage = resale_page
@@ -936,6 +968,9 @@ class ResalePageSource:
                 if listing["slug"] != slug or listing["market"] != "telegram":
                     raise ResaleProtocolError("detail listing is outside the probed scope")
         return {"gift": normalized_gift, "listing": listing}
+
+    def observed_at(self):
+        return self._observed_at()
 
     def _observed_at(self):
         value = self._wall_now()

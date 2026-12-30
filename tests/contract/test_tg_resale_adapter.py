@@ -294,6 +294,30 @@ class ResalePageSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(request.sort_by_num)
         self.assertNotIn("PRIVATE_SECRET", json.dumps(page))
 
+    async def test_checked_page_uses_exact_ids_and_fails_closed(self):
+        raw = CallableFakeClient([real_envelope([make_gift(3)]), real_envelope([make_gift(4)])])
+        source, _ = make_source(TelethonResaleClient(raw))
+        filters = {"model": ["6000000000000000003", "6000000000000000005"],
+                   "pattern": ["6000000000000000003"], "backdrop": ["77"]}
+        page = await source.checked_resale_page(GIFT_ID, filters, 24)
+        request = raw.requests[0]
+        self.assertEqual(request.attributes, [
+            types.StarGiftAttributeIdModel(6000000000000000003),
+            types.StarGiftAttributeIdModel(6000000000000000005),
+            types.StarGiftAttributeIdPattern(6000000000000000003),
+            types.StarGiftAttributeIdBackdrop(77)])
+        self.assertTrue(request.sort_by_num)
+        self.assertIsNone(request.attributes_hash)
+        self.assertNotIn("PRIVATE_SECRET", json.dumps(page))
+        with self.assertRaises(ResaleProtocolError):
+            await source.checked_resale_page(GIFT_ID, filters, 24)
+
+    async def test_checked_page_rejects_incomplete_resale(self):
+        raw = CallableFakeClient([real_envelope([make_gift(1, listed=False)])])
+        source, _ = make_source(TelethonResaleClient(raw))
+        with self.assertRaises(ResaleProtocolError):
+            await source.checked_resale_page(GIFT_ID, {}, 24)
+
     async def test_memory_provider_wraps_raw_callable_client(self):
         clock = FakeClock()
         raw = CallableFakeClient([real_envelope([make_gift(1)])])

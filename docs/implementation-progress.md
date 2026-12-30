@@ -2640,3 +2640,79 @@ See the [decision records](decisions/0001-foundation.md).
   Build, typecheck and extended smoke passed. Confirmed desktop preview
   player counts of 0 → 1 → 0 in the browser, plus mobile stills.
   No production changes. See the [review record](verification/2026-12-29-web-redesign.md).
+
+## Collection speed and freshness review — 2026-12-30
+
+- Reviewed §§6.2, 6.8–6.10, 9, 13–14, 19.1 and 20. Public HTTPS
+  responded, anonymous collections required login, and coverage failed.
+  SSH timed out twice. The status flag for live ingestion is hardcoded.
+- Recorded [measurements and proposed filter/refresh design](verification/2026-12-30-collection-performance.md).
+  Read-only review. No application, storage or deployment changes,
+  authenticated load tests or live source calls. Phase gates remain open.
+
+## Collection query path — 2026-12-30
+
+- Reread §§9.1, 9.5, 13.3 and 14.2. Added catalog-wide predicates before
+  pagination, filter-bound catalog cursors, lightweight collection lookup,
+  limited item hydration and optional exact prices. Removed the web's
+  60-second collection/item cache. Gateway unit tests and OpenAPI validation
+  passed. Database tests require the isolated server, currently unreachable.
+
+## Filtered Telegram resale checks — 2026-12-30
+
+- Reread §§6.2, 6.8–6.10, 9.1, 13, 14, 16, 19.1 and 20. Added
+  authenticated POST /v1/items:refreshTelegram and the OpenAPI contract.
+  The host worker uses broker custody, one in-flight request at 1 start/s,
+  bounded queued coalescing and persistent flood parking. The gateway
+  resolves exact names to source IDs, verifies returned gifts and prices,
+  appends changed observations and checks projection before responding.
+  Unchanged prices carry the check time in the response. No absence-based
+  removals or inferred full coverage.
+- The collection grid renders 24 saved items initially. Filter navigation
+  uses the URL and cancels obsolete requests. Telegram resale shows the
+  checked first page. Other views show matched prices and a separate list
+  of checked listings. Saved pagination remains available.
+- Windows go vet ./... and go test ./... passed. HTTP/OpenAPI and Python
+  contracts ran 301 tests with one POSIX skip. Web typecheck, production
+  build and synthetic smoke passed. Chromium verified Model B, exact decimal
+  price, browser back and clear. A local fake worker test coalesced four
+  queued duplicate requests and stopped after a simulated flood wait.
+- The dedicated server timed out over SSH before authentication. No live
+  Telegram calls, deployment, database integrity checks, Linux race run
+  or real-data performance measurements. The Phase 1 speed gate remains open.
+  [Setup and evidence](verification/2026-12-30-collection-performance.md).
+
+## Real-data collection testing — 2026-12-30
+
+- Reread §§6.2, 9.1, 13, 14.1, 18 and 20. The current host was verified
+  via the repository deployment variable, a pinned SSH host key and the
+  owner-supplied key. The host also runs the production project. Testing
+  used an isolated `lochin-testing` database and a loopback gateway.
+- The rollback-only database checks passed. The public-field sample had
+  1,593 items and 1,594 active listings across five collections. The
+  MightyArm filter matched the original database on slug, both prices
+  and observation time. No production data was modified.
+- Replaced six sidebar aggregates with one query, preserving distinct
+  item counts and excluding stale floors. The paired response hashes
+  matched. Sidebar p95 fell from 723.27 to 405.98 ms on the sample. The
+  exact filter exceeded 100 ms at p95. No load certification.
+- Linux vet and Go unit tests passed. Windows vet, Go tests and 301
+  contract tests with one skip passed after the change. The Linux host
+  lacks GCC, so the race suite is running in an isolated Go container.
+  [Measurements and limitations](verification/2026-12-30-collection-performance.md).
+
+## Live Telegram verification — 2026-12-30
+
+- Reread §§6.2.2, 6.8, 13.3–13.5 and 16. Used the owner's authorized
+  pause after shard 1 completed its pending bundle. Resumed the same
+  worker and confirmed the next run at 08:22:33 UTC.
+- One authenticated live request for MightyArm, Knockout, Porrige and
+  Jade Green took 723.7 ms. Telegram returned MightyArm-5 at 2,500 GRAM
+  and 114,409 STARS. The latter was 116,973 in the stored sample.
+- The isolated projector committed two events, no quarantine. A filtered
+  GET matched the live prices. Rollback-only checks passed after ingest.
+  No production deployment or SLO claim. [Evidence](verification/2026-12-30-collection-performance.md).
+- The isolated Linux Go 1.26.12 container completed the race suite with
+  34 passing packages, zero failures and no race warnings. Stopped the
+  test PostgreSQL container and retained its volume. The production
+  gateway remained healthy and the resumed backfill service active.

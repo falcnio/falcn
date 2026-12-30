@@ -11,6 +11,7 @@ export type CollectionPage = components["schemas"]["CollectionPage"];
 export type ItemDetail = components["schemas"]["ItemDetail"];
 export type ItemPage = components["schemas"]["ItemPage"];
 export type ItemSummary = components["schemas"]["ItemSummary"];
+export type TelegramPage = components["schemas"]["TelegramRefreshPage"];
 export type CollectionAttributes = components["schemas"]["CollectionAttributes"];
 export type Coverage = components["schemas"]["Coverage"];
 export type MediaHotlink = components["schemas"]["MediaHotlink"];
@@ -63,7 +64,7 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
       // a primary data read; expensive search remains independently streamed.
       signal: AbortSignal.timeout(path.includes("media") ? 4_000 : path === "/v1/items:search" ? 22_000 : path.startsWith("/v1/collections?") || path.startsWith("/v1/items?") ? 16_000 : 7_000),
       redirect: "error",
-      ...(body === undefined && !path.startsWith("/health/") && path !== "/v1/status" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
+      ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && path !== "/v1/status" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });
     if (res.status === 404) return { ok: false, status: 404 };
     if (!res.ok) return { ok: false, status: res.status };
@@ -73,9 +74,11 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
   }
 }
 
-export function getCollections(limit = 200, cursor?: string): Promise<ApiResult<CollectionPage>> {
+export function getCollections(limit = 200, cursor?: string, term = "", listed = false): Promise<ApiResult<CollectionPage>> {
   const query = new URLSearchParams({ limit: String(limit) });
   if (cursor) query.set("cursor", cursor);
+  if (term) query.set("q", term);
+  if (listed) query.set("listed", "true");
   return getJSON<CollectionPage>(`/v1/collections?${query}`, ["collections"]);
 }
 
@@ -101,6 +104,7 @@ export type ItemFilters = {
   backdrop?: string[];
   market?: string[];
   listed?: boolean;
+  offers?: boolean;
 };
 
 export function parseListParam(raw: string | string[] | undefined): string[] {
@@ -119,6 +123,7 @@ export function itemsQuery(collectionId: string, filters: ItemFilters, limit = 1
   if (filters.backdrop?.length) q.set("backdrop", filters.backdrop.join(","));
   if (filters.market?.length) q.set("market", filters.market.join(","));
   if (filters.listed !== undefined) q.set("listed", String(filters.listed));
+  if (filters.offers) q.set("offers", "true");
   return q.toString();
 }
 
@@ -306,4 +311,19 @@ export async function getOpenAPISchema(): Promise<OpenAPIDocument | null> {
   } catch {
     return null;
   }
+}
+
+export const collectionPageSize = 24;
+
+export function collectionFilters(params: Pick<URLSearchParams, "get">) {
+  const telegram = params.get("market") === "telegram";
+  const listed = params.get("listed");
+  return {
+    model: parseListParam(params.get("model") ?? undefined),
+    pattern: parseListParam(params.get("pattern") ?? undefined),
+    backdrop: parseListParam(params.get("backdrop") ?? undefined),
+    listed: telegram || listed === "true" ? true : listed === "false" ? false : undefined,
+    market: telegram ? ["telegram"] : undefined,
+    offers: true,
+  };
 }

@@ -62,8 +62,8 @@ class APIContract(unittest.TestCase):
             cls.process.kill()
             cls.process.wait(timeout=5)
 
-    def fetch(self, path, method="GET", headers=None):
-        req = urllib.request.Request(self.base + path, method=method, headers=headers or {})
+    def fetch(self, path, method="GET", headers=None, data=None):
+        req = urllib.request.Request(self.base + path, method=method, headers=headers or {}, data=data)
         try:
             response = urllib.request.urlopen(req, timeout=5)
         except urllib.error.HTTPError as error:
@@ -73,7 +73,8 @@ class APIContract(unittest.TestCase):
 
     def validate_response(self, path, status, headers, body, method="get"):
         operation = self.spec["paths"][path][method]
-        response = operation["responses"].get(str(status), operation["responses"]["default"])
+        responses = operation["responses"]
+        response = responses[str(status)] if str(status) in responses else responses["default"]
         for name, header in response.get("headers", {}).items():
             if name.lower() == "retry-after" and status != 503:
                 continue
@@ -92,6 +93,15 @@ class APIContract(unittest.TestCase):
                 status, headers, body = self.fetch(path)
                 self.assertEqual(status, expected)
                 self.validate_response(path, status, headers, body)
+
+    def test_refresh_validation_and_unavailable_source(self):
+        path = "/v1/items:refreshTelegram"
+        for data, expected in [(b'{"collection":"gift-1","limit":24,"model":["Alpha"]}', 503),
+                               (b'{"collection":"gift-1","limit":24,"market":"other"}', 400),
+                               (b'{"collection":"gift-1","limit":0}', 400)]:
+            status, headers, body = self.fetch(path, "POST", {"Content-Type": "application/json"}, data)
+            self.assertEqual(status, expected)
+            self.validate_response(path, status, headers, body, "post")
 
     def test_unimplemented_and_disallowed_requests_are_problems(self):
         for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:

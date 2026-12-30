@@ -157,8 +157,8 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 		t.Fatalf("collection floors=%+v", collectionDetail)
 	}
 	listedTrue := true
-	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedTrue, Limit: 10})
-	if err != nil || len(page.Items) != 1 {
+	page, err = source.Items(ctx, ItemQuery{CollectionGiftID: &giftID, Listed: &listedTrue, Limit: 10, IncludeOffers: true})
+	if err != nil || len(page.Items) != 1 || len(page.Items[0].Offers) != 1 || page.Items[0].Offers[0].Price.Decimal() != "140000" || page.indexSeq == nil {
 		t.Fatalf("listed=true page=%+v err=%v", page, err)
 	}
 	listedFalse := false

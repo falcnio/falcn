@@ -1,0 +1,27 @@
+[Unit]
+Description=Falcn live Telegram resale checks
+After=network-online.target docker.service
+Wants=network-online.target
+Conflicts=lochin-backfill@1.service
+ConditionPathExists=!/home/ubuntu/lochin-backfill/results1/pending-bundle.txt
+ConditionPathExists=!/home/ubuntu/lochin-backfill/park1.json
+StartLimitIntervalSec=600
+StartLimitBurst=4
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/home/ubuntu/falcn
+EnvironmentFile=/home/ubuntu/falcn/.env
+Environment=LOCHIN_REFRESH_CONFIRM=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+UMask=0007
+ExecStart=/usr/bin/flock -n /home/ubuntu/lochin-backfill/worker1.lock /home/ubuntu/falcn/.venv/bin/python /home/ubuntu/falcn/ops/telegram_refresh.py --socket /home/ubuntu/lochin-refresh/worker.sock --envelope-path /home/ubuntu/lochin-secrets/session-envelope-acct2.json
+Restart=on-failure
+RestartSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+MemoryMax=192M
+
+[Install]
+WantedBy=multi-user.target

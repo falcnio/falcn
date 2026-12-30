@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ItemCard from "@/components/ItemCard";
 import type { ItemPage, ItemSummary, MediaHotlink, MediaResolveResult } from "@/lib/api";
 
 type Props = {
   initialItems: ItemSummary[];
+  checkedItems?: ItemSummary[];
   initialCursor: string | null;
   initialMedia?: Record<string, MediaHotlink>;
   queryBase: string;
@@ -23,6 +24,7 @@ type Props = {
 // Keying by filter query cancels obsolete requests on filter navigation.
 export default function ItemGrid({
   initialItems,
+  checkedItems,
   initialCursor,
   initialMedia = {},
   queryBase,
@@ -41,6 +43,7 @@ export default function ItemGrid({
   const [failed, setFailed] = useState(false);
   const request = useRef<AbortController | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const checked = useMemo(() => new Map(checkedItems?.map(item => [item.slug, item])), [checkedItems]);
 
   // Render known items immediately; posters are optional enrichment.
   // One bounded batch per page, rather than blocking SSR or N media calls.
@@ -98,15 +101,22 @@ export default function ItemGrid({
   return (
     <div>
       <div className="item-grid">
-        {items.map((item, i) => (
+        {items.map((item, i) => {
+          const observed = checked.get(item.slug);
+          const current = observed ? {
+            ...item,
+            offers: [...(observed.offers ?? []), ...(item.offers ?? []).filter(offer => offer.market !== "telegram")],
+          } : item;
+          return (
           <ItemCard
             key={item.slug}
-            item={item}
+            item={current}
             media={media[item.slug]}
             index={i}
             compareLabels={{ add: compareAddLabel, remove: compareRemoveLabel, full: compareFullLabel }}
           />
-        ))}
+          );
+        })}
       </div>
       <div className="mt-6 flex flex-col items-center gap-3">
         {itemsLabel ? <p className="text-sm opacity-60" aria-live="polite">{items.length} {itemsLabel}</p> : null}

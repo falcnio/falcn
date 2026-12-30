@@ -1,0 +1,13 @@
+# Optional overlay for the dedicated test project. Mount only the worker's
+# socket directory, never the broker envelope, key, token or session.
+services:
+  gateway:
+    environment:
+      LOCHIN_TELEGRAM_REFRESH_SOCKET: /run/telegram-refresh/worker.sock
+    volumes:
+      - type: bind
+        source: "${LOCHIN_REFRESH_SOCKET_DIR:?Set the external socket directory}"
+        target: /run/telegram-refresh
+        read_only: true
+        bind:
+          create_host_path: false

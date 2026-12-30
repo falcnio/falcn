@@ -1,11 +1,9 @@
 import Link from "next/link";
-import GiftBackdrop from "@/components/GiftBackdrop";
 import { redirect } from "next/navigation";
 import { AuthError } from "next-auth";
 import { getSession, signIn } from "@/auth";
 import { authConfigured, safeReturnTo } from "@/lib/auth-settings";
 import { Icon } from "@/components/Icons";
-import { GiftPoster, HoverGift } from "@/components/GiftAnimation";
 import GitHubSubmit from "@/components/GitHubSubmit";
 
 export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
@@ -41,7 +39,6 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
 
   return (
     <div className="login-layout">
-      <GiftBackdrop scene="login" />
       <section className="login-copy fade-up" aria-labelledby="login-title">
         <h1 id="login-title">Sign <span>in.</span></h1>
         <p className="login-description">{destinations[destination] ?? destinations.collections}</p>
@@ -62,13 +59,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         )}
         <p className="login-privacy"><Icon name="shield" width="16" />Public profile only. No repository permissions.</p>
       </section>
-      <figure className="login-art" aria-label="Plush Pepe, Cozy Galaxy">
+      <figure className="login-art" aria-hidden="true">
         <div className="orbit orbit-back" />
         <div className="orbit orbit-front" />
-        <div className="login-gift"><GiftPoster index={0} /></div>
-        <div aria-hidden className="satellite spot-1"><HoverGift path="whipcupcake/Cloud%20Nine" /></div>
-        <div aria-hidden className="satellite spot-2"><HoverGift path="jinglebells/Fire%20and%20Ice" /></div>
-        <div aria-hidden className="satellite spot-4"><HoverGift path="surgeboard/Duke" /></div>
+        <div className="login-gift"><img src="/falcn-mark.svg" width="256" height="256" alt="" /></div>
       </figure>
     </div>
   );

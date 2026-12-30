@@ -89,6 +89,21 @@ func CollectionAdded(c sources.Collection, observedAt, now time.Time) (events.Ev
 	return build(envelope, payload)
 }
 
+// OriginalObserved is keyed by the catalog capture, so replaying a bundle
+// is idempotent and a later change back to a previous sticker is observable.
+func OriginalObserved(c sources.Collection, observedAt, now time.Time) (events.Event, error) {
+	if c.Validate() != nil || c.Original == nil || observedAt.IsZero() || observedAt.After(now) {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	const kind = "catalog.original_observed"
+	key := kind + ":" + c.GiftID + ":" + observedAt.UTC().Format(time.RFC3339Nano)
+	envelope, err := telegramEnvelope(kind, key, observedAt)
+	if err != nil {
+		return events.Event{}, err
+	}
+	return build(envelope, events.OriginalObservedPayload{GiftID: c.GiftID, Title: c.Title, Original: *c.Original})
+}
+
 // SupplyChanged builds catalog.supply_changed from the previous and current
 // observations of one collection. It returns ErrNoEvent when issued and total
 // are unchanged (including null-to-null), so polls that observe no change

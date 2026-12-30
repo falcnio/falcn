@@ -53,6 +53,38 @@ func ClonePayload(payload json.RawMessage) json.RawMessage {
 	return clone
 }
 
+// OriginalGift contains public catalog facts only. Telegram file references,
+// access hashes and document bytes stay outside the event log.
+type OriginalGift struct {
+	DocumentID string `json:"document_id"`
+	MIMEType   string `json:"mime_type"`
+	Stars      string `json:"stars"`
+}
+
+func (g OriginalGift) Validate() error {
+	if !positiveDecimal(g.DocumentID) || !positiveDecimal(g.Stars) {
+		return ErrInvalidPayload
+	}
+	switch g.MIMEType {
+	case "application/x-tgsticker", "image/webp", "video/webm":
+		return nil
+	}
+	return ErrInvalidPayload
+}
+
+type OriginalObservedPayload struct {
+	Title    *string      `json:"title"`
+	GiftID   string       `json:"gift_id"`
+	Original OriginalGift `json:"original"`
+}
+
+func (p OriginalObservedPayload) Validate() error {
+	if (CollectionAddedPayload{GiftID: p.GiftID, Title: p.Title}).Validate() != nil {
+		return ErrInvalidPayload
+	}
+	return p.Original.Validate()
+}
+
 // CollectionAddedPayload is the catalog.collection_added payload (§7.7).
 // A null Title records unavailable, never an invented title.
 type CollectionAddedPayload struct {

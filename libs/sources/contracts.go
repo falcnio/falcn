@@ -39,10 +39,11 @@ func (m Meta) Validate(now time.Time, source string) error {
 // Null is unavailable, including catalog methods that do not expose issued
 // collectible supply. Remaining base-gift stock must not be used as issued.
 type Collection struct {
-	GiftID string  `json:"gift_id"`
-	Title  *string `json:"title"`
-	Issued *uint32 `json:"issued"`
-	Total  *uint32 `json:"total"`
+	Original *events.OriginalGift `json:"original,omitempty"`
+	GiftID   string               `json:"gift_id"`
+	Title    *string              `json:"title"`
+	Issued   *uint32              `json:"issued"`
+	Total    *uint32              `json:"total"`
 	// AvailabilityResale/ResellMinStars are catalog resale-stock facts
 	// (flags.4?long; nil = field absent, never rewritten to zero). They
 	// order the listing-only backfill queue; they are never supply
@@ -53,6 +54,9 @@ type Collection struct {
 
 func (c Collection) Validate() error {
 	if !positiveID(c.GiftID) || c.Title != nil && !validName(*c.Title) || c.Issued != nil && *c.Issued > 2147483647 || c.Total != nil && *c.Total > 2147483647 || c.Total != nil && c.Issued != nil && *c.Total < *c.Issued {
+		return ErrInvalidObservation
+	}
+	if c.Original != nil && c.Original.Validate() != nil {
 		return ErrInvalidObservation
 	}
 	if c.AvailabilityResale != nil && *c.AvailabilityResale < 0 ||

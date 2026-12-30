@@ -191,6 +191,8 @@ func validateTypedPayload(eventType string, payload json.RawMessage) error {
 	}
 	var err error
 	switch eventType {
+	case "catalog.original_observed":
+		err = decodeTyped[events.OriginalObservedPayload](payload)
 	case "catalog.collection_added":
 		err = decodeTyped[events.CollectionAddedPayload](payload)
 	case "catalog.supply_changed":

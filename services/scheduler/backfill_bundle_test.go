@@ -67,6 +67,29 @@ func bundleEventTypes(evs []events.Event) []string {
 	return out
 }
 
+func TestOriginalObservationOutsideResaleSweep(t *testing.T) {
+	captured := bundleObserved.Add(-time.Minute)
+	bundle := BackfillBundle{
+		SchemaVersion: 1, ObservedAt: bundleObserved,
+		Collections: []BackfillCollection{}, Gifts: []sources.Gift{}, Listings: []sources.Listing{}, InvalidNums: []BackfillInvalidNum{},
+		Catalog: &sources.Catalog{
+			Meta: sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: captured},
+			Hash: "1", Collections: []sources.Collection{
+				{GiftID: "5000000000000000001", Original: &events.OriginalGift{DocumentID: "6000000000000000001", MIMEType: "application/x-tgsticker", Stars: "100"}},
+				{GiftID: "5000000000000000002"},
+			},
+		},
+	}
+	evs, _, err := BundleEvents(bundle, nil, nil, bundleNow)
+	if err != nil || len(evs) != 1 || evs[0].EventType != "catalog.original_observed" || !evs[0].EventTime.Equal(captured) {
+		t.Fatalf("original event: %+v %v", evs, err)
+	}
+	again, _, err := BundleEvents(bundle, nil, nil, bundleNow.Add(time.Hour))
+	if err != nil || len(again) != 1 || again[0].EventID != evs[0].EventID {
+		t.Fatal("catalog replay must retain the observation identity")
+	}
+}
+
 func TestBundleEventsCompleteOrderAndCustody(t *testing.T) {
 	issued, total := uint32(3), uint32(10)
 	nft := "0:" + strings.Repeat("a", 64)

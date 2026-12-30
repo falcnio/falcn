@@ -1,0 +1,17 @@
+# Disposable restore target in the isolated test project. No network, no
+# published port. restore-test.sh creates and removes only these two objects.
+services:
+  restore-postgres:
+    image: postgres:16.16-alpine
+    network_mode: none
+    mem_limit: 384m
+    cpus: 1
+    environment:
+      POSTGRES_USER: lochin
+      POSTGRES_DB: lochin
+      POSTGRES_HOST_AUTH_METHOD: trust
+    command: ["postgres","-c","shared_buffers=64MB","-c","maintenance_work_mem=64MB","-c","max_wal_size=1GB","-c","listen_addresses="]
+    volumes:
+      - restore-data:/var/lib/postgresql/data
+volumes:
+  restore-data:

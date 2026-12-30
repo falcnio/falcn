@@ -99,6 +99,12 @@ class TelegramAdapterTests(unittest.TestCase):
         value = self.adapter.normalize_catalog(wire, OBSERVED)
         self.validate("Catalog", value)
         row = value["collections"][0]
+        self.assertEqual(row["original"], {
+            "document_id": str(self.catalog.gifts[0].sticker.id),
+            "mime_type": "application/x-tgsticker", "stars": "100"})
+        wire["gifts"][0]["original"]["access_hash"] = 1
+        with self.assertRaises(AdapterError):
+            self.adapter.normalize_catalog(wire, OBSERVED)
         self.assertIsNone(row["issued"])
         self.assertIsNone(row["title"])
         self.assertEqual(row["total"], 100)

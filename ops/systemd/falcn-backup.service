@@ -1,0 +1,10 @@
+[Unit]
+Description=Falcn database dump
+After=docker.service
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/bin/bash /home/ubuntu/falcn-backups/backup.sh
+Nice=10
+IOSchedulingClass=idle

@@ -87,12 +87,13 @@ class APIContract(unittest.TestCase):
     def test_live_responses_match_spec(self):
         for path, expected in {
             "/health/live": 200, "/health/ready": 503,
-            "/v1/status": 200, "/v1/coverage": 503,
+            "/v1/status": 200, "/v1/coverage": 503, "/v1/collections:grid": 503, "/v1/collections/1/original": 503,
         }.items():
             with self.subTest(path=path):
                 status, headers, body = self.fetch(path)
                 self.assertEqual(status, expected)
-                self.validate_response(path, status, headers, body)
+                spec_path = "/v1/collections/{id}/original" if path.endswith("/original") else path
+                self.validate_response(spec_path, status, headers, body)
 
     def test_refresh_validation_and_unavailable_source(self):
         path = "/v1/items:refreshTelegram"

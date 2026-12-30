@@ -253,6 +253,16 @@ Typesense stopgap/Hot Index search engines, Memory snapshots with `as_of`,
 media mirroring, partner plane and deployment operations. No Phase 0
 throughput or production SLO is claimed from these foundation tests.
 
+Original gifts are available through the authenticated
+`GET /v1/collections/{id}/original` and `GET /v1/collections:grid` endpoints.
+The ID may be a collection ID, exact slug prefix or Telegram gift ID.
+The original object includes the sticker document ID, MIME type, base
+Stars price and Telegram catalog observation time. IDs and Stars are
+decimal strings. A missing observation returns `original: null`.
+Apply migration 010 before enabling these reads and the new catalog
+event. A successful backfill catalog capture covers the full catalog
+even when the resale sweep skips a collection.
+
 Full-universe capture path (ADR 0042): `ops/run_backfill.py` sweeps each
 collection's resale list to exhaustion, probes every missing number
 1..issued, and writes a bundle that `scheduler -mode bundle -db-sink`

@@ -146,7 +146,13 @@ class Adapter:
             # unavailable, never rewritten to zero here.
             resale = getattr(gift, "availability_resale", None)
             resale_min = getattr(gift, "resell_min_stars", None)
+            sticker = field(gift, "sticker")
+            self.expect(sticker, "document")
+            original = {"document_id": identifier(field(sticker, "id")),
+                        "mime_type": text(field(sticker, "mime_type")),
+                        "stars": identifier(field(gift, "stars"))}
             rows.append({"constructor_id": constructor_id, "id": identifier(field(gift, "id")),
+                         "original": original,
                          "title": text(field(gift, "title"), nullable=True),
                          "availability_total": None if total is None else integer(total),
                          "availability_remains": None if remaining is None else integer(remaining),
@@ -213,6 +219,15 @@ class Adapter:
             raise AdapterError()
         rows, seen = [], set()
         for gift in wire["gifts"]:
+            original = None
+            if isinstance(gift, dict) and "original" in gift:
+                gift = gift.copy()
+                original = gift.pop("original")
+                closed(original, "document_id mime_type stars")
+                decimal_id(original["document_id"])
+                decimal_id(original["stars"])
+                if text(original["mime_type"]) not in ("application/x-tgsticker", "image/webp", "video/webm"):
+                    raise AdapterError()
             # Legacy recorded wires predate resale facts: accept the
             # closed set without them (values stay None/unavailable).
             if isinstance(gift, dict) and "availability_resale" not in gift and "resell_min_stars" not in gift:
@@ -240,6 +255,8 @@ class Adapter:
             rows.append({"gift_id": gift_id, "title": text(gift["title"], nullable=True),
                          "issued": None, "total": total,
                          "availability_resale": resale, "resell_min_stars": resale_min})
+            if original is not None:
+                rows[-1]["original"] = original
         return {**meta(observed_at), "hash": wire["hash"], "not_modified": False, "collections": rows}
 
     def normalize_gift(self, wire, observed_at):

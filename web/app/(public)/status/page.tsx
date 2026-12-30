@@ -145,8 +145,8 @@ export default async function StatusPage() {
       </section>
       <section className="mt-8">
         <h2 className="text-xl font-bold">Media sources</h2>
-        <p className="hint mt-2">Featured gift animations and previews from <a className="underline" href="https://t.me/GiftChanges">@GiftChanges</a>.
-          Collection artwork loads directly from the sources listed on each gift.</p>
+        <p className="hint mt-2">Falcn records original gift details from Telegram’s catalog.
+          Gift animations and previews are linked from <a className="underline" href="https://t.me/GiftChanges">@GiftChanges</a>.</p>
       </section>
     </div>
   );

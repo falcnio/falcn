@@ -11,7 +11,7 @@ const SAFE_SEGMENT = /^[A-Za-z0-9._:-]+$/;
 
 // Bounded browser proxy. Only read endpoints the web UI needs are
 // forwarded (plan §11 API-first, ADR 0041 key-in-server-only): item
-// pages, batch search/lookup, single-item media/history, FX and the
+// pages, collection originals, batch search/lookup, single-item media/history, FX and the
 // public schema document. Everything else — including /metrics —
 // stays 404 here and must be reached on a private network.
 function allowed(method: string, segments: string[]): boolean {
@@ -20,6 +20,8 @@ function allowed(method: string, segments: string[]): boolean {
     if (
       path === "v1/items" ||
       path === "v1/collections" ||
+      path === "v1/collections:grid" ||
+      /^v1\/collections\/[A-Za-z0-9-]+\/original$/.test(path) ||
       path === "v1/fx" ||
       path === "v1/schema"
     ) {

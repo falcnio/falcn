@@ -55,6 +55,12 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 		}
 	}
 	appendEvent(normalize.CollectionAdded(collection, observed, now))
+	appendEvent(normalize.SupplyChanged(sources.Collection{GiftID: collection.GiftID}, collection, observed, now))
+	collection.Original = &events.OriginalGift{DocumentID: "6000000000000000009", MIMEType: "application/x-tgsticker", Stars: "250"}
+	appendEvent(normalize.OriginalObserved(collection, observed, now))
+	older := collection
+	older.Original = &events.OriginalGift{DocumentID: "6000000000000000008", MIMEType: "image/webp", Stars: "100"}
+	appendEvent(normalize.OriginalObserved(older, observed.Add(-time.Minute), now))
 	permille15, backdrop77 := uint16(15), uint32(77)
 	gift := sources.Gift{
 		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
@@ -143,6 +149,30 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	}
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
+	}
+	for _, id := range []string{"ItemsBloom", "gift-" + collection.GiftID, collection.GiftID} {
+		original, err := source.CollectionOriginal(ctx, id)
+		if err != nil || original.Original == nil || original.Original.OriginalGift != *collection.Original || !original.Original.ObservedAt.Equal(observed) {
+			t.Fatalf("original for %s: %+v %v", id, original, err)
+		}
+	}
+	grid, err := source.CollectionGrid(ctx, true)
+	if err != nil || grid.seq == 0 {
+		t.Fatalf("grid: %v", err)
+	}
+	found := false
+	for _, card := range grid.Collections {
+		if card.GiftID == collection.GiftID {
+			found = true
+			if card.Models == nil || *card.Models != 1 || card.Patterns == nil || *card.Patterns != 1 ||
+				card.Backdrops == nil || *card.Backdrops != 1 || card.Issued == nil || *card.Issued != issued10 ||
+				card.Original == nil || card.Original.OriginalGift != *collection.Original {
+				t.Fatalf("grid card: %+v", card)
+			}
+		}
+	}
+	if !found {
+		t.Fatal("listed collection missing from grid")
 	}
 	if item.Media == nil || item.Media.Status != "hotlink" ||
 		item.Media.PosterURL != "https://nft.fragment.com/gift/itemsbloom-1.webp" ||

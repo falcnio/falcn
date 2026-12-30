@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Falcn TON on-chain gift sales sweep 30 minutes after the last one
+
+[Timer]
+OnBootSec=5min
+# Counted from the end of a run: a sweep takes longer than 30 minutes.
+OnUnitInactiveSec=30min
+Unit=falcn-ton-gifts.service
+
+[Install]
+WantedBy=timers.target

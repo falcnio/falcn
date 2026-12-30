@@ -881,6 +881,9 @@ async def _live_main(args, environ):
             replay_done=not bool(args.new_only),
             priority_collections=priority_list or None,
         )
+        # Preserve the full catalog even when the resale sweep is sharded
+        # or skipped. Its observation time precedes the sweep watermark.
+        bundle["catalog"] = catalog
     finally:
         await source.aclose()
     return bundle, park_out.get("seconds"), stats_out

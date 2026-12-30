@@ -67,6 +67,16 @@
           "minimum": 0,
           "maximum": 2147483647
         },
+        "original": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["document_id", "mime_type", "stars"],
+          "properties": {
+            "document_id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+            "mime_type": {"enum": ["application/x-tgsticker", "image/webp", "video/webm"]},
+            "stars": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+          }
+        },
         "availability_resale": {
           "description": "Catalog resale stock count, or null when the optional field is absent. Queue-ordering fact only, never a supply denominator. Optional for pre-field recorded bundles.",
           "type": [

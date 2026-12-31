@@ -3034,3 +3034,16 @@ See the [decision records](decisions/0001-foundation.md).
   keys. Account routes accept only the server key.
 - Go and contract API tests, typecheck, build and smoke passed. The database
   key-store test runs in CI. Not deployed.
+
+## batchGet freshness and second price — 2026-12-31
+
+- `POST /v1/items:batchGet` now reports listing `is_stale`, `freshness` and
+  `price_2`, and item `freshness`, as `GET /v1/items/{slug}` does (plan §11.5,
+  §13.3, §13.5). Both routes share one listing query and row decoder; the
+  OpenAPI schema already described the fields.
+- `go vet`, `go test ./...`, `gofmt` and the contract suite passed. The new
+  `TestDBBatchGetMatchesItemFreshness` has not yet run against PostgreSQL:
+  check in CI that it passes rather than skips. Race detector not run locally.
+- The code is in local commit `8545b50` (carried on `feat/api-keys`), not
+  pushed or deployed. The compare and lookup pages still show stale prices
+  without a label.

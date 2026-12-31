@@ -1,6 +1,6 @@
 import Link from "next/link";
 import DocsEndpoints, { Code } from "@/components/DocsEndpoints";
-import { data, errors, groups, limits, never, tasks, words } from "@/lib/docs";
+import { API_BASE, data, errors, groups, limits, never, tasks, words } from "@/lib/docs";
 
 export const metadata = { title: "API documentation" };
 
@@ -26,12 +26,13 @@ export default function DocsPage() {
           <h2>Start here</h2>
           <ol className="docs-steps">
             <li><h3>Sign in</h3><p><Link href="/login">Sign in with GitHub</Link>. It is free.</p></li>
-            <li><h3>Open a link</h3><p>Press <b>Try it</b> below. You will see the data as text.</p></li>
-            <li><h3>Change it</h3><p>Edit the words in the link to ask for something else.</p></li>
+            <li><h3>Make a key</h3><p>Open <Link href="/account">your account</Link> and press <b>Create key</b>. Copy it.</p></li>
+            <li><h3>Ask for data</h3><p>Send the key with each request, in the <code>X-API-Key</code> header.</p></li>
           </ol>
+          <Code label="Your first request" text={`curl -H "X-API-Key: falcn_YOUR_KEY" "${API_BASE}/v1/collections?q=sakura"`} />
           <div className="docs-callout">
-            <p><strong>There is no public API key yet.</strong> You cannot call this from your own app or server.</p>
-            <p>Endpoints marked <span className="docs-access docs-access-site">Signed-in website</span> work in your signed-in browser. Put <code>/backend</code> in front of the path. Ones marked <span className="docs-access docs-access-key">Needs a key</span> are shown so you know what exists.</p>
+            <p><strong>Address:</strong> <code>{API_BASE}</code>. Add the path of the endpoint, such as <code>/v1/status</code>.</p>
+            <p>Just looking? Press <b>Try it</b> while signed in. It opens real data in your browser, no key needed.</p>
           </div>
         </section>
 
@@ -71,7 +72,8 @@ export default function DocsPage() {
             <div><dt>Money</dt><dd>Text, never a number, so nothing is rounded: <code>{`{"currency":"GRAM","amount":"17.289000000"}`}</code></dd></div>
             <div><dt>Time</dt><dd>UTC, like <code>2026-12-31T06:31:28Z</code>.</dd></div>
             <div><dt>Pages</dt><dd>Lists come in pages. Send <code>next_cursor</code> back as <code>cursor</code>. Keep the same filters.</dd></div>
-            <div><dt>Speed limit</dt><dd>20 requests at once, then 10 a second. Website users share this limit.</dd></div>
+            <div><dt>Speed limit</dt><dd>Per account: 2 requests a second, up to 10 at once. All your keys share it.</dd></div>
+            <div><dt>Daily limit</dt><dd>5,000 a day, reset at 00:00 UTC. Search and bulk calls count as 5. Live lookups count as 10, at most 30 an hour. The <code>Falcn-Quota-Remaining</code> header says what is left.</dd></div>
             <div><dt>Unknown values</dt><dd><code>null</code> means we do not know. It does not mean zero.</dd></div>
           </dl>
           <h3 className="docs-sub">When something goes wrong</h3>
@@ -82,8 +84,16 @@ export default function DocsPage() {
   "detail": "Invalid where clause.",
   "request_id": "8c5ac616ae490d20965e000bab706690"
 }`} />
-          <h3 className="docs-sub">With a key, on the server</h3>
-          <Code label="Server" text={`curl -H "X-API-Key: $FALCN_API_KEY" http://127.0.0.1:8080/v1/usernames/news`} />
+          <h3 className="docs-sub">From code</h3>
+          <Code label="JavaScript" text={`const response = await fetch("${API_BASE}/v1/usernames/news", {
+  headers: { "X-API-Key": process.env.FALCN_API_KEY },
+});
+console.log(await response.json());`} />
+          <Code label="Python" text={`import os, requests
+
+response = requests.get("${API_BASE}/v1/usernames/news",
+                        headers={"X-API-Key": os.environ["FALCN_API_KEY"]})
+print(response.json())`} />
         </section>
 
         <section id="search-guide">

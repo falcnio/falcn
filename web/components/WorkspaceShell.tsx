@@ -14,6 +14,7 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/compare", label: "Compare", icon: "compare" },
   { href: "/lookup", label: "Batch lookup", icon: "gift" },
   { href: "/docs", label: "API docs", icon: "code" },
+  { href: "/account", label: "API key", icon: "at" },
 ];
 
 export function WorkspaceShell({ children, username, signOutAction, syntheticPreview = false }: { children: React.ReactNode; username: string; signOutAction: () => Promise<void>; syntheticPreview?: boolean }) {
@@ -44,7 +45,7 @@ export function WorkspaceShell({ children, username, signOutAction, syntheticPre
         </nav>
         <div className="topbar-actions">
           <ThemeToggle label="Toggle theme" />
-          <span className="user-avatar" title={username} aria-label={`Signed in as ${username}`}>{username.slice(0, 2).toUpperCase()}</span>
+          <Link href="/account" prefetch={false} className="user-avatar" title={`${username}: account and API keys`} aria-label={`Signed in as ${username}. Account and API keys`}>{username.slice(0, 2).toUpperCase()}</Link>
           <form action={signOutAction}><button className="icon-button" aria-label="Sign out" title="Sign out"><Icon name="logout" width="17" /></button></form>
         </div>
       </div>

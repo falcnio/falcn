@@ -3023,3 +3023,14 @@ See the [decision records](decisions/0001-foundation.md).
   returned 200 against the production gateway (run with the operator key, not
   through a signed-in browser). Smoke and browser checks passed. Not deployed.
 - The "Known issue" note was removed; this fix releases with the docs page.
+
+## API keys and per-account limits — 2026-12-31
+
+- Reread FR-19, NFR-10 and §§2, 6.3 for the gift data request; review and
+  stages in `docs/gift-data-api-review.md`.
+- Migration `014_api_keys` (hash only, GitHub account id), account page, public
+  `/api/v1` that accepts only user keys, limits per account (2/s, burst 10,
+  5,000 units a day, 30 live lookups an hour) and 20 units/s across all user
+  keys. Account routes accept only the server key.
+- Go and contract API tests, typecheck, build and smoke passed. The database
+  key-store test runs in CI. Not deployed.

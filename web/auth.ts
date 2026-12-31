@@ -37,7 +37,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       return token;
     },
     session({ session, token }) {
-      return { expires: session.expires, user: { name: token.name } };
+      // id is the public GitHub account number; API keys belong to it.
+      return { expires: session.expires, user: { name: token.name, id: token.sub } };
     },
   },
 });

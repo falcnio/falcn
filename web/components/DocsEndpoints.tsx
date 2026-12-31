@@ -4,7 +4,7 @@ import { useState } from "react";
 import CopyButton from "@/components/CopyButton";
 import type { Access, Endpoint, Group, Row } from "@/lib/docs";
 
-export const accessLabels: Record<Access, string> = { open: "Open to all", site: "Signed-in website", key: "Needs a key" };
+export const accessLabels: Record<Access, string> = { open: "No key needed", site: "Key or browser", key: "Needs a key", web: "Website only" };
 
 export function Code({ text, label }: { text: string; label: string }) {
   return (

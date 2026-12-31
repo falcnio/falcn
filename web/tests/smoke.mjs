@@ -30,6 +30,8 @@ let failCursor = false;
 let child;
 let output = "";
 let authenticatedRequests = 0;
+const userKeyRequests = [];
+const accountOwners = [];
 
 function stop() { child?.kill(); fixture.close(); }
 const fixture = createServer(async (req, res) => {
@@ -43,6 +45,13 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname === "/__stop" && req.method === "POST") { send({ stopped: true }); setTimeout(stop, 30); return; }
   if (url.pathname === "/__fail-cursor" && req.method === "POST") { failCursor = true; send({ ready: true }); return; }
   if (url.pathname === "/poster.svg") { res.writeHead(200, { "Content-Type": "image/svg+xml" }); res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="28" fill="#cbdcff"/><rect x="55" y="75" width="90" height="80" rx="9" fill="#5575dd"/><path d="M100 75V155M55 100H145" stroke="#fff" stroke-width="8"/></svg>'); return; }
+  // A user's own key arrives only through the public address.
+  if (String(req.headers["x-api-key"] ?? "").startsWith("falcn_")) { userKeyRequests.push(req.url); send({ items: [], next_cursor: null }); return; }
+  if (url.pathname === "/v1/account/keys" && req.headers["x-api-key"] === key) {
+    accountOwners.push(req.headers["falcn-owner"]);
+    send({ keys: [{ id: "k1", name: "Fixture bot", prefix: "falcn_abcd", created_at: at }], limits: { per_second: 2, burst: 10, per_day: 5000, lookups_per_hour: 30 }, used_today: 12 });
+    return;
+  }
   if (req.headers["x-api-key"] !== key) { send({ detail: "API key required" }, 401); return; }
   authenticatedRequests++;
   const media = { status: "hotlink", poster_url: `http://127.0.0.1:${fixture.address().port}/poster.svg`, lottie_url: "", credit: "Synthetic fixture" };
@@ -164,7 +173,7 @@ try {
   assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("api.changes.tg/model/"), "hotlinked landing art");
   assert.equal(home.split('class="stage"').length - 1, 1, "one shared gift player across all scroll sections");
   assert.equal(authenticatedRequests, landingRequests, "landing has zero gateway dependencies");
-  for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers"]) {
+  for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers", "/account"]) {
     const response = await fetch(`${base}${path}`, { redirect: "manual" });
     assert.equal(response.status, 307, `anonymous ${path} requires login`);
     assert(new URL(response.headers.get("location"), base).pathname === "/login");
@@ -245,7 +254,7 @@ try {
   assert(statusPage.includes("original gift details") && statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
   const developersPage = await (await fetch(`${base}/docs`)).text();
-  assert(developersPage.includes("/v1/items:search") && developersPage.includes("no public API key yet") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
+  assert(developersPage.includes("/v1/items:search") && developersPage.includes("Make a key") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
   const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
   assert(lookupPage.includes("FixtureBloom-1") && lookupPage.includes("Nope-9"), "lookup page (batchGet found/missing)");
   const comparePage = await (await authenticatedFetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();
@@ -253,6 +262,19 @@ try {
   const usernameDetail = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
   assert(usernameDetail.includes("collectible username card"), "username card colours");
+  const accountPage = await (await authenticatedFetch(`${base}/account`)).text();
+  assert(accountPage.includes("Fixture bot") && accountPage.includes("falcn_abcd") && accountPage.includes("Create key"), "account page");
+  assert.deepEqual([...new Set(accountOwners)], ["github:123"], "the owner comes from the session");
+  const publicCall = (path, headers) => fetch(`${base}/api/v1/${path}`, { headers });
+  const userKey = "falcn_" + "a".repeat(43);
+  assert.equal((await publicCall("items?limit=1")).status, 401, "public API needs a key");
+  assert.equal((await publicCall("items?limit=1", { "X-API-Key": key })).status, 401, "the server key is refused from outside");
+  assert.equal((await publicCall("account/keys", { "X-API-Key": userKey })).status, 404, "account routes are not public");
+  assert.equal(userKeyRequests.length, 0);
+  const allowed = await publicCall("items?limit=1", { "X-API-Key": userKey });
+  assert.equal(allowed.status, 200);
+  assert.equal(allowed.headers.get("access-control-allow-origin"), "*");
+  assert.deepEqual(userKeyRequests, ["/v1/items?limit=1"]);
   const unowned = await (await authenticatedFetch(`${base}/usernames?state=unowned&q=freesample`)).text();
   assert(unowned.includes("@freesample") && unowned.includes("228 GRAM") && unowned.includes("Taken") && unowned.includes("Unavailable"), "not owned search");
   const unownedDetail = await (await authenticatedFetch(`${base}/usernames/freesample`)).text();

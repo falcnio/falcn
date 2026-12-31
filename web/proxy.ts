@@ -26,5 +26,5 @@ export function proxy(request: NextRequest, event: NextFetchEvent) {
 }
 
 export const config = {
-  matcher: ["/login", "/collections/:path*", "/items/:path*", "/search/:path*", "/lookup/:path*", "/compare/:path*", "/usernames/:path*", "/numbers/:path*", "/developers/:path*"],
+  matcher: ["/login", "/collections/:path*", "/items/:path*", "/search/:path*", "/lookup/:path*", "/compare/:path*", "/usernames/:path*", "/numbers/:path*", "/developers/:path*", "/account/:path*"],
 };

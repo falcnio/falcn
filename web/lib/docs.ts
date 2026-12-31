@@ -3,7 +3,10 @@
 // replies on 2026-12-31. Update it when a route or its limits change. Keep the
 // words plain and the sentences short.
 
-export type Access = "open" | "site" | "key";
+/** The public address. Keys are made on the website's account page. */
+export const API_BASE = "https://lochin.trqsh.uz/api";
+
+export type Access = "open" | "site" | "key" | "web";
 export type Row = [name: string, meaning: string];
 export type Endpoint = {
   method: "GET" | "POST";
@@ -191,7 +194,7 @@ export const groups: Group[] = [
         body: `{ "slugs": ["SakuraFlower-5"] }`,
       },
       {
-        method: "POST", path: "/v1/items:refreshTelegram", access: "site", title: "Check Telegram now",
+        method: "POST", path: "/v1/items:refreshTelegram", access: "web", title: "Check Telegram now",
         summary: "Looks at Telegram's resale page this moment.",
         params: [["collection", "Required."], ["limit", "Required. 1–50."], ["model, pattern, backdrop", "Optional lists, up to 32 names each."]],
         returns: [["items", "Gifts with their Telegram price."], ["observed_at", "When Telegram was asked."], ["has_more", "There are more pages we did not read."]],
@@ -398,9 +401,10 @@ export const never = [
 
 export const errors: [code: string, means: string, todo: string][] = [
   ["400", "Something in your request is wrong.", "Read the detail text and fix it."],
-  ["401", "You are not signed in, or the key is missing.", "Sign in again."],
+  ["401", "Your key is missing or wrong.", "Check the X-API-Key header, or make a new key."],
+  ["403", "Your key may not use this address.", "Use it on the website instead."],
   ["404", "We do not have it. It may still exist.", "Check the spelling and capital letters."],
-  ["429", "Too many requests.", "Wait the seconds in Retry-After."],
+  ["429", "Too fast, or today's quota is used up.", "Wait the seconds in Retry-After."],
   ["503", "We could not read the data just now.", "Try again in a few seconds."],
 ];
 

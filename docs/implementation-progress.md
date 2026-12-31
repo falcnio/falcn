@@ -2940,4 +2940,20 @@ See the [decision records](decisions/0001-foundation.md).
   nft.fragment.com (rights unconfirmed).
 - Live data: 17,697 usernames and 260 numbers carry a sale price; no auction
   records. Typecheck, build, smoke and a browser check with sample records
-  passed. Not deployed.
+  passed. Released as falcnio/falcn#59, deployed `b036261` 2026-12-31. Live
+  gateway: name lists 0.00-0.06 s; `state=for_sale` 1.6-2.7 s. Signed-in pages
+  not checked visually.
+
+## Username card colour corrected — 2026-12-31
+
+- The hashCode-mod-19 rule released in #59 was wrong (it gave Light Olive for
+  a name whose Telegram card is Indigo Dye). Telegram-Android shows the
+  colour of the name's Fragment picture, or a server-sent backdrop, and
+  cycles colours when it has neither.
+- Fragment's colour is SHA-256(name), first four bytes little endian, mod 20:
+  fitted on 40 published pictures, then matched 36 unseen ones with no
+  mismatch. Checked against one Telegram card (the owner's: colour and owner
+  address match). The other 19 colour-to-backdrop pairings are by name and
+  similarity; 20 Fragment colours map onto 19 backdrops.
+- Card, signs, "Telegram username" label and the `EQ…` owner layout follow the
+  owner's screenshot. "Purchased" and "Bought for" are omitted: not collected.

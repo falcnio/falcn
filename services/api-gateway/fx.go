@@ -51,7 +51,7 @@ type FxResponse struct {
 
 // FxSource returns the latest FX tick per requested currency as of now:
 // at most one tick per currency, the newest observed_at at or before
-// now+fxFutureSkew, for the currencies in fx_ticks (GRAM, STARS) or,
+// now+fxFutureSkew, for the currencies in fx_ticks (GRAM, STARS, USDT) or,
 // when currencies is empty, every currency present. Implementations
 // must return no fabricated rate: an absent tick is simply omitted.
 // This is distinct from money.FxSource (the feed-side aggregator
@@ -82,7 +82,7 @@ func (s *Server) fx(w http.ResponseWriter, r *http.Request) {
 	}
 	currencies, valid := parseFxCurrencies(values)
 	if !valid {
-		s.problem(w, 400, "VALIDATION_FAILED", "Invalid currency filter: use a comma-separated or repeated list of at most 16 of GRAM, STARS (TON is an alias for GRAM).")
+		s.problem(w, 400, "VALIDATION_FAILED", "Invalid currency filter: use a comma-separated or repeated list of at most 16 of GRAM, STARS, USDT (TON is an alias for GRAM).")
 		return
 	}
 	// One read instant bounds both the source query and the stale /
@@ -105,7 +105,7 @@ func (s *Server) fx(w http.ResponseWriter, r *http.Request) {
 
 // parseFxCurrencies parses the repeatable/comma-separated ?currency=
 // parameter. Absent means "all currencies present" (nil slice).
-// Present values are canonicalized through money.ParseCurrency
+// Present values are canonicalized through money.ParseFxCurrency
 // (case-insensitive; TON becomes GRAM) and de-duplicated; unknown
 // currencies, empty tokens, USD (which needs no FX tick -- it converts
 // to itself, see money.NewFxRate), and more than fxMaxCurrencies raw
@@ -128,7 +128,7 @@ func parseFxCurrencies(values url.Values) (currencies []money.Currency, valid bo
 			if token == "" {
 				return nil, false
 			}
-			currency, err := money.ParseCurrency(token)
+			currency, err := money.ParseFxCurrency(token)
 			if err != nil || currency == money.USD {
 				return nil, false
 			}

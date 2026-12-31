@@ -126,6 +126,7 @@ func TestFxHandlerCurrencyParamParsing(t *testing.T) {
 		{"/v1/fx?currency=GRAM,STARS", []money.Currency{money.Gram, money.Stars}},
 		{"/v1/fx?currency=GRAM&currency=stars", []money.Currency{money.Gram, money.Stars}},
 		{"/v1/fx?currency=TON", []money.Currency{money.Gram}},
+		{"/v1/fx?currency=GRAM,usdt", []money.Currency{money.Gram, money.USDT}},
 		{"/v1/fx?currency=GRAM,GRAM", []money.Currency{money.Gram}},
 		{"/v1/fx?currency=%20GRAM%20,%20STARS%20", []money.Currency{money.Gram, money.Stars}},
 	}
@@ -271,6 +272,7 @@ func TestDBFxSourceLatestPerCurrency(t *testing.T) {
 		{"GRAM", "2000000", now.Add(-10 * time.Second)},
 		{"GRAM", "3000000", now.Add(10 * time.Minute)}, // future beyond skew: excluded
 		{"STARS", "5000", now.Add(-10 * time.Minute)},
+		{"USDT", "998835", now},
 	}
 	for _, seed := range seeds {
 		if _, err := db.ExecContext(ctx, `
@@ -287,7 +289,7 @@ func TestDBFxSourceLatestPerCurrency(t *testing.T) {
 	for _, rate := range rates {
 		byCurrency[rate.Currency] = rate
 	}
-	if len(rates) != 2 || byCurrency[money.Gram].UsdMicroPerMajorUnit != "2000000" ||
+	if len(rates) != 3 || byCurrency[money.USDT].UsdMicroPerMajorUnit != "998835" || byCurrency[money.Gram].UsdMicroPerMajorUnit != "2000000" ||
 		!byCurrency[money.Gram].ObservedAt.Equal(now.Add(-10*time.Second)) ||
 		byCurrency[money.Stars].UsdMicroPerMajorUnit != "5000" {
 		t.Fatalf("latest ticks=%+v", rates)

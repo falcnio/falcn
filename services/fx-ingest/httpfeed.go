@@ -184,11 +184,20 @@ func (s *HTTPFeedSource) client() *http.Client {
 }
 
 func (s *HTTPFeedSource) Fetch(ctx context.Context) ([]Tick, error) {
+	data, _, err := s.read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTickArray(data)
+}
+
+// Share request limits and redirect policy with the spot adapter.
+func (s *HTTPFeedSource) read(ctx context.Context) ([]byte, http.Header, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, s.url, nil)
 	if err != nil {
-		return nil, fmt.Errorf("%w: cannot build request", ErrFeedConfig)
+		return nil, nil, fmt.Errorf("%w: cannot build request", ErrFeedConfig)
 	}
 	req.Header.Set("Accept", "application/json")
 	if s.cfg.AuthHeader != "" {
@@ -196,29 +205,25 @@ func (s *HTTPFeedSource) Fetch(ctx context.Context) ([]Tick, error) {
 	}
 	resp, err := s.client().Do(req)
 	if err != nil {
-		return nil, classifyFetchError(err)
+		return nil, nil, classifyFetchError(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 && resp.StatusCode < 400 {
 		drainLimited(resp.Body, s.cfg.MaxBytes)
-		return nil, fmt.Errorf("%w: status %d", ErrFeedRedirect, resp.StatusCode)
+		return nil, nil, fmt.Errorf("%w: status %d", ErrFeedRedirect, resp.StatusCode)
 	}
 	if resp.StatusCode != http.StatusOK {
 		drainLimited(resp.Body, s.cfg.MaxBytes)
-		return nil, fmt.Errorf("%w: status %d", ErrFeedStatus, resp.StatusCode)
+		return nil, resp.Header, fmt.Errorf("%w: status %d", ErrFeedStatus, resp.StatusCode)
 	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, s.cfg.MaxBytes+1))
 	if err != nil {
-		return nil, classifyFetchError(err)
+		return nil, nil, classifyFetchError(err)
 	}
 	if int64(len(data)) > s.cfg.MaxBytes {
-		return nil, fmt.Errorf("%w: over %d bytes", ErrFeedTooLarge, s.cfg.MaxBytes)
+		return nil, nil, fmt.Errorf("%w: over %d bytes", ErrFeedTooLarge, s.cfg.MaxBytes)
 	}
-	ticks, err := ParseTickArray(data)
-	if err != nil {
-		return nil, err
-	}
-	return ticks, nil
+	return data, resp.Header, nil
 }
 
 func drainLimited(body io.Reader, limit int64) {

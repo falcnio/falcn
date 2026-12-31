@@ -155,4 +155,16 @@ BEGIN
     RAISE EXCEPTION 'rejected append consumed a sequence number';
   END IF;
 END $$;
+-- FX accepts USDT without expanding native listing currencies.
+INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source)
+VALUES ('USDT', 998835, now(), 'fx-constraint-test');
+DO $$
+BEGIN
+  BEGIN
+    INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source)
+    VALUES ('USD', 1000000, now(), 'fx-constraint-test');
+    RAISE EXCEPTION 'USD self-conversion tick accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
 ROLLBACK;

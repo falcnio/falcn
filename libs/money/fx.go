@@ -15,7 +15,7 @@ import (
 // missing data is never fabricated into a USD value (AGENTS.md).
 //
 // Rate semantics: UsdMicroPerMajorUnit is integer USD micro-dollars
-// (10^-6 USD) per ONE MAJOR unit of the rate currency (1 GRAM or 1 STARS),
+// (10^-6 USD) per ONE MAJOR unit of the rate currency (1 GRAM, 1 STARS or 1 USDT),
 // not per minor unit. Conversion divides by 10^scale(currency), with the
 // provisional scales of section 7.3 (GRAM 9 nano decimals, STARS 0):
 //
@@ -59,7 +59,7 @@ type FxRate struct {
 // NUMERIC(38,0) domain); zero, negative, fractional or padded forms are
 // rejected rather than normalized by guessing.
 func NewFxRate(currency, usdMicroPerMajorUnit string, observedAt time.Time, source string) (FxRate, error) {
-	c, err := ParseCurrency(currency)
+	c, err := ParseFxCurrency(currency)
 	if err != nil {
 		return FxRate{}, err
 	}
@@ -76,6 +76,16 @@ func NewFxRate(currency, usdMicroPerMajorUnit string, observedAt time.Time, sour
 		return FxRate{}, ErrFxRate
 	}
 	return FxRate{Currency: c, UsdMicroPerMajorUnit: usdMicroPerMajorUnit, ObservedAt: observedAt, Source: source}, nil
+}
+
+// USDT can be quoted in USD without accepting it as a native listing price.
+const USDT Currency = "USDT"
+
+func ParseFxCurrency(value string) (Currency, error) {
+	if strings.EqualFold(value, string(USDT)) {
+		return USDT, nil
+	}
+	return ParseCurrency(value)
 }
 
 func canonicalPositiveDigits(s string) bool {
@@ -133,6 +143,20 @@ func ConvertToUsdMicro(amount Amount, rate FxRate, asOf time.Time) (Amount, bool
 	}
 	numerator := new(big.Int).Mul(minor, perMajor)
 	denominator := new(big.Int).Exp(big.NewInt(10), big.NewInt(int64(scale)), nil)
+	text := roundHalfEven(numerator, denominator).String()
+	if len(text) > 38 {
+		return Amount{}, false
+	}
+	return Amount{currency: USD, minor: text}, true
+}
+
+// MicroDollars rounds a positive, exact USD quote once, after any cross-rate multiplication.
+func MicroDollars(usd *big.Rat) string {
+	numerator := new(big.Int).Mul(usd.Num(), big.NewInt(1_000_000))
+	return roundHalfEven(numerator, usd.Denom()).String()
+}
+
+func roundHalfEven(numerator, denominator *big.Int) *big.Int {
 	quotient, remainder := new(big.Int), new(big.Int)
 	quotient.QuoRem(numerator, denominator, remainder)
 	// Round half to even on the exact remainder: compare 2*r with d.
@@ -145,11 +169,7 @@ func ConvertToUsdMicro(amount Amount, rate FxRate, asOf time.Time) (Amount, bool
 			quotient.Add(quotient, big.NewInt(1))
 		}
 	}
-	text := quotient.String()
-	if len(text) > 38 {
-		return Amount{}, false
-	}
-	return Amount{currency: USD, minor: text}, true
+	return quotient
 }
 
 // FxSource is the feed-side contract for a live FX aggregator (plan 6.7:

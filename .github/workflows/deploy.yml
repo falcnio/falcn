@@ -19,6 +19,10 @@ name: Deploy production
 on:
   workflow_dispatch:
     inputs:
+      deploy_fx:
+        description: "Apply migrations and switch the live FX worker"
+        type: boolean
+        default: false
       deploy_gateway:
         description: "Build and switch the gateway container"
         type: boolean
@@ -47,6 +51,7 @@ jobs:
       DEPLOY_SERVER_ROOT: ${{ vars.DEPLOY_SERVER_ROOT || '/home/ubuntu/falcn' }}
       DEPLOY_WEB: ${{ inputs.deploy_web }}
       DEPLOY_GATEWAY: ${{ inputs.deploy_gateway }}
+      DEPLOY_FX: ${{ inputs.deploy_fx }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
 
@@ -62,8 +67,8 @@ jobs:
             echo "::error::Missing deployment configuration:$missing. See ops/deploy/README.md."
             exit 1
           fi
-          if [ "$DEPLOY_WEB" != "true" ] && [ "$DEPLOY_GATEWAY" != "true" ]; then
-            echo "::error::Nothing selected to deploy (both inputs false)."
+          if [ "$DEPLOY_WEB" != "true" ] && [ "$DEPLOY_GATEWAY" != "true" ] && [ "$DEPLOY_FX" != "true" ]; then
+            echo "::error::Nothing selected to deploy."
             exit 1
           fi
           echo "target=$DEPLOY_USER@$DEPLOY_HOST root=$DEPLOY_SERVER_ROOT web=$DEPLOY_WEB gateway=$DEPLOY_GATEWAY"
@@ -111,6 +116,10 @@ jobs:
         if: env.REMOTE_ARCH == 'x86_64'
         run: |
           images=()
+          if [ "$DEPLOY_FX" = "true" ]; then
+            docker build --platform linux/amd64 --progress=plain --target fx-ingest -t "falcn-fx:$TAG" .
+            images+=("falcn-fx:$TAG")
+          fi
           if [ "$DEPLOY_GATEWAY" = "true" ]; then
             echo "Building falcn-gateway:$TAG on runner..."
             docker build --platform linux/amd64 --progress=plain --target gateway -t "falcn-gateway:$TAG" .
@@ -177,7 +186,7 @@ jobs:
             -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
-            "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} WEB_AUTH_ENV=${REMOTE_WEB_AUTH_ENV:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
+            "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} WEB_AUTH_ENV=${REMOTE_WEB_AUTH_ENV:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY DEPLOY_FX=$DEPLOY_FX PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
             < ops/deploy/remote-deploy.sh
 
       - name: Verify public site
@@ -199,6 +208,7 @@ jobs:
             echo "- Tag: \`$TAG\`"
             echo "- SHA: \`$GITHUB_SHA\`"
             echo "- Gateway deployed: \`$DEPLOY_GATEWAY\`"
+            echo "- FX worker deployed: \`$DEPLOY_FX\`"
             echo "- Web deployed: \`$DEPLOY_WEB\`"
             echo "- Target: \`$DEPLOY_USER@$DEPLOY_HOST\` (\`$DEPLOY_SERVER_ROOT\`)"
           } >> "$GITHUB_STEP_SUMMARY"

@@ -172,19 +172,21 @@ func (r *Runner) Run(ctx context.Context, interval time.Duration) error {
 	}
 	r.warnSingleSourceOnce()
 	interval = NormalizeInterval(interval)
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
+	// Do not issue catch-up requests after a slow exchange response.
 	for {
+		started := time.Now()
 		if _, err := r.RunOnce(ctx); err != nil {
 			if ctx.Err() != nil {
 				return nil
 			}
 			r.log().Warn("fx-ingest cycle failed", "error_kind", ErrorKind(err))
 		}
+		timer := time.NewTimer(interval - time.Since(started))
 		select {
 		case <-ctx.Done():
+			timer.Stop()
 			return nil
-		case <-ticker.C:
+		case <-timer.C:
 		}
 	}
 }

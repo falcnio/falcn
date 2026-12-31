@@ -3175,3 +3175,23 @@ stored) and with TonAPI.
   Typecheck, build, smoke, Go vet, Go tests and Linux race tests passed.
   The HTTP contract suite passed 311 tests with one POSIX-only skip on
   Windows. Local change only.
+
+## GRAM and USDT reference rates — 2026-12-31
+
+- Reread §§6.7, 6.11, 7.3, 11.3, 13.1 and 19.5. The production host
+  returned three successful responses per venue for Binance GRAM/USDT
+  and Kraken TON/USD plus USDT/USD. The short sample took about one
+  second per Binance request and under 120 ms per Kraken request.
+- The opt-in spot worker polls at 1.1 s intervals, using observed book
+  midpoints and rounding exact USD values once to microdollars. GRAM
+  uses the existing lower median and 1% disagreement guard on Kraken's
+  direct USD price and the Binance cross converted with Kraken USDT/USD.
+  The paths share the USDT leg. USDT is a single Kraken observation.
+  This is a reference price. Long-term availability, redistribution
+  rights and the two-second freshness target remain unverified.
+- Migration 016 adds USDT only to FX. Updated OpenAPI, API docs, generated
+  types and Status. Tests cover missing, crossed, delayed and throttled
+  books, disagreement and precision. Applied all 16 migrations to a new
+  database in lochin-testing. Rollback checks passed with zero ticks
+  remaining. The test container health probe timed out, but PostgreSQL
+  accepted queries. Stopped the test container after the check.

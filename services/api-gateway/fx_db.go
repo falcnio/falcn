@@ -13,7 +13,7 @@ import (
 )
 
 // DBFxSource reads latest ticks from fx_ticks (migration 006). The
-// table's CHECK bounds currencies to GRAM/STARS; USD has no tick by
+// table's CHECK bounds currencies to GRAM/STARS/USDT; USD has no tick by
 // definition (money.NewFxRate) and is rejected here too.
 type DBFxSource struct {
 	db *sql.DB
@@ -85,7 +85,7 @@ func (s *DBFxSource) LatestTicks(ctx context.Context, currencies []money.Currenc
 
 // fxCurrencyNames canonicalizes and bounds a currency filter for the
 // SQL ANY() predicate: at most fxMaxCurrencies entries, de-duplicated,
-// GRAM/STARS only (TON canonicalizes to GRAM via money.ParseCurrency).
+// GRAM/STARS/USDT (TON canonicalizes to GRAM via money.ParseFxCurrency).
 func fxCurrencyNames(currencies []money.Currency) ([]string, error) {
 	if len(currencies) > fxMaxCurrencies {
 		return nil, fmt.Errorf("at most %d currencies per request", fxMaxCurrencies)
@@ -93,7 +93,7 @@ func fxCurrencyNames(currencies []money.Currency) ([]string, error) {
 	seen := make(map[money.Currency]bool, len(currencies))
 	names := []string{}
 	for _, currency := range currencies {
-		canonical, err := money.ParseCurrency(string(currency))
+		canonical, err := money.ParseFxCurrency(string(currency))
 		if err != nil {
 			return nil, err
 		}

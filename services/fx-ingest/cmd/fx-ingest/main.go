@@ -8,8 +8,9 @@
 //	-loop    cycles every -interval (default 1s, plan cadence; clamped
 //	         to >=1s) until SIGINT/SIGTERM
 //
-// Sources (no provider is approved yet, so none is hardcoded):
+// Sources:
 //
+//	-source=spot  public Binance and Kraken spot order books
 //	-source=file  JSON-lines replay file from -file or FX_FEED_FILE
 //	-source=http  tick-array endpoints from FX_FEED_URLS (comma
 //	              separated; >=2 required in median mode). URLs and
@@ -58,7 +59,7 @@ func run(logger *slog.Logger, stdout io.Writer, getenv func(string) string, args
 	once := flags.Bool("once", false, "run one cycle and exit (default)")
 	loop := flags.Bool("loop", false, "run cycles until SIGINT/SIGTERM")
 	interval := flags.Duration("interval", fxingest.DefaultInterval, "loop interval (clamped to >=1s)")
-	sourceKind := flags.String("source", "", "file | http (default: file if -file/FX_FEED_FILE set, else http if FX_FEED_URLS set)")
+	sourceKind := flags.String("source", "", "file | http | spot (default: file if -file/FX_FEED_FILE set, else http if FX_FEED_URLS set)")
 	filePath := flags.String("file", getenv(fxingest.EnvFeedFile), "JSON-lines tick file (file source; default FX_FEED_FILE)")
 	minSources := flags.Int("min-sources", fxingest.DefaultMinSources, "distinct sources required per tick")
 	allowSingle := flags.Bool("allow-single-source", false, "explicit single-source mode: write ticks from one feed (warned loudly)")
@@ -117,6 +118,18 @@ func run(logger *slog.Logger, stdout io.Writer, getenv func(string) string, args
 
 	var source fxingest.FeedSource
 	switch kind {
+	case "spot":
+		if effectiveMin != 2 || *filePath != "" {
+			logger.Error("spot requires two GRAM observations and no replay file")
+			return exitUsage
+		}
+		feed, err := fxingest.NewSpotSource(fxingest.HTTPFeedConfig{Timeout: *httpTimeout, MaxBytes: *httpMaxBytes})
+		if err != nil {
+			logger.Error("invalid spot configuration", "error_kind", fxingest.ErrorKind(err))
+			return exitUsage
+		}
+		aggCfg.DirectUSDT = true
+		source = feed
 	case "file":
 		feed, err := fxingest.NewFileFeedSource(*filePath)
 		if err != nil {

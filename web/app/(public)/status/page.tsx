@@ -9,6 +9,10 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "System status" };
 
 const t = getDictionary("en");
+const sources: Record<string, string> = {
+  "kraken-usdtusd": "Kraken · USDT/USD",
+  "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd": "Binance and Kraken · USD reference",
+};
 const clock = new Intl.DateTimeFormat("en-GB", {
   day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
   second: "2-digit", timeZone: "UTC", timeZoneName: "short",
@@ -123,7 +127,7 @@ export default async function StatusPage() {
           <dl className={styles.rows}>
             {fx.data.ticks.map((tick) => (
               <div key={tick.currency}>
-                <dt>1 {tick.currency} <span className="hint">{tick.source} · <Timestamp value={tick.observed_at} /></span></dt>
+                <dt>1 {tick.currency} <span className="hint">{sources[tick.source] ?? tick.source} · <Timestamp value={tick.observed_at} /></span></dt>
                 <dd>
                   {formatUsdMicro(tick.usd_micro_per_major_unit)} USD
                   <State label={tick.usd_stale ? t.freshnessStale : t.freshnessFresh} tone={tick.usd_stale ? "warning" : "good"} />

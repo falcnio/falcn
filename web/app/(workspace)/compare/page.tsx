@@ -7,6 +7,7 @@ import {
 } from "@/lib/api";
 import { formatDateTime, formatMoney, formatPermille, lowestByCurrency } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
+import { collectionName } from "@/lib/names";
 
 export const metadata = { title: "Compare gifts" };
 
@@ -102,7 +103,7 @@ export default async function ComparePage({
                     </Link>
                   </h2>
                   <p className="hint mt-0.5">
-                    {item.collection?.title || item.collection?.id || "—"} · #{item.num}
+                    {item.collection ? collectionName(item.collection) : "—"} · #{item.num}
                   </p>
                   <dl className="detail-grid mt-4" style={{ gridTemplateColumns: "max-content 1fr" }}>
                     <dt>{t.attributesModel}</dt>

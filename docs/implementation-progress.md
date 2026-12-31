@@ -2913,3 +2913,12 @@ See the [decision records](decisions/0001-foundation.md).
   (rights unconfirmed, as for other gift art), backdrop dots from our own
   observed colors, most common first. Typecheck, build, smoke and a browser
   check with sample records passed. Not deployed.
+
+## Untitled collections — 2026-12-31
+
+- 42 of 152 collections have no stored title and none is in the event log. 17
+  have gifts; the site now names them by splitting the observed slug prefix
+  (display only, all 17 matched an outside name list). 25 have neither a title
+  nor gifts and are hidden from the gallery and search filter.
+- The projector ignored a title arriving after a row already existed; fixed,
+  with a database test (runs in CI). Not deployed.

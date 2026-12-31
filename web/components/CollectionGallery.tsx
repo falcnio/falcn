@@ -6,13 +6,14 @@ import { useSearchParams } from "next/navigation";
 import type { CollectionCard, CollectionGrid } from "@/lib/api";
 import { Icon } from "./Icons";
 import { OriginalGiftArt } from "./GiftAnimation";
+import { collectionName, isNamed } from "@/lib/names";
 
 const formatCount = new Intl.NumberFormat("en-US");
 const count = (value: number | null) => value === null ? "—" : formatCount.format(value);
 const searchKey = (value: string) => value.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 function CollectionTile({ card, name, index }: { card: CollectionCard; name: string; index: number }) {
-  const initials = name === card.id ? "" : name.split(/\s+/).slice(0, 2).map(word => word[0]).join("");
+  const initials = name.split(/\s+/).slice(0, 2).map(word => word[0]).join("");
   const stars = card.original && formatCount.format(BigInt(card.original.stars));
   const stats = [["Models", card.models], ["Patterns", card.patterns], ["Backdrops", card.backdrops]] as const;
   return (
@@ -57,8 +58,8 @@ export default function CollectionGallery({ grid, listed, initialQuery }: {
   // the small in-memory catalog, without restarting any media requests.
   const entries = useMemo(() => {
     const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
-    return grid.collections.map(card => {
-      const name = card.title || card.slug_prefix?.replace(/([a-z])([A-Z])/g, "$1 $2") || card.id;
+    return grid.collections.filter(isNamed).map(card => {
+      const name = collectionName(card);
       return { card, name, search: [name, card.slug_prefix, card.gift_id, card.id].map(v => searchKey(v ?? "")) };
     }).sort((a, b) => collator.compare(a.name, b.name) || a.card.gift_id.localeCompare(b.card.gift_id));
   }, [grid.collections]);

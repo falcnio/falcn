@@ -7,6 +7,7 @@ import { PageSkeleton } from "@/components/Skeleton";
 import { getCollection, getCollectionAttributes, getItems, itemsQuery, collectionFilters, collectionPageSize } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
+import { collectionName } from "@/lib/names";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const readCollection = cache(getCollection);
@@ -14,7 +15,7 @@ const readCollection = cache(getCollection);
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const collection = await readCollection(id);
-  return { title: collection.ok ? collection.data.title || collection.data.id : id };
+  return { title: collection.ok ? collectionName(collection.data) : id };
 }
 
 async function CollectionHeader({ id, result }: { id: string; result: ReturnType<typeof getCollection> }) {
@@ -22,7 +23,7 @@ async function CollectionHeader({ id, result }: { id: string; result: ReturnType
   const collection = await result;
   if (!collection.ok && collection.status === 404) notFound();
   if (!collection.ok) return <div className="mt-4"><h1 className="text-2xl mb-4">{id}</h1><DataState status={collection.status} /></div>;
-  const title = collection.data.title || collection.data.id;
+  const title = collectionName(collection.data);
   const { issued, total, listed_count, floors, gift_id } = collection.data;
   const stats = [
     ...floors.map((f) => ({ label: `Lowest price · ${f.price.currency === "STARS" ? "Stars" : f.price.currency}`, value: formatMoney(f.price), accent: true })),

@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import type { CollectionAttributes, CollectionGrid } from "@/lib/api";
 import Dropdown from "./Dropdown";
 import TraitPicker, { traitOptions } from "./TraitPicker";
+import { collectionName, isNamed } from "@/lib/names";
 
 export type FilterValues = {
   collection: string;
@@ -77,7 +78,7 @@ export default function SearchFilters({ initial, attributes, collectionTitle }: 
     const controller = new AbortController();
     fetch("/backend/v1/collections:grid", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(17_000)]) })
       .then(r => (r.ok ? (r.json() as Promise<CollectionGrid>) : null))
-      .then(data => { if (data) setCollections([...data.collections].sort((a, b) => (a.title || a.id).localeCompare(b.title || b.id))); })
+      .then(data => { if (data) setCollections(data.collections.filter(isNamed).sort((a, b) => collectionName(a).localeCompare(collectionName(b)))); })
       .catch(() => { /* The current choice stays selectable. */ });
     return () => controller.abort();
   }, []);
@@ -111,7 +112,7 @@ export default function SearchFilters({ initial, attributes, collectionTitle }: 
             options={[
               { value: "", label: "All collections" },
               ...(values.collection && !collections.some(c => c.id === values.collection) ? [{ value: values.collection, label: values.collection }] : []),
-              ...collections.map(c => ({ value: c.id, label: c.title || c.id })),
+              ...collections.map(c => ({ value: c.id, label: collectionName(c) })),
             ]} />
         </div>
         <Segmented name="listed" label="Sale status" value={values.listed} onSelect={listed => set({ listed })}

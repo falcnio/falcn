@@ -23,9 +23,21 @@ async function CollectionHeader({ id, result }: { id: string; result: ReturnType
   if (!collection.ok && collection.status === 404) notFound();
   if (!collection.ok) return <div className="mt-4"><h1 className="text-2xl mb-4">{id}</h1><DataState status={collection.status} /></div>;
   const title = collection.data.title || collection.data.id;
-  return <header className="fade-up mt-5"><div className="flex flex-wrap items-center gap-3"><span className="tile-initial" aria-hidden>{title.replace(/[^A-Za-z0-9]/g, "").slice(0, 2).toUpperCase() || "•"}</span><h1 className="text-3xl font-semibold tracking-tight">{title}</h1>{collection.data.slug_prefix ? <span className="chip mono">{collection.data.slug_prefix}</span> : null}</div>
-    <div className="stat-row">{[{ label: t.issued, value: collection.data.issued }, { label: "Total supply", value: collection.data.total }, { label: t.sampledListings, value: collection.data.listed_count }].map(({ label, value }) => <div className="stat-tile" key={label}><div className="stat-value">{value === null ? "—" : value.toLocaleString("en-US")}</div><div className="stat-label">{label}</div></div>)}{collection.data.floors.length ? <div className="stat-tile"><div className="stat-value" style={{ fontSize: "1rem" }}>{collection.data.floors.map((f) => formatMoney(f.price)).join(" · ")}</div><div className="stat-label">{t.observedFloor}</div></div> : null}</div>
-    {collection.data.issued === null ? <p className="hint mt-3">Issued supply has not been reported for this collection. Coverage is unavailable until that denominator is known.</p> : null}
+  const { issued, total, listed_count, floors, gift_id } = collection.data;
+  const stats = [
+    ...floors.map((f) => ({ label: `Lowest price · ${f.price.currency === "STARS" ? "Stars" : f.price.currency}`, value: formatMoney(f.price), accent: true })),
+    { label: t.sampledListings, value: listed_count?.toLocaleString("en-US") ?? "—", accent: false },
+    { label: t.issued, value: issued?.toLocaleString("en-US") ?? "—", accent: false },
+    { label: "Total supply", value: total?.toLocaleString("en-US") ?? "—", accent: false },
+  ];
+  return <header className="collection-hero fade-up">
+    <div className="collection-title">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`https://api.changes.tg/original/${encodeURIComponent(gift_id)}.png`} alt="" width={88} height={88} />
+      <div><h1>{title}</h1>{collection.data.slug_prefix ? <span className="chip mono">{collection.data.slug_prefix}</span> : null}</div>
+    </div>
+    <dl className="hero-stats">{stats.map(({ label, value, accent }) => <div key={label} data-accent={accent}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    {issued === null ? <p className="hint">Issued supply has not been reported for this collection. Coverage is unavailable until that denominator is known.</p> : null}
   </header>;
 }
 
@@ -54,11 +66,11 @@ export default async function CollectionPage({ params, searchParams }: { params:
   const queryBase = itemsQuery(id, filters, collectionPageSize);
   return <div><link rel="preconnect" href="https://nft.fragment.com" crossOrigin="anonymous" /><Link href="/collections" className="breadcrumb">← {t.collections}</Link>
     <Suspense fallback={<div className="skeleton skeleton-title mt-5" />}><CollectionHeader id={id} result={collection} /></Suspense>
-    <div className="mt-8 grid gap-6 lg:grid-cols-[230px_1fr]">
-      <aside aria-label={t.filters} className="space-y-6 self-start">
+    <div className="collection-layout">
+      <aside aria-label={t.filters} className="search-filters">
         <Suspense fallback={<div className="skeleton skeleton-row" />}><Sidebar base={base} result={attributes} /></Suspense>
       </aside>
-      <section aria-label={t.items}>
+      <section aria-label={t.items} className="search-results">
         <Suspense fallback={<PageSkeleton />}><Grid id={id} query={queryBase} result={items} /></Suspense>
       </section>
     </div>

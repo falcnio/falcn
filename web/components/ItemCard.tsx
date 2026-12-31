@@ -82,11 +82,13 @@ export default function ItemCard({ item, media, compareLabels, index = 0 }: Prop
             {item.pattern} · {item.backdrop}
           </span>
           {item.offers?.map(offer => (
-            <span key={offer.market} className="gift-sub">
-              {offer.market} · {formatMoney(offer.price)}
-              {offer.price_2 ? ` · ${formatMoney(offer.price_2)}` : ""}
-              {offer.is_stale ? " · Stale" : ""}
-              <time className="block" dateTime={offer.observed_at}>{offer.observed_at.slice(0, 19).replace("T", " ")} UTC</time>
+            <span key={offer.market} className="gift-offer">
+              <strong>{formatMoney(offer.price)}</strong>
+              {offer.price_2 ? <span>{formatMoney(offer.price_2)}</span> : null}
+              <small>
+                {offer.market} · {offer.is_stale ? "Stale · " : ""}
+                <time dateTime={offer.observed_at}>{offer.observed_at.slice(5, 16).replace("-", "/").replace("T", " ")} UTC</time>
+              </small>
             </span>
           ))}
         </div>

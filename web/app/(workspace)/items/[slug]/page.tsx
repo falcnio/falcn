@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import AddressLine from "@/components/AddressLine";
 import DataState from "@/components/DataState";
 import MediaViewer from "@/components/MediaViewer";
 import {
@@ -11,6 +12,7 @@ import {
 } from "@/lib/api";
 import { formatAgeMs, formatDateTime, formatMoney, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
+import { friendlyAddress } from "@/lib/ton";
 
 export const revalidate = 60;
 
@@ -81,130 +83,95 @@ export default async function ItemPage({
     { label: t.attributesBackdrop, detail: item.attributes.backdrop },
   ];
   const activeFlags = [
-    item.flags?.on_chain ? "on-chain" : null,
-    item.flags?.hosted ? "hosted" : null,
-    item.flags?.crafted ? "crafted" : null,
-    item.flags?.burned ? "burned" : null,
-    item.flags?.has_theme ? "has-theme" : null,
+    item.flags?.hosted ? "Hosted" : null,
+    item.flags?.crafted ? "Crafted" : null,
+    item.flags?.burned ? "Burned" : null,
+    item.flags?.has_theme ? "Has theme" : null,
   ].filter((f): f is string => Boolean(f));
+  const states: Record<string, string> = { on_chain: "On the TON blockchain", in_telegram: "In Telegram" };
+  const nftAddress = friendlyAddress(item.nft_address);
+  const ownerAddress = friendlyAddress(item.owner?.wallet, false) ?? item.owner?.wallet;
+  const listings = item.listings ?? [];
 
   return (
     <div>
       {item.collection ? (
-        <Link
-          href={`/collections/${encodeURIComponent(item.collection.id)}`}
-          className="breadcrumb fade-up"
-        >
+        <Link href={`/collections/${encodeURIComponent(item.collection.id)}`} className="breadcrumb fade-up">
           ← {item.collection.title || item.collection.id}
         </Link>
       ) : null}
-      <div className="fade-up mt-2 flex flex-wrap items-center gap-3" style={{ "--i": 1 } as React.CSSProperties}>
-        <h1 className="text-3xl font-extrabold tracking-tight break-all">{item.slug}</h1>
-        <FreshnessBadge freshness={item.freshness} />
-        {item.is_stale ? <span className="fresh-badge fresh-stale">{t.stale}</span> : null}
-      </div>
-      {item.collection?.slug_prefix ? (
-        <p className="hint mt-1">
-          #{item.num} · {item.collection.slug_prefix}
-        </p>
-      ) : null}
 
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[380px_1fr]">
-        <div className="fade-up lg:sticky lg:top-24" style={{ "--i": 2 } as React.CSSProperties}>
+      <div className="item-layout">
+        <div className="item-art fade-up" style={{ "--i": 1 } as React.CSSProperties}>
           <Suspense fallback={<div className="skeleton aspect-square rounded-xl" />}><ItemMediaPanel item={item} /></Suspense>
         </div>
 
-        <div className="space-y-6">
-          <section className="card fade-up text-sm" aria-label={t.item} style={{ "--i": 2 } as React.CSSProperties}>
-            <dl className="detail-grid">
-              <dt>{t.state}</dt>
-              <dd>
-                <span className="chip">{item.state ?? "—"}</span>
-              </dd>
-              <dt>{t.owner}</dt>
-              <dd>
-                {item.owner?.kind === "hidden" ? t.notDisclosed : item.owner?.kind ?? "—"}
-                {item.owner?.wallet ? (
-                  <span className="mono ml-2 break-all">{item.owner.wallet}</span>
-                ) : null}
-              </dd>
-              <dt>{t.nftAddress}</dt>
-              <dd className="mono break-all">{item.nft_address ?? "—"}</dd>
-              <dt>{t.lastChecked}</dt>
-              <dd>{formatDateTime(item.checked_at) ?? "—"}</dd>
-              <dt>{t.updated}</dt>
-              <dd>{formatDateTime(item.updated_at) ?? "—"}</dd>
-            </dl>
-            {activeFlags.length ? (
-              <p className="mt-3 flex flex-wrap gap-2">
-                {activeFlags.map((f) => (
-                  <span key={f} className="chip">
-                    {f}
-                  </span>
-                ))}
-              </p>
-            ) : null}
-            {item.offer_min_stars ? (
-              <p className="mt-3 font-semibold">Offer min: {item.offer_min_stars} STARS</p>
-            ) : null}
+        <div className="item-info">
+          <header className="fade-up" style={{ "--i": 1 } as React.CSSProperties}>
+            <h1 className="text-3xl font-extrabold tracking-tight break-all">{item.collection?.title ?? item.slug} <span className="item-number">#{item.num}</span></h1>
+            <p className="item-tags">
+              <span className="chip mono">{item.slug}</span>
+              {item.state ? <span className="chip">{states[item.state] ?? item.state}</span> : null}
+              {activeFlags.map((flag) => <span key={flag} className="chip">{flag}</span>)}
+              <FreshnessBadge freshness={item.freshness} />
+            </p>
+          </header>
+
+          <section className="price-panel fade-up" aria-label={t.listings} style={{ "--i": 2 } as React.CSSProperties}>
+            {listings.length ? listings.map((l, i) => (
+              <div key={`${l.market}-${i}`} className="price-row">
+                <div>
+                  <p className="price-label">For sale on <span className="capitalize">{l.market}</span></p>
+                  <p className="price-value">{formatMoney(l.price)}</p>
+                </div>
+                <div className="price-meta">
+                  <FreshnessBadge freshness={l.freshness} />
+                  {l.is_stale && l.freshness?.state !== "stale" ? <span className="fresh-badge fresh-stale">{t.stale}</span> : null}
+                  <span>Listed {formatDateTime(l.listed_at) ?? formatDateTime(l.price_changed_at) ?? "—"}</span>
+                </div>
+              </div>
+            )) : <p className="price-label">{t.noListings}</p>}
+            {item.offer_min_stars ? <p className="price-label">Offers from {item.offer_min_stars} STARS</p> : null}
           </section>
 
-          <section className="card fade-up" aria-label={t.attributes} style={{ "--i": 3 } as React.CSSProperties}>
-            <h2 className="font-bold">{t.attributes}</h2>
-            <dl className="mt-3 space-y-4 text-sm">
+          <section className="fade-up" aria-label={t.attributes} style={{ "--i": 3 } as React.CSSProperties}>
+            <dl className="trait-cards">
               {attrs.map(({ label, detail }) => (
-                <div key={label}>
-                  <div className="flex flex-wrap items-baseline gap-x-3">
-                    <dt className="w-20 opacity-70 font-semibold">{label}</dt>
-                    <dd className="font-semibold">{detail.name}</dd>
-                    <dd className="opacity-75">
-                      {detail.rarity?.tier ?? formatPermille(detail.rarity?.permille) ?? "—"}
+                <div key={label} className="trait-card">
+                  <dt>{label}</dt>
+                  <dd className="trait-name">{detail.name}</dd>
+                  <dd className="trait-rarity">{detail.rarity?.tier ?? formatPermille(detail.rarity?.permille) ?? "—"}</dd>
+                  {detail.colors ? (
+                    <dd className="trait-swatches">
+                      {Object.entries(detail.colors).filter(([, v]) => isHexColor(v)).map(([name, v]) => (
+                        <span key={name} title={`${name} ${v}`} style={{ backgroundColor: v }} />
+                      ))}
                     </dd>
-                    {detail.colors
-                      ? Object.entries(detail.colors)
-                          .filter(([, v]) => isHexColor(v))
-                          .map(([name, v]) => (
-                            <span
-                              key={name}
-                              title={`${name} ${v}`}
-                              className="inline-block h-4 w-4 rounded-full border border-current/30"
-                              style={{ backgroundColor: v }}
-                            />
-                          ))
-                        : null}
-                  </div>
+                  ) : null}
                   {typeof detail.rarity?.permille === "number" ? (
-                    <div className="rarity-bar ml-24" aria-hidden>
-                      <div
-                        className="rarity-fill"
-                        style={{ width: `${Math.max(0, Math.min(100, detail.rarity.permille / 10))}%` }}
-                      />
-                    </div>
+                    <dd className="rarity-bar" aria-hidden>
+                      <div className="rarity-fill" style={{ width: `${Math.max(0, Math.min(100, detail.rarity.permille / 10))}%` }} />
+                    </dd>
                   ) : null}
                 </div>
               ))}
             </dl>
           </section>
 
-          <section className="card fade-up" aria-label={t.listings} style={{ "--i": 4 } as React.CSSProperties}>
-            <h2 className="font-bold">{t.listings}</h2>
-            {item.listings && item.listings.length ? (
-              <ul className="mt-3 space-y-2 text-sm">
-                {item.listings.map((l, i) => (
-                  <li key={`${l.market}-${i}`} className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <span className="font-semibold">{l.market}</span>
-                    <span className="mono font-medium">{formatMoney(l.price)}</span>
-                    <span className="opacity-60">
-                      {formatDateTime(l.listed_at) ?? formatDateTime(l.price_changed_at) ?? ""}
-                    </span>
-                    <FreshnessBadge freshness={l.freshness} />
-                    {l.is_stale ? <span className="fresh-badge fresh-stale">{t.stale}</span> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm opacity-80">{t.noListings}</p>
-            )}
+          <section className="card fade-up text-sm" aria-label={t.item} style={{ "--i": 4 } as React.CSSProperties}>
+            <h2 className="font-bold mb-3">Details</h2>
+            <dl className="detail-grid">
+              <dt>{t.owner}</dt>
+              <dd>
+                {ownerAddress ? <AddressLine address={ownerAddress} /> : item.owner?.kind === "hidden" ? t.notDisclosed : item.owner?.kind ?? "—"}
+              </dd>
+              <dt>{t.nftAddress}</dt>
+              <dd>{nftAddress ? <AddressLine address={nftAddress} /> : <span className="mono break-all">{item.nft_address ?? "—"}</span>}</dd>
+              <dt>{t.lastChecked}</dt>
+              <dd>{formatDateTime(item.checked_at) ?? "—"}</dd>
+              <dt>{t.updated}</dt>
+              <dd>{formatDateTime(item.updated_at) ?? "—"}</dd>
+            </dl>
           </section>
 
           <Suspense fallback={<section className="card"><h2 className="font-semibold">Recorded activity</h2><div className="skeleton skeleton-row mt-4" /></section>}><ItemHistory slug={slug} historyCursor={historyCursor} /></Suspense>

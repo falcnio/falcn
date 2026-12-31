@@ -2,13 +2,15 @@ import type { components } from "./api-types";
 
 export type Money = components["schemas"]["Money"];
 
-// API amounts are exact major-unit decimal strings. Group only the whole
-// part; preserve the fractional digits without floating-point conversion.
+// API amounts are exact major-unit decimal strings. Group only the whole part
+// and drop trailing fraction zeros ("75000.000000000" read as millions); no
+// floating-point conversion, so the value is unchanged.
 export function formatMoney(money: Money): string {
   const negative = money.amount.startsWith("-");
   const [whole, fraction] = (negative ? money.amount.slice(1) : money.amount).split(".");
   const digits = groupWhole(negative ? whole : whole);
-  return `${negative ? "-" : ""}${digits}${fraction === undefined ? "" : `.${fraction}`} ${money.currency}`;
+  const decimals = fraction?.replace(/0+$/, "");
+  return `${negative ? "-" : ""}${digits}${decimals ? `.${decimals}` : ""} ${money.currency}`;
 }
 
 function groupWhole(whole: string): string {

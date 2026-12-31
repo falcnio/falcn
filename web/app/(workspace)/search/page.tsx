@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import SearchFilters, { type FilterValues, type TraitKind, type TraitOption } from "@/components/SearchFilters";
+import SearchFilters, { type FilterValues } from "@/components/SearchFilters";
 import ItemGrid from "@/components/ItemGrid";
 import DataState from "@/components/DataState";
 import { PageSkeleton } from "@/components/Skeleton";
 import {
+  getCollection,
   getCollectionAttributes,
   getCollectionGrid,
   parseListParam,
@@ -76,20 +77,15 @@ function toggleValue(list: string[], value: string): string[] {
 
 // Trait choices come from the chosen collection, read on the server.
 async function Filters({ values }: { values: FilterValues }) {
-  let traits: Record<TraitKind, TraitOption[]> | null = null;
+  let traits = null;
+  let title = "";
   if (values.collection && !values.collection.includes(",")) {
-    const result = await getCollectionAttributes(values.collection);
-    if (result.ok) {
-      const found: Record<TraitKind, TraitOption[]> = { model: [], pattern: [], backdrop: [] };
-      for (const attribute of result.data.attributes) {
-        const kind = attribute.kind as TraitKind;
-        found[kind]?.push({ name: attribute.name, count: attribute.item_count });
-      }
-      for (const list of Object.values(found)) list.sort((a, b) => a.name.localeCompare(b.name));
-      traits = found;
-    }
+    const [result, collection] = await Promise.all([getCollectionAttributes(values.collection), getCollection(values.collection)]);
+    // traitOptions lives in a client module, so shape on the client.
+    if (result.ok) traits = result.data.attributes;
+    if (collection.ok) title = collection.data.title ?? "";
   }
-  return <SearchFilters initial={values} traits={traits} />;
+  return <SearchFilters initial={values} attributes={traits} collectionTitle={title} />;
 }
 
 // Each chosen value is a link that removes just that value.

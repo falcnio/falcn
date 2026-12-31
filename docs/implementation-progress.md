@@ -2900,3 +2900,16 @@ See the [decision records](decisions/0001-foundation.md).
 - Go tests, 301 contract tests (pinned libraries), web typecheck, build and
   smoke passed; browser check with sample records. Database tests await CI.
   Not deployed.
+- Released 2026-12-31: falcnio/falcn#54 merged (CI passed), 920,544 listings
+  backfilled in batches (none missing), indexes built `CONCURRENTLY`, deployed
+  `4c01039` (run 52898746964), migrations 012 and 013 recorded. Gateway timings:
+  STARS price descending 40 ms (was 9.3-13.6 s); BDayCandle-3 history 200 with
+  7 events in 0.25 s (was timing out). Signed-in pages not checked visually.
+
+## Trait filters with artwork — 2026-12-31
+
+- Collection and search pages share `components/TraitPicker.tsx`: checkboxes,
+  model and pattern artwork hotlinked from api.changes.tg by collection title
+  (rights unconfirmed, as for other gift art), backdrop dots from our own
+  observed colors, most common first. Typecheck, build, smoke and a browser
+  check with sample records passed. Not deployed.

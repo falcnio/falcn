@@ -3,11 +3,10 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import type { CollectionGrid } from "@/lib/api";
+import type { CollectionAttributes, CollectionGrid } from "@/lib/api";
 import Dropdown from "./Dropdown";
+import TraitPicker, { traitOptions } from "./TraitPicker";
 
-export type TraitKind = "model" | "pattern" | "backdrop";
-export type TraitOption = { name: string; count: number };
 export type FilterValues = {
   collection: string;
   listed: string;
@@ -22,7 +21,6 @@ export type FilterValues = {
   market: string[];
 };
 
-const traitLabels: Record<TraitKind, string> = { model: "Model", pattern: "Pattern", backdrop: "Backdrop" };
 const markets = [["telegram", "Telegram"], ["getgems", "Getgems"], ["fragment", "Fragment"]] as const;
 const sorts = [
   [":", "Default order"], ["num:asc", "Number: low to high"], ["num:desc", "Number: high to low"],
@@ -59,38 +57,14 @@ function Segmented({ name, label, value, options, onSelect }: {
   );
 }
 
-function TraitPicker({ kind, options, selected, onChange }: {
-  kind: TraitKind; options: TraitOption[]; selected: string[]; onChange: (next: string[]) => void;
-}) {
-  const [term, setTerm] = useState("");
-  const shown = options.filter(option => option.name.toLowerCase().includes(term.toLowerCase()));
-  return (
-    <details className="trait-picker">
-      <summary>{traitLabels[kind]}<span>{selected.length ? selected.length + " selected" : "Any"}</span></summary>
-      {options.length > 8 && <input type="search" className="text-input" value={term} onChange={e => setTerm(e.target.value)}
-        onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }}
-        placeholder={"Find a " + traitLabels[kind].toLowerCase()} aria-label={"Find a " + traitLabels[kind].toLowerCase()} />}
-      <div className="trait-options">
-        {shown.map(option => (
-          <label key={option.name}>
-            <input type="checkbox" name={kind} value={option.name} checked={selected.includes(option.name)}
-              onChange={e => onChange(e.target.checked ? [...selected, option.name] : selected.filter(n => n !== option.name))} />
-            <span>{option.name}</span>
-            <small>{option.count.toLocaleString("en-US")}</small>
-          </label>
-        ))}
-        {!shown.length && <p className="hint">No matches</p>}
-      </div>
-    </details>
-  );
-}
-
 // Every choice applies at once and lives in the URL. Without JavaScript the
 // same form submits normally.
-export default function SearchFilters({ initial, traits }: {
+export default function SearchFilters({ initial, attributes, collectionTitle }: {
   initial: FilterValues;
-  traits: Record<TraitKind, TraitOption[]> | null;
+  collectionTitle: string;
+  attributes: CollectionAttributes["attributes"] | null;
 }) {
+  const traits = attributes && traitOptions(attributes);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [values, setValues] = useState(initial);
@@ -146,7 +120,7 @@ export default function SearchFilters({ initial, traits }: {
           options={[["", "All"], ["STARS", "Stars"], ["GRAM", "GRAM"]]} />
 
         {(["model", "pattern", "backdrop"] as const).map(kind => traits && sameCollection
-          ? <TraitPicker key={kind} kind={kind} options={traits[kind]} selected={values[kind]} onChange={next => set({ [kind]: next })} />
+          ? <TraitPicker key={initial.collection + kind} kind={kind} collection={collectionTitle} options={traits[kind]} selected={values[kind]} onChange={next => set({ [kind]: next })} />
           : values[kind].map(name => <input key={kind + name} type="hidden" name={kind} value={name} />))}
         {!traits && <p className="hint">{values.collection ? "Trait choices are unavailable right now." : "Choose a collection to filter by model, pattern and backdrop."}</p>}
 

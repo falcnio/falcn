@@ -41,8 +41,9 @@ async function CollectionHeader({ id, result }: { id: string; result: ReturnType
   </header>;
 }
 
-async function Sidebar({base, result}: {base: string; result: ReturnType<typeof getCollectionAttributes>}) {
-  return <CollectionFilters base={base} result={await result} />;
+async function Sidebar({base, result, collection}: {base: string; result: ReturnType<typeof getCollectionAttributes>; collection: ReturnType<typeof getCollection>}) {
+  const found = await collection;
+  return <CollectionFilters base={base} title={found.ok ? found.data.title ?? "" : ""} result={await result} />;
 }
 
 async function Grid({id, query, result}: {id: string; query: string; result: ReturnType<typeof getItems>}) {
@@ -68,7 +69,7 @@ export default async function CollectionPage({ params, searchParams }: { params:
     <Suspense fallback={<div className="skeleton skeleton-title mt-5" />}><CollectionHeader id={id} result={collection} /></Suspense>
     <div className="collection-layout">
       <aside aria-label={t.filters} className="search-filters">
-        <Suspense fallback={<div className="skeleton skeleton-row" />}><Sidebar base={base} result={attributes} /></Suspense>
+        <Suspense fallback={<div className="skeleton skeleton-row" />}><Sidebar base={base} result={attributes} collection={collection} /></Suspense>
       </aside>
       <section aria-label={t.items} className="search-results">
         <Suspense fallback={<PageSkeleton />}><Grid id={id} query={queryBase} result={items} /></Suspense>

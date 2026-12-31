@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import ItemGrid from "@/components/ItemGrid";
 import DataState from "@/components/DataState";
+import TraitPicker, { traitOptions } from "@/components/TraitPicker";
 import { PageSkeleton } from "@/components/Skeleton";
 import { itemsQuery, collectionPageSize, collectionFilters, type ApiResult, type CollectionAttributes, type ItemPage, type TelegramPage } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -15,19 +16,16 @@ function navigate(event: MouseEvent<HTMLAnchorElement>) {
   window.history.pushState(null, "", event.currentTarget.href);
 }
 
-export function CollectionFilters({ base, result }: { base: string; result: ApiResult<CollectionAttributes> }) {
+export function CollectionFilters({ base, title, result }: { base: string; title: string; result: ApiResult<CollectionAttributes> }) {
   const t = getDictionary("en");
   const params = useSearchParams();
   const filters = collectionFilters(params);
   const [open, setOpen] = useState(false);
-  const [terms, setTerms] = useState<Record<string, string>>({});
-  function toggle(kind: "model" | "pattern" | "backdrop", name: string) {
+  function choose(kind: "model" | "pattern" | "backdrop", selected: string[]) {
     const next = new URLSearchParams(params);
-    const values = filters[kind];
-    const selected = values.includes(name) ? values.filter(v => v !== name) : [...values, name];
     if (selected.length) next.set(kind, selected.join(","));
     else next.delete(kind);
-    return next.size ? `${base}?${next}` : base;
+    window.history.pushState(null, "", next.size ? `${base}?${next}` : base);
   }
   function scope(telegram: boolean) {
     const next = new URLSearchParams(params);
@@ -58,22 +56,9 @@ export function CollectionFilters({ base, result }: { base: string; result: ApiR
       </div>
       {!result.ok ? <p className="hint">Attribute options couldn’t be loaded.</p> :
         (["model", "pattern", "backdrop"] as const).map(kind => {
-          const values = result.data.attributes.filter(a => a.kind === kind);
-          if (!values.length) return null;
-          const label = { model: t.attributesModel, pattern: t.attributesPattern, backdrop: t.attributesBackdrop }[kind];
-          const needle = (terms[kind] ?? "").toLowerCase();
-          return <details key={kind} className="trait-picker" open={kind === "model" || filters[kind].length > 0}>
-            <summary>{label}<span>{filters[kind].length ? `${filters[kind].length} selected` : values.length}</span></summary>
-            {values.length > 8 && <input type="search" className="text-input" aria-label={`Find a ${label.toLowerCase()}`} placeholder={`Find a ${label.toLowerCase()}`}
-              value={terms[kind] ?? ""} onChange={event => setTerms({ ...terms, [kind]: event.target.value })} />}
-            <div className="trait-options">{values.filter(a => a.name.toLowerCase().includes(needle)).map(a => {
-              const selected = filters[kind].includes(a.name);
-              return <a key={a.name} href={toggle(kind, a.name)} onClick={navigate} className="trait-link" aria-current={selected ? "true" : undefined}
-                title={a.floors.length ? `${t.observedFloor}: ${a.floors.map(f => formatMoney(f.price)).join(" · ")}` : undefined}>
-                <span>{a.name}</span><small>{a.item_count?.toLocaleString("en-US") ?? "—"}</small>
-              </a>;
-            })}</div>
-          </details>;
+          const options = traitOptions(result.data.attributes)[kind];
+          if (!options.length) return null;
+          return <TraitPicker key={kind} kind={kind} collection={title} options={options} selected={filters[kind]} onChange={next => choose(kind, next)} />;
         })}
     </div>
   </>;

@@ -802,6 +802,21 @@
         }
       }
     },
+    "/v1/usernames:unowned": {
+      "get": {
+        "operationId": "searchUnownedUsernames",
+        "summary": "Usernames that are not NFTs, for a searched name: the name and similar ones.",
+        "description": "Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute and not stored. There is no list of every unowned username; results exist only for a search.",
+        "parameters": [{"name": "q", "in": "query", "required": true, "schema": {"type": "string", "minLength": 4, "maxLength": 33}}],
+        "responses": {
+          "200": {"description": "Names that are not NFTs.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UnownedUsernames"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/numbers": {
       "get": {
         "operationId": "listNumbers",
@@ -1691,6 +1706,21 @@
           "observed_at": {"type": "string", "format": "date-time"}
         },
         "required": ["kind", "value", "purchased_at", "price", "observed_at"]
+      },
+      "UnownedUsernames": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {"type": "string"},
+          "source": {"type": "string"},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "results": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
+            "username": {"type": "string"},
+            "status": {"type": "string", "enum": ["available", "taken", "unavailable"]},
+            "minimum_bid": {"$ref": "#/components/schemas/Money"}
+          }, "required": ["username", "status"]}}
+        },
+        "required": ["query", "results", "source", "observed_at"]
       },
       "NameDetail": {
         "type": "object",

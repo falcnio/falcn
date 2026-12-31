@@ -22,6 +22,8 @@ export type HistoryPage = components["schemas"]["HistoryPage"];
 export type NameDetail = components["schemas"]["NameDetail"];
 export type NamePage = components["schemas"]["NamePage"];
 export type NamePurchase = components["schemas"]["NamePurchase"];
+export type UnownedUsernames = components["schemas"]["UnownedUsernames"];
+export type UnownedName = UnownedUsernames["results"][number];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -207,6 +209,11 @@ export function getName(kind: "username" | "number", value: string): Promise<Api
 export function getNamePurchase(kind: "username" | "number", value: string): Promise<ApiResult<NamePurchase>> {
   const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
   return getJSON<NamePurchase>(`${path}/${encodeURIComponent(value)}/purchase`, [`purchase:${kind}:${value}`]);
+}
+
+// Names that are not NFTs exist only as answers to a search.
+export function getUnownedUsernames(q: string): Promise<ApiResult<UnownedUsernames>> {
+  return getJSON<UnownedUsernames>(`/v1/usernames:unowned?q=${encodeURIComponent(q)}`, [`unowned:${q}`]);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

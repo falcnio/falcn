@@ -2984,3 +2984,23 @@ See the [decision records](decisions/0001-foundation.md).
   background light, username card sweep and floating signs, turning sign-in
   rings. All under `prefers-reduced-motion: no-preference`. Smoke passed;
   checked in the preview. Not deployed.
+- Released 2026-12-31 as falcnio/falcn#61 (purchase rows, black and blue design,
+  motion), deployed `67c4d53`; refresh worker restarted. Live lookup for the
+  owner's username: 200 in 0.1 s, 2026-01-18, 10 GRAM, USD 7.03 (their
+  Telegram screenshot shows $7.04; cause not established). One live resale
+  check after the restart returned 200. Signed-in pages not checked visually.
+
+## Usernames that are not NFTs — 2026-12-31
+
+- Owner asked for Fragment's non-NFT usernames with their backgrounds in a
+  "Not owned" category. Fragment has no list of them; they appear only for a
+  search. New `GET /v1/usernames:unowned?q=` reads Fragment's public search
+  page once per search (no token or private interface, no crawl), keeps
+  available/taken/unavailable rows, caches 10 minutes, 20 reads a minute,
+  stores nothing. A changed page layout is an error, not "nothing found".
+  The gateway image now carries CA roots for this outbound request.
+- Card colour follows the SHA-256 rule; it matched all 8 published pictures of
+  unminted available names tried. Taken and unavailable names have no picture.
+- Go tests (parser also run on real saved pages), contract API tests, build,
+  smoke and browser check passed. Not deployed; the server's access to
+  fragment.com is untested.

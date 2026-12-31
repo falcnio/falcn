@@ -93,6 +93,9 @@ func main() {
 						}
 					}
 				}
+				if os.Getenv("LOCHIN_FRAGMENT_SEARCH") != "off" {
+					options.Fragment = gateway.NewFragmentSearch()
+				}
 				if nameSource, sourceErr := gateway.NewDBNameSource(db); sourceErr == nil {
 					options.Names = nameSource
 				}

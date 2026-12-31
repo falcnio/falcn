@@ -107,3 +107,14 @@ html { scrollbar-color:var(--border-strong) var(--bg); }
   .market-table td[data-label]:before { display:none; }
   .market-table td:nth-child(2) small { display:none; }
 }
+
+/* Names that are not NFTs */
+.status-taken { color:var(--text); font-weight:700; }
+.status-unavailable { color:var(--muted); font-weight:700; }
+.status-badge.status-taken,.status-badge.status-unavailable { background:var(--surface-hover); }
+.unowned-intro { display:grid; justify-items:center; gap:14px; padding:34px 20px; text-align:center; color:var(--muted); }
+.unowned-examples { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:8px; }
+/* Four tabs keep their words whole. */
+.market-tools .segmented { flex-wrap:nowrap; }
+.market-tools .segmented a { flex:0 0 auto; min-width:0; padding:8px 18px; white-space:nowrap; }
+@media (max-width:420px) { .market-tools .segmented a { padding:8px 11px; font-size:.78rem; } }

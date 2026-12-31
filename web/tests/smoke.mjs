@@ -112,6 +112,11 @@ const fixture = createServer(async (req, res) => {
   const fixtureName = (kind, value) => ({ kind, value, state: "for_sale", nft_address: null, owner_wallet: "EQfixturewallet", price: { currency: "GRAM", amount: "100" }, auction_ends_at: null, seq: 1, updated_at: at });
   if (url.pathname === "/v1/usernames") return send({ names: [fixtureName("username", "fixtureuser")], next_cursor: null });
   if (url.pathname === "/v1/usernames/fixtureuser/purchase") return send({ kind: "username", value: "fixtureuser", purchased_at: "2026-01-18T00:00:00Z", price: { currency: "GRAM", amount: "10.000000000" }, fiat: { currency: "USD", amount: "7.040000" }, observed_at: at });
+  if (url.pathname === "/v1/usernames:unowned") return send({ query: url.searchParams.get("q"), source: "fragment.com", observed_at: at, results: [
+    { username: url.searchParams.get("q"), status: "available", minimum_bid: { currency: "GRAM", amount: "228.000000000" } },
+    { username: "heldsample", status: "taken" }, { username: "lockedsample", status: "unavailable" },
+  ] });
+  if (url.pathname === "/v1/usernames/freesample") return send({}, 404);
   if (url.pathname.startsWith("/v1/usernames/")) return send(fixtureName("username", url.pathname.slice("/v1/usernames/".length)));
   if (url.pathname === "/v1/numbers") return send({ names: [fixtureName("number", "88800001314")], next_cursor: null });
   if (url.pathname.startsWith("/v1/numbers/")) return send(fixtureName("number", url.pathname.slice("/v1/numbers/".length)));
@@ -248,6 +253,10 @@ try {
   const usernameDetail = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
   assert(usernameDetail.includes("collectible username card"), "username card colours");
+  const unowned = await (await authenticatedFetch(`${base}/usernames?state=unowned&q=freesample`)).text();
+  assert(unowned.includes("@freesample") && unowned.includes("228 GRAM") && unowned.includes("Taken") && unowned.includes("Unavailable"), "not owned search");
+  const unownedDetail = await (await authenticatedFetch(`${base}/usernames/freesample`)).text();
+  assert(unownedDetail.includes("this name is not an NFT") && unownedDetail.includes("228 GRAM"), "not owned detail");
   assert(usernameDetail.includes("Bought for") && usernameDetail.includes("10 GRAM") && usernameDetail.includes("$7.04") && usernameDetail.includes("18 Jan 2026"), "purchase rows");
   const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");

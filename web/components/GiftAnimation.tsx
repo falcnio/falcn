@@ -6,36 +6,104 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 // Editorial model selection only. This never supplies observations to the index.
 // Model names at the time of sale: salestracker.tg/guides/most-expensive-telegram-gifts
 export const gifts = [
-  { name: "Plush Pepe", model: "Cozy Galaxy", path: "5936013938331222567/model/Cozy%20Galaxy" },
-  { name: "Durov’s Cap", model: "Artwork", path: "5915521180483191380/model/Artwork" },
-  { name: "Loot Bag", model: "Scrooge", path: "5868659926187901653/model/Scrooge" },
-  { name: "Heart Locket", model: "Turtles", path: "5868455043362980631/model/Turtles" },
-  { name: "Swiss Watch", model: "Day Trader", path: "5936043693864651359/model/Day%20Trader" },
+  {
+    name: "Plush Pepe",
+    model: "Cozy Galaxy",
+    giftId: "5936013938331222567",
+    slugPrefix: "PlushPepe",
+    path: "5936013938331222567/model/Cozy%20Galaxy",
+    accent: "#38bdf8",
+  },
+  {
+    name: "Durov’s Cap",
+    model: "Artwork",
+    giftId: "5915521180483191380",
+    slugPrefix: "DurovsCap",
+    path: "5915521180483191380/model/Artwork",
+    accent: "#60a5fa",
+  },
+  {
+    name: "Loot Bag",
+    model: "Scrooge",
+    giftId: "5868659926187901653",
+    slugPrefix: "LootBag",
+    path: "5868659926187901653/model/Scrooge",
+    accent: "#f59e0b",
+  },
+  {
+    name: "Heart Locket",
+    model: "Turtles",
+    giftId: "5868455043362980631",
+    slugPrefix: "HeartLocket",
+    path: "5868455043362980631/model/Turtles",
+    accent: "#34d399",
+  },
+  {
+    name: "Swiss Watch",
+    model: "Day Trader",
+    giftId: "5936043693864651359",
+    slugPrefix: "SwissWatch",
+    path: "5936043693864651359/model/Day%20Trader",
+    accent: "#a78bfa",
+  },
 ];
 // Our own copies of Telegram's art. Each URL takes /image, /tgs or /json.
 const source = "/api/v1/media";
-const modelURL = (path: string) => source + "/traits/" + path;
+export const modelURL = (path: string) => source + "/traits/" + path;
 // The collection's original (not yet upgraded) gift, keyed by its exact ID.
 export const originalURL = (giftId: string) => source + "/gifts/" + encodeURIComponent(giftId);
 
-export function GiftPoster({ index }: { index: number }) {
-  const [failed, setFailed] = useState(false);
-  if (failed) return <span className="gift-fallback">Preview unavailable</span>;
-  return <img alt="" fetchPriority="high" referrerPolicy="no-referrer"
-    src={modelURL(gifts[index].path) + "/image"}
-    onError={() => setFailed(true)} />;
+export function GiftPoster({ index, className }: { index: number; className?: string }) {
+  const [stage, setStage] = useState<"initial" | "retry" | "failed">("initial");
+  const image = useRef<HTMLImageElement>(null);
+  useEffect(() => {
+    setStage("initial");
+  }, [index]);
+  useEffect(() => {
+    if (stage === "initial" && image.current?.complete && !image.current.naturalWidth) {
+      setStage("retry");
+    }
+  }, [index, stage]);
+  if (stage === "failed") {
+    return (
+      <span className={className ? `gift-fallback ${className}` : "gift-fallback"}>
+        <img src="/falcn-mark.svg" alt="" width={40} height={40} className="gift-fallback-mark" />
+        <span>{gifts[index].name}</span>
+      </span>
+    );
+  }
+  const src = modelURL(gifts[index].path) + "/image" + (stage === "retry" ? "?refresh=1" : "");
+  return (
+    <img
+      ref={image}
+      className={className}
+      alt=""
+      fetchPriority="high"
+      referrerPolicy="no-referrer"
+      src={src}
+      onError={() => setStage((current) => (current === "initial" ? "retry" : "failed"))}
+    />
+  );
 }
 
 async function readSticker(url: string, signal: AbortSignal) {
-  const response = await fetch(url + "/tgs", {
-    credentials: "omit", referrerPolicy: "no-referrer", signal,
-  });
-  if (!response.ok || !response.body) throw new Error("Missing sticker");
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  const data = await new Response(stream).json();
-  if (data.w !== 512 || data.h !== 512 || !Array.isArray(data.layers) ||
-      data.assets?.some((asset: {p?: string}) => asset.p)) throw new Error("Unsupported sticker");
-  return data;
+  const load = async (cache: RequestCache) => {
+    const response = await fetch(url + "/tgs", {
+      credentials: "omit", referrerPolicy: "no-referrer", cache, signal,
+    });
+    if (!response.ok || !response.body) throw new Error("Missing sticker");
+    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+    const data = await new Response(stream).json();
+    if (data.w !== 512 || data.h !== 512 || !Array.isArray(data.layers) ||
+        data.assets?.some((asset: { p?: string }) => asset.p)) throw new Error("Unsupported sticker");
+    return data;
+  };
+  try {
+    return await load("default");
+  } catch (error) {
+    if (signal.aborted) throw error;
+    return await load("reload");
+  }
 }
 
 // Decorative previews stay as stills until a desktop mouse rests on one.
@@ -121,7 +189,11 @@ function Sticker({ url, paused, posterIndex }: { url: string; paused: boolean; p
           rendererSettings: { progressiveLoad: false, focusable: false },
         });
         player.current = anim;
-        anim.addEventListener("DOMLoaded", () => setReady(true));
+        if (host.current.querySelector("svg")) {
+          setReady(true);
+        } else {
+          anim.addEventListener("DOMLoaded", () => setReady(true));
+        }
         anim.addEventListener("error", () => setReady(false));
       })
       .catch(() => { /* Leave the poster visible when playback is unsupported or offline. */ })

@@ -2,6 +2,7 @@
 // synthetic preview open for a browser check. No real sources or database.
 import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
+import { gzipSync } from "node:zlib";
 import { encode } from "next-auth/jwt";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
@@ -13,6 +14,85 @@ const at = "2026-12-12T12:00:00Z";
 const port = Number(process.env.MVP_SMOKE_PORT ?? 3100);
 const base = `http://127.0.0.1:${port}`;
 const keep = process.argv.includes("--serve");
+const mediaUpstream = (process.env.LOCHIN_MEDIA_UPSTREAM ?? "https://lochin.trqsh.uz/api").replace(/\/$/, "");
+let smokeDone = false;
+const mediaCache = new Map();
+
+function fallbackPalette(pathname) {
+  if (pathname.includes("5936013938331222567")) return { hex: "#38bdf8", rgb: [0.22, 0.74, 0.97, 1], label: "Plush Pepe" };
+  if (pathname.includes("5915521180483191380")) return { hex: "#60a5fa", rgb: [0.38, 0.65, 0.98, 1], label: "Durov's Cap" };
+  if (pathname.includes("5868659926187901653")) return { hex: "#f59e0b", rgb: [0.96, 0.62, 0.04, 1], label: "Loot Bag" };
+  if (pathname.includes("5868455043362980631")) return { hex: "#34d399", rgb: [0.2, 0.83, 0.6, 1], label: "Heart Locket" };
+  if (pathname.includes("5936043693864651359")) return { hex: "#a78bfa", rgb: [0.65, 0.55, 0.98, 1], label: "Swiss Watch" };
+  return { hex: "#2ea6ff", rgb: [0.18, 0.65, 1, 1], label: "Falcn Gift" };
+}
+
+function fallbackStickerTgs(pathname) {
+  const { rgb } = fallbackPalette(pathname);
+  const anim = {
+    v: "5.7.4", fr: 60, ip: 0, op: 120, w: 512, h: 512, nm: "falcn-preview-gift", ddd: 0, assets: [],
+    layers: [
+      {
+        ddd: 0, ind: 1, ty: 4, nm: "gift-box", sr: 1, ip: 0, op: 120, st: 0, bm: 0,
+        ks: {
+          o: { a: 0, k: 100 },
+          r: { a: 1, k: [{ t: 0, s: [-4], e: [4] }, { t: 60, s: [4], e: [-4] }, { t: 120, s: [-4] }] },
+          p: { a: 1, k: [{ t: 0, s: [256, 276, 0], e: [256, 252, 0] }, { t: 60, s: [256, 252, 0], e: [256, 276, 0] }, { t: 120, s: [256, 276, 0] }] },
+          a: { a: 0, k: [0, 0, 0] },
+          s: { a: 1, k: [{ t: 0, s: [96, 96, 100], e: [104, 104, 100] }, { t: 60, s: [104, 104, 100], e: [96, 96, 100] }, { t: 120, s: [96, 96, 100] }] },
+        },
+        shapes: [
+          { ty: "rc", d: 1, s: { a: 0, k: [220, 190] }, p: { a: 0, k: [0, 25] }, r: { a: 0, k: 28 }, nm: "box" },
+          { ty: "fl", c: { a: 0, k: rgb }, o: { a: 0, k: 100 }, r: 1, nm: "box-fill" },
+          { ty: "rc", d: 1, s: { a: 0, k: [248, 54] }, p: { a: 0, k: [0, -76] }, r: { a: 0, k: 16 }, nm: "lid" },
+          { ty: "fl", c: { a: 0, k: [1, 1, 1, 1] }, o: { a: 0, k: 24 }, r: 1, nm: "lid-sheen" },
+          { ty: "rc", d: 1, s: { a: 0, k: [34, 240] }, p: { a: 0, k: [0, 10] }, r: { a: 0, k: 8 }, nm: "ribbon-v" },
+          { ty: "fl", c: { a: 0, k: [0.96, 0.98, 1, 1] }, o: { a: 0, k: 92 }, r: 1, nm: "ribbon-fill" },
+        ],
+      },
+      {
+        ddd: 0, ind: 2, ty: 4, nm: "orbit-halo", sr: 1, ip: 0, op: 120, st: 0, bm: 0,
+        ks: {
+          o: { a: 1, k: [{ t: 0, s: [35], e: [75] }, { t: 60, s: [75], e: [35] }, { t: 120, s: [35] }] },
+          r: { a: 1, k: [{ t: 0, s: [0], e: [360] }, { t: 120, s: [360] }] },
+          p: { a: 0, k: [256, 256, 0] }, a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] },
+        },
+        shapes: [
+          { ty: "el", d: 1, s: { a: 0, k: [370, 370] }, p: { a: 0, k: [0, 0] }, nm: "ring" },
+          { ty: "st", c: { a: 0, k: rgb }, o: { a: 0, k: 70 }, w: { a: 0, k: 6 }, lc: 2, lj: 2, nm: "stroke" },
+        ],
+      },
+    ],
+  };
+  return gzipSync(Buffer.from(JSON.stringify(anim)));
+}
+
+function fallbackPosterSvg(pathname) {
+  const { hex } = fallbackPalette(pathname);
+  return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><defs><radialGradient id="g" cx="50%" cy="42%" r="58%"><stop offset="0%" stop-color="${hex}" stop-opacity=".42"/><stop offset="100%" stop-color="#070b14" stop-opacity="0"/></radialGradient></defs><rect width="256" height="256" rx="44" fill="url(#g)"/><rect x="64" y="102" width="128" height="106" rx="22" fill="${hex}"/><rect x="54" y="76" width="148" height="36" rx="14" fill="${hex}" opacity=".88"/><rect x="116" y="76" width="24" height="132" rx="6" fill="#f4f8ff" opacity=".92"/><path d="M128 78c-22 0-34-14-34-26s11-18 20-18c12 0 14 14 14 44Zm0 0c22 0 34-14 34-26s-11-18-20-18c-12 0-14 14-14 44Z" fill="none" stroke="#f4f8ff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+}
+
+async function resolvePreviewMedia(pathname) {
+  const cached = mediaCache.get(pathname);
+  if (cached) return cached;
+  if (mediaUpstream) {
+    try {
+      const upstream = await fetch(`${mediaUpstream}${pathname}`, { signal: AbortSignal.timeout(6000) });
+      if (upstream.ok) {
+        const type = upstream.headers.get("content-type") ?? (pathname.endsWith("/tgs") ? "application/x-tgsticker" : "image/webp");
+        const body = Buffer.from(await upstream.arrayBuffer());
+        const entry = { type, body };
+        mediaCache.set(pathname, entry);
+        return entry;
+      }
+    } catch { /* Fall back to local synthetic vector animation when offline. */ }
+  }
+  const entry = pathname.endsWith("/tgs")
+    ? { type: "application/x-tgsticker", body: fallbackStickerTgs(pathname) }
+    : { type: "image/svg+xml", body: fallbackPosterSvg(pathname) };
+  mediaCache.set(pathname, entry);
+  return entry;
+}
 const secret = randomBytes(48).toString("base64url");
 const legacyCookie = `authjs.session-token=${await encode({ token: { sub: randomUUID(), name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: 3600 })}`;
 let sessionCookie;
@@ -51,6 +131,17 @@ const fixture = createServer(async (req, res) => {
   // Art is open: no key is added for it.
   if (url.pathname.startsWith("/v1/media/") && url.pathname !== "/v1/media:resolve") {
     artRequests.push([req.url, req.headers["x-api-key"] ?? null]);
+    if (keep && smokeDone) {
+      const mediaEntry = await resolvePreviewMedia(url.pathname);
+      res.writeHead(200, { "Content-Type": mediaEntry.type, "Cache-Control": "no-cache" });
+      res.end(mediaEntry.body);
+      return;
+    }
+    if (url.pathname.endsWith("/image")) {
+      res.writeHead(200, { "Content-Type": "image/svg+xml", "Cache-Control": "no-cache" });
+      res.end(fallbackPosterSvg(url.pathname));
+      return;
+    }
     res.writeHead(200, { "Content-Type": "application/x-tgsticker", "Cache-Control": "public, max-age=86400" }); res.end("art"); return;
   }
   // A user's own key arrives only through the public address.
@@ -201,7 +292,7 @@ try {
   const home = await (await fetch(base)).text();
   const landingMs = performance.now() - started;
   assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("/api/v1/media/traits/5936013938331222567/model/") && !home.includes("api.changes.tg"), "landing art from our API");
-  assert.equal(home.split('class="stage"').length - 1, 1, "one shared gift player across all scroll sections");
+  assert(home.includes("radar-stage") && home.includes("radar-orbit") && !home.includes('class="story"'), "radar-orbit landing page");
   assert.equal(authenticatedRequests, landingRequests, "landing has zero gateway dependencies");
   for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers", "/account"]) {
     const response = await fetch(`${base}${path}`, { redirect: "manual" });
@@ -374,6 +465,7 @@ try {
   assert(authenticatedRequests > 0);
   console.log(`MEASURED: local static landing completed in ${landingMs.toFixed(1)} ms; zero gateway requests (synthetic workstation, not a production SLO)`);
   console.log("PASS: static landing, GitHub session gates, anonymous/invalid/expired-session denial, safe redirects, catalog cursors, filters, activity, exact money, keyed media, proxy bounds and workspace pages");
-  if (keep) console.log(`SYNTHETIC PREVIEW ${base} ; fixture controls ${api}`);
+  smokeDone = true;
+  if (keep) console.log(`SYNTHETIC PREVIEW ${base} ; fixture controls ${api} ; media upstream ${mediaUpstream}`);
 } catch (error) { console.error(error); console.error(output); stop(); process.exitCode = 1; }
 finally { if (!keep) stop(); }

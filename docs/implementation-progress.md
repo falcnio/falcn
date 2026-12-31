@@ -3131,5 +3131,15 @@ stored) and with TonAPI.
   the seller. `holderOf` only resolves sales TonAPI reports.
 - Held by a wallet (7,979): 7 of 7 agree with Telegram. `owner_address` can be a
   .ton or .t.me name instead of an address.
-- Not fixed yet.
+- Fixed, not released. Gifts held by the minter become `item.custody_changed`
+  (state `in_telegram`, owner hidden, no identity). For contracts TonAPI reports
+  no sale for, the sweep reads Toncenter account states in batches: with code
+  hash `TelegramSaleCodeHash` the seller and gift address come from the contract
+  data, and a mismatch leaves the owner unknown. Other contracts stay holders.
+- Go, contract, typecheck, build, smoke and throwaway-PostgreSQL tests passed.
+  Read-only trial on three live collections, 938 gifts: 396 held by Telegram,
+  258 sellers read from sale contracts, 282 wallets unchanged, 2 unknown.
+- To release: replace the projector and restart it BEFORE the new sweep runs
+  (the old one skips custody events and would lose them); deploy gateway and
+  web; replace the sweep binary and restart the sweep. No migration.
 

@@ -201,6 +201,8 @@ func validateTypedPayload(eventType string, payload json.RawMessage) error {
 		err = decodeTyped[events.ItemMintedPayload](payload)
 	case "item.owner_changed":
 		err = decodeTyped[events.OwnerChangedPayload](payload)
+	case "item.custody_changed":
+		err = decodeTyped[events.CustodyChangedPayload](payload)
 	case "listing.created":
 		err = decodeTyped[events.ListingCreatedPayload](payload)
 	case "listing.price_changed":

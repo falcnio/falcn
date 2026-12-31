@@ -29,6 +29,7 @@ function activityLabel(type: string): string {
   const labels: Record<string, string> = {
     "item.minted": "Item observed",
     "item.owner_changed": "Ownership observation",
+    "item.custody_changed": "Held in Telegram",
     "listing.created": "Listing observed",
     "listing.price_changed": "Price changed",
     "listing.removed": "Listing removed",

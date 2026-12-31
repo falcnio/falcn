@@ -263,6 +263,27 @@ func (p ItemMintedPayload) Validate() error {
 	return nil
 }
 
+// CustodyChangedPayload is the item.custody_changed payload (§7.7) for a gift
+// whose NFT is held for a Telegram profile: it has no wallet owner, and no
+// Telegram identity is carried.
+type CustodyChangedPayload struct {
+	Slug              string `json:"slug"`
+	NFTAddress        string `json:"nft_address"`
+	CollectionAddress string `json:"collection_address"`
+	Custody           string `json:"custody"`
+	Basis             string `json:"basis"`
+}
+
+func (p CustodyChangedPayload) Validate() error {
+	if _, err := ids.ParseGiftSlug(p.Slug); err != nil {
+		return ErrInvalidPayload
+	}
+	if !rawAddress(p.NFTAddress) || !rawAddress(p.CollectionAddress) || p.Custody != CustodyInTelegram || p.Basis != BasisState {
+		return ErrInvalidPayload
+	}
+	return nil
+}
+
 // BasisState marks an owner change read from the chain's current state: the
 // holder differs from what was stored, and no transaction is known.
 const BasisState = "state"

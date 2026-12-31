@@ -31,7 +31,7 @@
 // Event families this version does not project are skipped but still
 // advance the checkpoint (processed and deliberately not projected).
 // That skip is now explicit and counted in Result (Unprojected for the
-// 17 known-but-unprojected families, UnknownType for types absent from
+// 16 known-but-unprojected families, UnknownType for types absent from
 // events.KnownType) instead of silent; see
 // docs/verification/2026-12-12-phase1-projector.md for why checkpoint
 // semantics for those types are intentionally unchanged.
@@ -225,7 +225,7 @@ func (r *Result) record(res applyResult) {
 func isProjectedType(typ string) bool {
 	switch typ {
 	case "catalog.original_observed", "catalog.collection_added", "catalog.supply_changed", "item.minted",
-		"item.owner_changed", "listing.created", "listing.price_changed",
+		"item.owner_changed", "item.custody_changed", "listing.created", "listing.price_changed",
 		"listing.removed", "name.state_changed":
 		return true
 	}
@@ -262,6 +262,10 @@ func validateProjectedPayload(typ string, payload []byte) string {
 		validErr = p.Validate()
 	case "item.owner_changed":
 		var p events.OwnerChangedPayload
+		reason = unmarshal(&p)
+		validErr = p.Validate()
+	case "item.custody_changed":
+		var p events.CustodyChangedPayload
 		reason = unmarshal(&p)
 		validErr = p.Validate()
 	case "listing.created":
@@ -309,7 +313,7 @@ type eventDecision struct {
 
 // decideEvent is the pure (DB-free) pre-validation split for one sequenced
 // event: projected payloads are validated before any statement runs, the
-// 17 known-but-unprojected families and unknown types are explicit skips,
+// 16 known-but-unprojected families and unknown types are explicit skips,
 // and owner_changed carries its pending/final mode (invalid finality on
 // an owner event is quarantined, never guessed final).
 func decideEvent(typ string, payload []byte, finality string) eventDecision {
@@ -518,6 +522,8 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent, mo
 		return p.applyMinted(ctx, tx, r)
 	case "item.owner_changed":
 		return p.applyOwnerChanged(ctx, tx, r, mode)
+	case "item.custody_changed":
+		return p.applyCustodyChanged(ctx, tx, r)
 	case "listing.created":
 		return p.applyListingCreated(ctx, tx, r)
 	case "listing.price_changed":
@@ -1089,7 +1095,8 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 	switch {
 	case state:
 		// Reading the holder is not a check of the whole item, so checked_at
-		// stays. Gifts that are not on chain keep their stored owner.
+		// stays. A wallet holds it, so a gift recorded as held by Telegram is
+		// on chain again. Burned and escrowed gifts keep their state.
 		if payload.ToIsWallet != nil {
 			if _, err := tx.ExecContext(ctx, `
 				INSERT INTO wallet_labels (wallet, label, is_wallet, updated_at) VALUES ($1,$2,$3,$4)
@@ -1101,9 +1108,9 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 		res, err = tx.ExecContext(ctx, `
 			UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
 				pending_owner_kind=NULL, pending_owner_wallet=NULL, pending_owner_checked_at=NULL,
-				last_seq=$4, updated_at=$5
-			WHERE gift_id=$1 AND num=$2 AND last_seq < $4 AND state IN (2,3)`,
-			giftID, num, *payload.ToWallet, r.seq, r.eventTime)
+				state=CASE WHEN state=1 THEN 3 ELSE state END, last_seq=$4, updated_at=$5
+			WHERE gift_id=$1 AND num=$2 AND last_seq < $4 AND state IN (1,2,3) AND nft_address=$6`,
+			giftID, num, *payload.ToWallet, r.seq, r.eventTime, payload.NFTAddress)
 	case mode == ownerModePending:
 		// Pending writes ONLY pending_owner_* (plus last_seq guard
 		// bookkeeping below): current owner_wallet/owner_kind/checked_at
@@ -1123,6 +1130,35 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 			WHERE gift_id=$1 AND num=$2 AND last_seq < $4`,
 			giftID, num, *payload.ToWallet, r.seq, r.eventTime)
 	}
+	if err != nil {
+		return applyResult{}, err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return applyResult{}, err
+	}
+	if affected > 0 {
+		return applyResult{kind: outcomeApplied}, nil
+	}
+	return applyResult{kind: outcomeNoop}, nil
+}
+
+// applyCustodyChanged records that a gift's NFT is held for a Telegram
+// profile: no wallet owns it and no identity is stored.
+func (p *Projector) applyCustodyChanged(ctx context.Context, tx *sql.Tx, r pendingEvent) (applyResult, error) {
+	var payload events.CustodyChangedPayload
+	if err := json.Unmarshal(r.payload, &payload); err != nil {
+		return applyResult{}, &quarantineError{reason: reasonPayloadUnmarshal}
+	}
+	if payload.Validate() != nil {
+		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
+	}
+	res, err := tx.ExecContext(ctx, `
+		UPDATE items SET state=1, owner_kind=3, owner_wallet=NULL, owner_subject_ref=NULL,
+			pending_owner_kind=NULL, pending_owner_wallet=NULL, pending_owner_checked_at=NULL,
+			last_seq=$3, updated_at=$4
+		WHERE slug=$1 AND nft_address=$2 AND last_seq < $3 AND state IN (1,3)`,
+		payload.Slug, payload.NFTAddress, r.seq, r.eventTime)
 	if err != nil {
 		return applyResult{}, err
 	}

@@ -4,6 +4,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/falcnio/falcn/libs/normalize"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 func TestSaleToListingGetgemsAndFragment(t *testing.T) {
@@ -87,7 +90,7 @@ func TestHolderOf(t *testing.T) {
 	collection := address("c")
 
 	holder, ok := holderOf(item, collection, tonAPINFTItem{Owner: &tonAPIAccount{Address: address("2"), Name: "fixture.ton", IsWallet: true}}, now)
-	if !ok || holder.Wallet != address("2") || holder.Label == nil || *holder.Label != "fixture.ton" || !holder.IsWallet {
+	if !ok || holder.Wallet != address("2") || holder.Label == nil || *holder.Label != "fixture.ton" || holder.IsWallet == nil || !*holder.IsWallet {
 		t.Fatalf("holder=%+v ok=%v", holder, ok)
 	}
 	// On sale: the contract holds it, the seller owns it.
@@ -102,5 +105,30 @@ func TestHolderOf(t *testing.T) {
 	}
 	if _, ok := holderOf(item, collection, tonAPINFTItem{}, now); ok {
 		t.Fatal("missing owner recorded")
+	}
+}
+
+func TestSellerOfSaleContracts(t *testing.T) {
+	address := func(c string) string { return "0:" + strings.Repeat(c, 64) }
+	no, yes := false, true
+	label := "some.ton"
+	holder := normalize.Holder{NFTAddress: address("1"), Wallet: address("4"), Label: &label, IsWallet: &no}
+	if !needsContractCheck(holder, tonAPINFTItem{}) || needsContractCheck(holder, tonAPINFTItem{Sale: &tonAPISale{}}) {
+		t.Fatal("only unexplained contracts need a check")
+	}
+	wallet := holder
+	wallet.IsWallet = &yes
+	if needsContractCheck(wallet, tonAPINFTItem{}) {
+		t.Fatal("a wallet was queued as a contract")
+	}
+	// Some other contract is the holder itself.
+	if got, ok := sellerOf(holder, accountState{CodeHash: "other"}); !ok || got.Wallet != holder.Wallet {
+		t.Fatalf("other contract: %+v ok=%v", got, ok)
+	}
+	// Unknown code, or a sale contract that cannot be read, names no owner.
+	for _, account := range []accountState{{}, {CodeHash: toncenter.TelegramSaleCodeHash, DataBOC: "bad"}} {
+		if got, ok := sellerOf(holder, account); ok {
+			t.Fatalf("owner guessed: %+v", got)
+		}
 	}
 }

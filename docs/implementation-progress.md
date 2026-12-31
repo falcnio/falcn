@@ -3033,7 +3033,7 @@ See the [decision records](decisions/0001-foundation.md).
   5,000 units a day, 30 live lookups an hour) and 20 units/s across all user
   keys. Account routes accept only the server key.
 - Go and contract API tests, typecheck, build and smoke passed. The database
-  key-store test runs in CI. Not deployed.
+  key-store test runs in CI. Released below.
 
 ## batchGet freshness and second price — 2026-12-31
 
@@ -3041,12 +3041,11 @@ See the [decision records](decisions/0001-foundation.md).
   `price_2`, and item `freshness`, as `GET /v1/items/{slug}` does (plan §11.5,
   §13.3, §13.5). Both routes share one listing query and row decoder; the
   OpenAPI schema already described the fields.
-- `go vet`, `go test ./...`, `gofmt` and the contract suite passed. The new
-  `TestDBBatchGetMatchesItemFreshness` has not yet run against PostgreSQL:
-  check in CI that it passes rather than skips. Race detector not run locally.
-- The code is in local commit `8545b50` (carried on `feat/api-keys`), not
-  pushed or deployed. The compare and lookup pages still show stale prices
-  without a label.
+- `go vet`, `go test ./...`, `gofmt` and the contract suite passed. The first
+  CI run of `TestDBBatchGetMatchesItemFreshness` against PostgreSQL failed on
+  the test's own expectation (GRAM is written with nine decimals); fixed, and
+  it then passed. Released below. The compare and lookup pages still show stale
+  prices without a label.
 
 ## Own copies of gift art — 2026-12-31
 
@@ -3065,3 +3064,22 @@ See the [decision records](decisions/0001-foundation.md).
 - To turn on at release: create `/home/ubuntu/lochin-media` (0755), add
   `LOCHIN_MEDIA_DIR=/home/ubuntu/lochin-media` to the server `.env`, deploy,
   restart `falcn-telegram-refresh`. Release the website after the copy finishes.
+
+## Release of API keys, docs and gift art — 2026-12-31
+
+- falcnio/falcn#63 merged as `3a653d6`. Migration `014_api_keys` applied to
+  production; `/home/ubuntu/lochin-media` created and `LOCHIN_MEDIA_DIR` added
+  to the server `.env`; gateway deployed, worker restarted, then web deployed.
+- Live gateway: gift art list 200 with the server key and 401 without; one
+  animation, its JSON and its picture opened without a key; a made-up user key
+  401; status reports `media_mirroring`. No gateway errors in the logs.
+- Live site: `/`, `/docs`, `/login`, `/status` 200; `/account` redirects when
+  signed out; public `/api/v1` 401 without a key and with a made-up one. Signing
+  in and creating a key on the live site has not been tried.
+- Copying: all 150 listed plain gifts have an animation and a still picture.
+  Our database names 8,825 distinct model and pattern stickers, so about 17,700
+  files; measured about 0.9 files a second and 24 KB a file, so roughly 5-6
+  hours and under 0.5 GB. Not finished when this was written.
+- The home page models were still 404 after the web release because their
+  collections are late in the queue. The worker now copies those five models
+  (`FIRST_MODELS`, matching `web/components/GiftAnimation.tsx`) before the rest.

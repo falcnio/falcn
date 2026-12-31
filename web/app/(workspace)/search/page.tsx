@@ -15,6 +15,7 @@ import {
 } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
+import { collectionName } from "@/lib/names";
 
 export const metadata = { title: "Search gifts" };
 
@@ -93,7 +94,7 @@ async function ActiveFilters({ sp, query }: { sp: SP; query: SearchParams }) {
   const names = new Map<string, string>();
   if (query.collection?.length) {
     const grid = await getCollectionGrid(false);
-    if (grid.ok) for (const c of grid.data.collections) if (c.title) names.set(c.id, c.title);
+    if (grid.ok) for (const c of grid.data.collections) names.set(c.id, collectionName(c));
   }
   const chips: { label: string; href: string }[] = [];
   for (const field of ["collection", "model", "pattern", "backdrop", "market"] as const) {

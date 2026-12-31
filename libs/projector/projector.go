@@ -489,7 +489,7 @@ func (p *Projector) applyOne(ctx context.Context, tx *sql.Tx, r pendingEvent, mo
 		}
 		_, err = tx.ExecContext(ctx, `
 			INSERT INTO collections (gift_id, id, title) VALUES ($1, $2, $3)
-			ON CONFLICT (gift_id) DO NOTHING`, giftID, "gift-"+payload.GiftID, nullableString(payload.Title))
+			ON CONFLICT (gift_id) DO UPDATE SET title=COALESCE(collections.title, EXCLUDED.title)`, giftID, "gift-"+payload.GiftID, nullableString(payload.Title))
 		if err != nil {
 			return applyResult{}, err
 		}

@@ -519,3 +519,49 @@ func TestProjectorPoisonAndSlugMismatch(t *testing.T) {
 		t.Fatalf("second apply res=%+v err=%v, want zero result", res2, err)
 	}
 }
+
+// A gift can be seen before its collection's catalog entry, leaving a row
+// without a title. The later name must still be recorded.
+func TestProjectorFillsLateCollectionTitle(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const giftID = "5000000000000000991"
+	if _, err := db.ExecContext(ctx, `INSERT INTO collections (gift_id, id) VALUES ($1, $2) ON CONFLICT (gift_id) DO UPDATE SET title=NULL`, giftID, "gift-"+giftID); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	title := "Late Name"
+	event, err := normalize.CollectionAdded(sources.Collection{GiftID: giftID, Title: &title}, now.Add(-time.Minute), now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := store.Append(ctx, event, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := proj.Apply(ctx, 1000); err != nil {
+		t.Fatal(err)
+	}
+	var stored sql.NullString
+	if err := db.QueryRowContext(ctx, `SELECT title FROM collections WHERE gift_id=$1`, giftID).Scan(&stored); err != nil {
+		t.Fatal(err)
+	}
+	if stored.String != title {
+		t.Fatalf("title = %q", stored.String)
+	}
+}

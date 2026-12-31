@@ -13,6 +13,7 @@ import {
 import { formatAgeMs, formatDateTime, formatMoney, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { friendlyAddress } from "@/lib/ton";
+import { collectionName } from "@/lib/names";
 
 export const revalidate = 60;
 
@@ -97,7 +98,7 @@ export default async function ItemPage({
     <div>
       {item.collection ? (
         <Link href={`/collections/${encodeURIComponent(item.collection.id)}`} className="breadcrumb fade-up">
-          ← {item.collection.title || item.collection.id}
+          ← {collectionName(item.collection)}
         </Link>
       ) : null}
 
@@ -108,7 +109,7 @@ export default async function ItemPage({
 
         <div className="item-info">
           <header className="fade-up" style={{ "--i": 1 } as React.CSSProperties}>
-            <h1 className="text-3xl font-extrabold tracking-tight break-all">{item.collection?.title ?? item.slug} <span className="item-number">#{item.num}</span></h1>
+            <h1 className="text-3xl font-extrabold tracking-tight break-all">{item.collection ? collectionName(item.collection) : item.slug} <span className="item-number">#{item.num}</span></h1>
             <p className="item-tags">
               <span className="chip mono">{item.slug}</span>
               {item.state ? <span className="chip">{states[item.state] ?? item.state}</span> : null}

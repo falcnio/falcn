@@ -12,6 +12,10 @@ import (
 	"github.com/falcnio/falcn/libs/sources"
 )
 
+// NormalizeAddress returns the raw "workchain:hex" form of a raw or friendly
+// mainnet address.
+func NormalizeAddress(value string) (string, error) { return normalizeWireAddress(value) }
+
 // CaptureCollectionItemsPage makes exactly one bounded, no-redirect,
 // no-retry GET for one offset page of a collection's indexed items.
 // Failures are typed RequestErrors (RATE_LIMITED for 429,

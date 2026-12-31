@@ -386,12 +386,15 @@ const itemDetailFrom = `
 			c.id, c.slug_prefix, c.title, c.issued, c.total, c.ton_collection,
 			ma.name, ma.rarity_permille, ma.rarity_tier, ma.doc_id, ma.empirical_permille,
 			pa.name, pa.rarity_permille, pa.rarity_tier, pa.doc_id, pa.empirical_permille,
-			ba.name, ba.rarity_permille, ba.rarity_tier, ba.backdrop_id, ba.colors, ba.empirical_permille
+			ba.name, ba.rarity_permille, ba.rarity_tier, ba.backdrop_id, ba.colors, ba.empirical_permille,
+			wl.label, wl.is_wallet, os.completed_at
 		FROM items i
 		JOIN collections c ON c.gift_id = i.gift_id
 		JOIN attributes ma ON ma.attr_id = i.model_id
 		JOIN attributes pa ON pa.attr_id = i.pattern_id
-		JOIN attributes ba ON ba.attr_id = i.backdrop_id`
+		JOIN attributes ba ON ba.attr_id = i.backdrop_id
+		LEFT JOIN wallet_labels wl ON wl.wallet = i.owner_wallet
+		LEFT JOIN owner_sweeps os ON os.gift_id = i.gift_id`
 
 type itemScan struct {
 	detail ItemDetail
@@ -419,6 +422,9 @@ func scanItemDetailRow(scan func(...any) error) (itemScan, error) {
 	var backdropID sql.NullInt64
 	var backdropColors []byte
 	var modelEmpirical, patternEmpirical, backdropEmpirical sql.NullFloat64
+	var walletLabel sql.NullString
+	var isWallet sql.NullBool
+	var sweptAt sql.NullTime
 	err := scan(
 		&itemID, &giftID, &num, &detail.Slug, &state, &ownerKind, &ownerWallet,
 		&nftAddress, &crafted, &hasTheme, &offerMinStars, &lastSeq,
@@ -426,7 +432,8 @@ func scanItemDetailRow(scan func(...any) error) (itemScan, error) {
 		&rowID, &slugPrefix, &title, &issued, &total, &tonCollection,
 		&modelName, &modelPermille, &modelTier, &modelDoc, &modelEmpirical,
 		&patternName, &patternPermille, &patternTier, &patternDoc, &patternEmpirical,
-		&backdropName, &backdropPermille, &backdropTier, &backdropID, &backdropColors, &backdropEmpirical)
+		&backdropName, &backdropPermille, &backdropTier, &backdropID, &backdropColors, &backdropEmpirical,
+		&walletLabel, &isWallet, &sweptAt)
 	if err != nil {
 		return itemScan{}, err
 	}
@@ -443,6 +450,18 @@ func scanItemDetailRow(scan func(...any) error) (itemScan, error) {
 	if ownerKind == 2 && ownerWallet.Valid {
 		v := ownerWallet.String
 		detail.Owner.Wallet = &v
+		if walletLabel.Valid {
+			label := walletLabel.String
+			detail.Owner.Label = &label
+		}
+		if isWallet.Valid {
+			contract := !isWallet.Bool
+			detail.Owner.IsContract = &contract
+		}
+		if sweptAt.Valid {
+			checked := sweptAt.Time.UTC()
+			detail.Owner.CheckedAt = &checked
+		}
 	}
 	detail.State = stateName(state)
 	if nftAddress.Valid {
@@ -629,6 +648,7 @@ const itemsListQuery = `
 		  AND ($9::int[] IS NULL OR EXISTS (
 				SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1
 				  AND l.market = ANY($9)))
+		  AND ($11::text IS NULL OR (i.owner_wallet = $11 AND i.owner_kind = 2))
 		ORDER BY i.gift_id, i.num LIMIT $7)
 		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name,
 			COALESCE((SELECT last_seq FROM projection_checkpoints
@@ -652,7 +672,7 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		nullableInt64(q.CollectionGiftID),
 		nullableStrings(q.Models), nullableStrings(q.Patterns), nullableStrings(q.Backdrops),
 		nullableInt64(q.CursorGiftID), nullableUint32(q.CursorNum), q.Limit+1,
-		nullableBool(q.Listed), nullableInts(q.MarketIDs), q.IncludeOffers)
+		nullableBool(q.Listed), nullableInts(q.MarketIDs), q.IncludeOffers, nullableString(q.OwnerWallet))
 	if err != nil {
 		return ItemPage{}, err
 	}

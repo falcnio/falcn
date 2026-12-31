@@ -106,6 +106,15 @@ func TestItemsHandlersWithFakeSource(t *testing.T) {
 	if w := getItems(s, "/v1/items?model=Alpha,Bravo&backdrop=Charcoal&limit=10"); w.Code != 200 {
 		t.Fatalf("items list: %d %s", w.Code, w.Body.String())
 	}
+	raw := "0:" + strings.Repeat("ab", 32)
+	if w := getItems(s, "/v1/items?owner_wallet="+raw); w.Code != 200 || fake.lastQuery.OwnerWallet == nil || *fake.lastQuery.OwnerWallet != raw {
+		t.Fatalf("owner filter: %d %+v", w.Code, fake.lastQuery)
+	}
+	for _, bad := range []string{"", "nope", raw + "0"} {
+		if w := getItems(s, "/v1/items?owner_wallet="+bad); w.Code != 400 {
+			t.Fatalf("owner_wallet=%q accepted: %d", bad, w.Code)
+		}
+	}
 	// Listing filters are supported now that the projection exists;
 	// unknown markets are still rejected.
 	if w := getItems(s, "/v1/items?listed=true&market=mrkt,telegram"); w.Code != 200 {

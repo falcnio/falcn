@@ -185,6 +185,47 @@ func mintAttribute(a sources.Attribute) events.MintedAttribute {
 	return out
 }
 
+// Holder is who the chain says owns one gift NFT at ObservedAt. For a gift on
+// sale that is the seller, not the sale contract that holds it.
+type Holder struct {
+	Slug              string
+	NFTAddress        string
+	CollectionAddress string
+	Previous          *string
+	Wallet            string
+	Label             *string
+	IsWallet          bool
+	ObservedAt        time.Time
+}
+
+// HolderObserved builds item.owner_changed for a holder that differs from the
+// stored one. The id includes the observation time, so a gift that returns to
+// an earlier wallet is a new event.
+func HolderObserved(h Holder, now time.Time) (events.Event, error) {
+	previous := ""
+	if h.Previous != nil {
+		previous = *h.Previous
+	}
+	id, err := events.ID("ton", fmt.Sprintf("holder:%s:%s:%s:%d", h.NFTAddress, previous, h.Wallet, h.ObservedAt.Unix()))
+	if err != nil {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	envelope := events.Envelope{
+		EventID: id, EventType: "item.owner_changed", AssetType: events.Gift,
+		EventTime: h.ObservedAt, IngestedAt: now,
+		Source: "ton", Finality: events.Final, SchemaVersion: 1,
+	}
+	payload := events.OwnerChangedPayload{
+		Slug: &h.Slug, NFTAddress: h.NFTAddress, CollectionAddress: h.CollectionAddress,
+		FromWallet: h.Previous, ToWallet: &h.Wallet, Basis: events.BasisState,
+		ToLabel: h.Label, ToIsWallet: &h.IsWallet,
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}
+
 // OwnerChanged builds item.owner_changed from one chain transfer observation.
 // The event_id is the provider-independent transfer observation id, so a
 // TonAPI/Toncenter failover redelivery deduplicates and the pending/final pair

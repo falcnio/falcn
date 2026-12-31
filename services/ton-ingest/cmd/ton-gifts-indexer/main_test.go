@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -76,5 +77,30 @@ func TestHistoryToTransfersExtractsCanonicalFinal(t *testing.T) {
 	}
 	if got[0].ToWallet == nil || *got[0].ToWallet != recipient {
 		t.Fatalf("unexpected recipient: %v", got[0].ToWallet)
+	}
+}
+
+func TestHolderOf(t *testing.T) {
+	address := func(c string) string { return "0:" + strings.Repeat(c, 64) }
+	now := time.Date(2026, 12, 27, 16, 0, 0, 0, time.UTC)
+	item := knownItem{Slug: "FixtureBloom-1", NFTAddress: address("1")}
+	collection := address("c")
+
+	holder, ok := holderOf(item, collection, tonAPINFTItem{Owner: &tonAPIAccount{Address: address("2"), Name: "fixture.ton", IsWallet: true}}, now)
+	if !ok || holder.Wallet != address("2") || holder.Label == nil || *holder.Label != "fixture.ton" || !holder.IsWallet {
+		t.Fatalf("holder=%+v ok=%v", holder, ok)
+	}
+	// On sale: the contract holds it, the seller owns it.
+	contract := &tonAPIAccount{Address: address("4")}
+	sold := tonAPINFTItem{Owner: contract, Sale: &tonAPISale{Owner: &tonAPIAccount{Address: address("5"), Name: "someone.t.me", IsWallet: true}}}
+	holder, ok = holderOf(item, collection, sold, now)
+	if !ok || holder.Wallet != address("5") || holder.Label != nil {
+		t.Fatalf("seller=%+v ok=%v", holder, ok)
+	}
+	if _, ok := holderOf(item, collection, tonAPINFTItem{Owner: contract, Sale: &tonAPISale{}}, now); ok {
+		t.Fatal("sale contract recorded as owner")
+	}
+	if _, ok := holderOf(item, collection, tonAPINFTItem{}, now); ok {
+		t.Fatal("missing owner recorded")
 	}
 }

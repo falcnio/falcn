@@ -636,6 +636,7 @@
           {"name": "listed", "in": "query", "schema": {"type": "boolean"}},
           {"name": "market", "in": "query", "description": "Comma-separated listing markets. Applies standalone (items with an active listing on any listed market), with or without listed=true.", "schema": {"type": "string"}},
           {"name": "offers", "in": "query", "description": "Include observed active offers for the returned page, restricted to selected markets.", "schema": {"type": "boolean"}},
+          {"name": "owner_wallet", "in": "query", "description": "Gifts whose on-chain owner is this TON address, raw or friendly.", "schema": {"type": "string"}},
           {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}},
           {"name": "cursor", "in": "query", "schema": {"type": "string"}}
         ],
@@ -1483,7 +1484,10 @@
         "additionalProperties": false,
         "properties": {
           "kind": {"type": "string", "enum": ["telegram_peer", "ton_wallet", "hidden"]},
-          "wallet": {"type": ["string", "null"]}
+          "wallet": {"type": ["string", "null"], "description": "Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller."},
+          "label": {"type": "string", "description": "Public name of the wallet, when the chain data provider has one."},
+          "is_contract": {"type": "boolean", "description": "True when the holder is a smart contract rather than a wallet."},
+          "checked_at": {"type": "string", "format": "date-time", "description": "Last completed comparison of this collection's owners with the chain."}
         },
         "required": ["kind", "wallet"]
       },

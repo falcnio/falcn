@@ -21,6 +21,15 @@ MIN_FREE_BYTES = 2 * 1024 ** 3
 MAX_ANIMATION_BYTES = 2 * 1024 ** 2
 MAX_IMAGE_BYTES = 1024 ** 2
 STICKER_MIME = "application/x-tgsticker"
+# The website's first screen shows these models (web/components/GiftAnimation.tsx),
+# so they are copied before everything else.
+FIRST_MODELS = {
+    5936013938331222567: "Cozy Galaxy",
+    5915521180483191380: "Artwork",
+    5868659926187901653: "Scrooge",
+    5868455043362980631: "Turtles",
+    5936043693864651359: "Day Trader",
+}
 
 
 def image_extension(data):
@@ -42,12 +51,14 @@ def still_of(document):
 
 class MediaMirror:
     def __init__(self, directory, client, bucket, *, clock=time.monotonic,
-                 free_bytes=lambda path: shutil.disk_usage(path).free):
+                 free_bytes=lambda path: shutil.disk_usage(path).free,
+                 first_models=FIRST_MODELS):
         self.root = Path(directory)
         self.client = client
         self.bucket = bucket
         self.clock = clock
         self.free_bytes = free_bytes
+        self.first_models = first_models
         self.queue = deque()
         self.next_cycle = 0
         self.failures = 0
@@ -93,7 +104,7 @@ class MediaMirror:
     async def _catalog(self):
         self.next_cycle = 0
         raw = await self.client.fetch_catalog()
-        gifts, upgrades, downloads = [], [], []
+        gifts, first, upgrades, downloads = [], [], [], []
         for gift in raw.gifts:
             sticker = getattr(gift, "sticker", None)
             if type(gift).__name__ != "StarGift" or sticker is None:
@@ -105,11 +116,14 @@ class MediaMirror:
             downloads += self._wanted(sticker, self._publish_gifts)
             if gift.upgrade_stars or gift.upgrade_variants:
                 upgrades.append(self._upgrade_task(gift.id))
+                if gift.id in self.first_models:
+                    first.append(self._upgrade_task(gift.id, only=self.first_models[gift.id]))
         self.gifts = gifts
         self._publish_gifts()
-        self.queue.extend(downloads + upgrades)
+        self.queue.extend(first + downloads + upgrades)
 
-    def _upgrade_task(self, gift_id):
+    def _upgrade_task(self, gift_id, only=None):
+        """Copy one collection's art, or just its model named ``only``."""
         async def task():
             raw = await self.client.fetch_upgrade_attributes(gift_id)
             traits = {"model": [], "pattern": []}
@@ -127,9 +141,10 @@ class MediaMirror:
 
             publish()
             downloads = []
-            for entries in traits.values():
-                for _, document in entries:
-                    downloads += self._wanted(document, publish)
+            for kind, entries in traits.items():
+                for name, document in entries:
+                    if only is None or (kind == "model" and name == only):
+                        downloads += self._wanted(document, publish)
             # Finish one collection before asking for the next.
             self.queue.extendleft(reversed(downloads))
         return task

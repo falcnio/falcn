@@ -106,6 +106,15 @@ class MediaMirrorTests(unittest.TestCase):
         self.drain()
         self.assertEqual(self.client.calls, ["catalog", "attributes 8"])
 
+    def test_website_models_are_copied_before_everything_else(self):
+        self.mirror.first_models = {8: "Durov\u2019s Choice"}
+        self.drain()
+        self.assertEqual(self.client.calls[:4], ["catalog", "attributes 8", "file 81", "image 81"])
+        # The rest of that collection still follows in its turn, once each.
+        self.assertEqual(self.client.calls.count("file 81"), 1)
+        self.assertEqual(self.client.calls[-3:], ["attributes 8", "file 82", "image 82"])
+        self.assertEqual(len(self.read("8.json")["model"]), 1)
+
     def test_takedown_list_and_full_disk(self):
         (self.root / "blocked.txt").write_text("81\n")
         self.drain()

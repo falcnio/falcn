@@ -9,6 +9,7 @@ import GitHubSubmit from "@/components/GitHubSubmit";
 export const metadata = { title: "Sign in", robots: { index: false, follow: false } };
 
 const destinations: Record<string, string> = {
+  account: "Manage your API keys and check today’s usage.",
   developers: "Open the API reference and explore endpoints for gifts, usernames and numbers.",
   items: "See this gift’s traits, saved listings and recorded history.",
   search: "Search gifts by model, backdrop and symbol.",

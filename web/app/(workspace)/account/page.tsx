@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getSession } from "@/auth";
+import GitHubAvatar from "@/components/GitHubAvatar";
 import KeyManager from "@/components/KeyManager";
 import { listKeys } from "@/lib/account";
 import { API_BASE } from "@/lib/docs";
@@ -18,11 +19,16 @@ export default async function AccountPage() {
   return (
     <div className="account">
       <header className="account-head">
-        <span className="account-avatar" aria-hidden="true">{name.slice(0, 2).toUpperCase()}</span>
+        <span className="account-avatar" aria-hidden="true"><GitHubAvatar name={name} image={user?.image} /></span>
         <div><h1>{name}</h1><p className="hint">Signed in with GitHub</p></div>
       </header>
 
-      {!account ? <p className="card">API keys are not available right now. Try again shortly.</p> : (
+      {!account ? (
+        <section className="card account-card">
+          <p>API keys are not available right now.</p>
+          <a className="button button-sm" href="/account">Try again</a>
+        </section>
+      ) : (
         <>
           <section className="card account-card">
             <h2>Your API keys</h2>

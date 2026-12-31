@@ -3143,3 +3143,20 @@ stored) and with TonAPI.
   (the old one skips custody events and would lose them); deploy gateway and
   web; replace the sweep binary and restart the sweep. No migration.
 
+
+## GitHub profile and API keys — 2026-12-31
+
+- Reread FR-19 and §§11, 16, 18 and 19.3. Auth.js assigns a UUID to
+  `user.id` during OAuth. The gateway requires `github:<numeric id>`, so
+  the account page received a validation error. The session now uses
+  `account.providerAccountId`. Old UUID sessions require a fresh sign-in
+  and return to `/account` when opened there.
+- The header and account page load the GitHub avatar by numeric ID and
+  show initials if the image fails. The account page offers a retry on a
+  gateway failure.
+- The web smoke suite now exercises the OAuth callback with synthetic GitHub
+  responses and checks the owner header, account page and old-session redirect.
+  Chrome displayed both images and the initials when the image was blocked.
+  Typecheck, build, smoke, Go vet, Go tests and Linux race tests passed.
+  The HTTP contract suite ran 312 tests with one POSIX-only permission check skipped on Windows.
+  Local verification only. Production sign-in and key creation remain untested.

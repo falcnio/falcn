@@ -1,7 +1,7 @@
 // Small offline MVP smoke. Run after npm run build; --serve keeps the
 // synthetic preview open for a browser check. No real sources or database.
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { encode } from "next-auth/jwt";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
@@ -14,7 +14,8 @@ const port = Number(process.env.MVP_SMOKE_PORT ?? 3100);
 const base = `http://127.0.0.1:${port}`;
 const keep = process.argv.includes("--serve");
 const secret = randomBytes(48).toString("base64url");
-const sessionCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: 3600 })}`;
+const legacyCookie = `authjs.session-token=${await encode({ token: { sub: randomUUID(), name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: 3600 })}`;
+let sessionCookie;
 const invalidCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret: "other-synthetic-secret", salt: "authjs.session-token", maxAge: 3600 })}`;
 const expiredCookie = `authjs.session-token=${await encode({ token: { sub: "123", name: "fixturecollector" }, secret, salt: "authjs.session-token", maxAge: -3600 })}`;
 const authenticatedFetch = (url, options = {}) => { const headers = new Headers(options.headers); headers.set("Cookie", sessionCookie); return fetch(url, { ...options, headers }); };
@@ -157,7 +158,21 @@ const fixture = createServer(async (req, res) => {
 
 await new Promise((resolve) => fixture.listen(0, "127.0.0.1", resolve));
 const api = `http://127.0.0.1:${fixture.address().port}`;
-child = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+// Exercise Auth.js's real OAuth callback with only the two GitHub responses mocked.
+const mockGitHub = `data:text/javascript,${encodeURIComponent(`
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (input, ...options) => {
+    const url = String(input);
+    if (url === "https://github.com/login/oauth/access_token") {
+      return Response.json({ access_token: "fixture-token", token_type: "bearer" });
+    }
+    if (url === "https://api.github.com/user") {
+      return Response.json({ id: 123, login: "fixturecollector", email: "private@example.test" });
+    }
+    return originalFetch(input, ...options);
+  };
+`)}`;
+child = spawn(process.execPath, ["--import", mockGitHub, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
   cwd: root, env: { ...process.env, LOCHIN_API_URL: api, LOCHIN_API_KEY: key, LOCHIN_SYNTHETIC_PREVIEW: "1", AUTH_SECRET: secret, AUTH_GITHUB_ID: "synthetic-github-id", AUTH_GITHUB_SECRET: "synthetic-github-secret", AUTH_URL: base }, stdio: ["ignore", "pipe", "pipe"],
 });
 for (const stream of [child.stdout, child.stderr]) stream.on("data", (data) => { output = (output + data).slice(-6000); });
@@ -213,6 +228,19 @@ try {
   assert.equal(authorize.searchParams.get("code_challenge_method"), "S256", "PKCE enabled");
   assert(authorize.searchParams.get("state"), "OAuth state enabled");
   assert(startSignIn.headers.getSetCookie().some((cookie) => cookie.includes("pkce.code_verifier") && cookie.includes("HttpOnly")), "HttpOnly PKCE cookie");
+  const legacy = await fetch(`${base}/account`, { headers: { Cookie: legacyCookie }, redirect: "manual" });
+  assert.equal(legacy.status, 307);
+  const loginUrl = new URL(legacy.headers.get("location"), base);
+  assert.equal(loginUrl.pathname, "/login");
+  assert.equal(loginUrl.searchParams.get("next"), "/account");
+  assert.equal(accountOwners.length, 0, "a legacy UUID never reaches the gateway");
+  const callback = new URL("/api/auth/callback/github", base);
+  callback.searchParams.set("code", "fixture-code");
+  callback.searchParams.set("state", authorize.searchParams.get("state"));
+  const cookies = startSignIn.headers.getSetCookie().map(cookie => cookie.split(";")[0]).join("; ");
+  const signedIn = await fetch(callback, { headers: { Cookie: cookies }, redirect: "manual" });
+  sessionCookie = signedIn.headers.getSetCookie().find(cookie => cookie.startsWith("authjs.session-token="))?.split(";")[0];
+  assert(sessionCookie, "GitHub callback issued a session");
   const loggedInLogin = await authenticatedFetch(`${base}/login?next=https%3A%2F%2Fevil.example`, { redirect: "manual" });
   assert.equal(loggedInLogin.status, 307);
   assert.equal(new URL(loggedInLogin.headers.get("location"), base).pathname, "/collections", "unsafe post-login destination rejected");
@@ -269,6 +297,7 @@ try {
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
   assert(usernameDetail.includes("collectible username card"), "username card colours");
   const accountPage = await (await authenticatedFetch(`${base}/account`)).text();
+  assert.equal(accountPage.match(/<img [^>]*src="https:\/\/avatars\.githubusercontent\.com\/u\/123\?v=4"/g)?.length, 2, "header and account avatars");
   assert(accountPage.includes("Fixture bot") && accountPage.includes("falcn_abcd") && accountPage.includes("Create key"), "account page");
   assert.deepEqual([...new Set(accountOwners)], ["github:123"], "the owner comes from the session");
   const publicCall = (path, headers) => fetch(`${base}/api/v1/${path}`, { headers });
@@ -313,6 +342,8 @@ try {
   assert.equal((await authenticatedFetch(`${base}/backend/v1/items/FixtureBloom-1/history`)).status, 200, "proxied item history");
   const session = await (await authenticatedFetch(`${base}/api/auth/session`)).json();
   assert.equal(session.user.name, "fixturecollector");
+  assert.equal(session.user.id, "123");
+  assert(!JSON.stringify(session).includes("fixture-token"));
   assert(!("email" in session.user) && !("access_token" in session), "minimal public session");
   const signOut = await fetch(`${base}/api/auth/signout`, {
     method: "POST", redirect: "manual",

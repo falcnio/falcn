@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Brand } from "./Marketing";
+import GitHubAvatar from "./GitHubAvatar";
 import { Icon, type IconName } from "@/components/Icons";
 import { CompareTray, GlobalShortcuts, ThemeToggle } from "@/components/Chrome";
 
@@ -17,7 +18,13 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/account", label: "API key", icon: "at" },
 ];
 
-export function WorkspaceShell({ children, username, signOutAction, syntheticPreview = false }: { children: React.ReactNode; username: string; signOutAction: () => Promise<void>; syntheticPreview?: boolean }) {
+export function WorkspaceShell({ children, username, image, signOutAction, syntheticPreview = false }: {
+  children: React.ReactNode;
+  username: string;
+  image?: string | null;
+  signOutAction: () => Promise<void>;
+  syntheticPreview?: boolean;
+}) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const active = navigation.find((item) => pathname === item.href || pathname.startsWith(`${item.href}/`));
@@ -45,7 +52,9 @@ export function WorkspaceShell({ children, username, signOutAction, syntheticPre
         </nav>
         <div className="topbar-actions">
           <ThemeToggle label="Toggle theme" />
-          <Link href="/account" prefetch={false} className="user-avatar" title={`${username}: account and API keys`} aria-label={`Signed in as ${username}. Account and API keys`}>{username.slice(0, 2).toUpperCase()}</Link>
+          <Link href="/account" prefetch={false} className="user-avatar" title={`${username}: account and API keys`} aria-label={`Signed in as ${username}. Account and API keys`}>
+            <GitHubAvatar name={username} image={image} />
+          </Link>
           <form action={signOutAction}><button className="icon-button" aria-label="Sign out" title="Sign out"><Icon name="logout" width="17" /></button></form>
         </div>
       </div>

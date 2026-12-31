@@ -19,6 +19,8 @@ export function CollectionFilters({ base, result }: { base: string; result: ApiR
   const t = getDictionary("en");
   const params = useSearchParams();
   const filters = collectionFilters(params);
+  const [open, setOpen] = useState(false);
+  const [terms, setTerms] = useState<Record<string, string>>({});
   function toggle(kind: "model" | "pattern" | "backdrop", name: string) {
     const next = new URLSearchParams(params);
     const values = filters[kind];
@@ -35,32 +37,45 @@ export function CollectionFilters({ base, result }: { base: string; result: ApiR
     if (!telegram && (!filters.listed || filters.market)) next.set("listed", "true");
     return next.size ? `${base}?${next}` : base;
   }
+  const active = filters.model.length + filters.pattern.length + filters.backdrop.length + (filters.listed || filters.market ? 1 : 0);
+  const sale = filters.market ? "telegram" : filters.listed ? "listed" : "all";
+  function all() {
+    const next = new URLSearchParams(params);
+    next.delete("market");
+    next.delete("listed");
+    return next.size ? `${base}?${next}` : base;
+  }
   return <>
-    <div className="flex items-center justify-between">
-      <h2 className="font-semibold text-sm">{t.filters}</h2>
-      <a href={base} onClick={navigate} className="hint hover:underline">Reset</a>
+    <button type="button" className="button filters-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>{t.filters}{active ? ` (${active})` : ""}</button>
+    <div className="filters-body" data-open={open}>
+      <div className="flex items-center justify-between">
+        <h2 className="font-semibold text-sm">{t.filters}</h2>
+        {active > 0 && <a href={base} onClick={navigate} className="text-link text-sm">Reset</a>}
+      </div>
+      <div className="segmented">
+        {([["all", "All", all()], ["listed", "For sale", scope(false)], ["telegram", "Telegram", scope(true)]] as const).map(([key, label, href]) =>
+          <a key={key} href={key === sale ? undefined : href} onClick={navigate} aria-current={key === sale ? "true" : undefined}>{label}</a>)}
+      </div>
+      {!result.ok ? <p className="hint">Attribute options couldn’t be loaded.</p> :
+        (["model", "pattern", "backdrop"] as const).map(kind => {
+          const values = result.data.attributes.filter(a => a.kind === kind);
+          if (!values.length) return null;
+          const label = { model: t.attributesModel, pattern: t.attributesPattern, backdrop: t.attributesBackdrop }[kind];
+          const needle = (terms[kind] ?? "").toLowerCase();
+          return <details key={kind} className="trait-picker" open={kind === "model" || filters[kind].length > 0}>
+            <summary>{label}<span>{filters[kind].length ? `${filters[kind].length} selected` : values.length}</span></summary>
+            {values.length > 8 && <input type="search" className="text-input" aria-label={`Find a ${label.toLowerCase()}`} placeholder={`Find a ${label.toLowerCase()}`}
+              value={terms[kind] ?? ""} onChange={event => setTerms({ ...terms, [kind]: event.target.value })} />}
+            <div className="trait-options">{values.filter(a => a.name.toLowerCase().includes(needle)).map(a => {
+              const selected = filters[kind].includes(a.name);
+              return <a key={a.name} href={toggle(kind, a.name)} onClick={navigate} className="trait-link" aria-current={selected ? "true" : undefined}
+                title={a.floors.length ? `${t.observedFloor}: ${a.floors.map(f => formatMoney(f.price)).join(" · ")}` : undefined}>
+                <span>{a.name}</span><small>{a.item_count?.toLocaleString("en-US") ?? "—"}</small>
+              </a>;
+            })}</div>
+          </details>;
+        })}
     </div>
-    <div className="flex flex-wrap gap-1.5">
-      <a href={scope(false)} onClick={navigate} className={filters.listed && !filters.market ? "chip chip-active" : "chip"} aria-current={filters.listed && !filters.market ? "true" : undefined}>{t.onlyListed}</a>
-      <a href={scope(true)} onClick={navigate} className={filters.market ? "chip chip-active" : "chip"} aria-current={filters.market ? "true" : undefined}>Telegram resale</a>
-    </div>
-    {!result.ok ? <p className="hint">Attribute options couldn’t be loaded.</p> :
-      (["model", "pattern", "backdrop"] as const).map(kind => {
-        const values = result.data.attributes.filter(a => a.kind === kind);
-        if (!values.length) return null;
-        const label = { model: t.attributesModel, pattern: t.attributesPattern, backdrop: t.attributesBackdrop }[kind];
-        return <section key={kind} aria-label={label}>
-          <h3 className="text-sm font-semibold mb-3">{label}</h3>
-          <div className="flex flex-wrap gap-1.5">{values.map(a => {
-            const active = filters[kind].includes(a.name);
-            return <a key={a.name} href={toggle(kind, a.name)} onClick={navigate}
-              className={active ? "chip chip-active" : "chip"} aria-current={active ? "true" : undefined}
-              title={a.floors.length ? `${t.observedFloor}: ${a.floors.map(f => formatMoney(f.price)).join(" · ")}` : undefined}>
-              {a.name}<span className="count">{a.item_count ?? "—"}{a.listed_count ? ` · ${a.listed_count}` : ""}</span>
-            </a>;
-          })}</div>
-        </section>;
-      })}
   </>;
 }
 

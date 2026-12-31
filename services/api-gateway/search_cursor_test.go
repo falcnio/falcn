@@ -93,6 +93,22 @@ func TestSearchOrderAscPriceAndNumDescCursors(t *testing.T) {
 	}
 }
 
+func TestSearchOrderPriceWalkBreaksTiesOnListings(t *testing.T) {
+	src := &DBItemSource{}
+	params := []any{}
+	order, cursor := src.searchOrder(SearchQuery{
+		SortField: "price",
+		SortDesc:  true,
+		Cursor:    &SearchCursor{SortKey: "100", GiftID: 9, Num: 3},
+	}, "$1", "best.price_native", &params)
+	if order != "best.price_native DESC, best.gift_id ASC, best.num ASC" {
+		t.Fatalf("order: %s", order)
+	}
+	if !strings.Contains(cursor, "best.gift_id > $2") || strings.Contains(cursor, "i.gift_id") {
+		t.Fatalf("cursor: %s", cursor)
+	}
+}
+
 func TestDeriveSortCurrency(t *testing.T) {
 	leaf := func(op string, values ...string) *BoolNode {
 		return &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "listing.currency", Op: op, Values: values}}

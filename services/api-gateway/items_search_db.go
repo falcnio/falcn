@@ -275,21 +275,27 @@ func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder, priceColu
 	}
 	switch q.SortField {
 	case "price":
+		// A native price walk reads listings, which carry their item's key, so
+		// the price index delivers the tie order too.
+		gift, num := "i.gift_id", "i.num"
+		if priceColumn == "best.price_native" {
+			gift, num = "best.gift_id", "best.num"
+		}
 		dir := "ASC"
 		if q.SortDesc {
 			dir = "DESC"
 		}
 		// NULL prices are filtered out, so the default NULL position suffices
 		// and matches the price index in both directions.
-		order = fmt.Sprintf("%s %s, i.gift_id ASC, i.num ASC", priceColumn, dir)
+		order = fmt.Sprintf("%s %s, %s ASC, %s ASC", priceColumn, dir, gift, num)
 		if q.Cursor != nil {
 			p := add(q.Cursor.SortKey) + "::numeric"
 			g := add(q.Cursor.GiftID)
 			n := add(q.Cursor.Num)
 			cursor = buildKeysetClause([]keysetKey{
 				{Expr: priceColumn, Desc: q.SortDesc, Param: p},
-				{Expr: "i.gift_id", Param: g},
-				{Expr: "i.num", Param: n},
+				{Expr: gift, Param: g},
+				{Expr: num, Param: n},
 			})
 		}
 		return order, cursor

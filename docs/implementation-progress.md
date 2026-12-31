@@ -2878,3 +2878,25 @@ See the [decision records](decisions/0001-foundation.md).
   page query: 67 ms ascending, 47 ms descending.
 - The p95 60 ms target in NFR-01 is not met by this change: a first filtered
   count still takes about 1 s.
+- Merged falcnio/falcn#53, recorded migration 011 and deployed `b534275` (run
+  52895483752). Gateway timings afterwards (first / repeat): default 0.2 s /
+  10 ms; listed, currency, market 0.9-1.8 s / 10-20 ms; STARS price ascending
+  1.7 s / 10 ms once reused; GRAM ascending 2.1 s / 10 ms; second page of STARS
+  ascending 50 ms with no overlap.
+- Still slow: STARS price descending 9.3-13.6 s (25,418 active listings share
+  the top price 100000 and all are read to order ties by gift and number);
+  not-listed 1.2-3.9 s; number sort about 0.9 s on repeat.
+
+## Gift page, collection page and price order — 2026-12-31
+
+- Owner reported unreadable GRAM prices, a raw NFT address and dated gift and
+  collection pages. Prices keep exact digits but drop trailing fraction zeros
+  (the 75,000 GRAM listing checked was the stored value, not a unit error).
+  NFT addresses show in the user-friendly form with copy and Tonviewer links.
+- "Activity unavailable": the history query scanned `events` by payload slug.
+  Migration `013_event_slug_history` adds the index.
+- Migration `012_listing_item_key` puts `gift_id`/`num` on listings (set by
+  trigger) so tied prices are ordered from the index.
+- Go tests, 301 contract tests (pinned libraries), web typecheck, build and
+  smoke passed; browser check with sample records. Database tests await CI.
+  Not deployed.

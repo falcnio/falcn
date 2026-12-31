@@ -232,7 +232,7 @@ func (s *DBItemSource) History(ctx context.Context, slug string, afterSeq uint64
 	defer cancel()
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT seq, event_id, event_type, event_time, ingested_at, source, finality, payload
-		FROM events WHERE payload->>'slug'=$1 AND seq>$2 ORDER BY seq LIMIT $3`,
+		FROM events WHERE payload->>'slug'=$1 AND payload->>'slug' IS NOT NULL AND seq>$2 ORDER BY seq LIMIT $3`,
 		slug, afterSeq, limit+1)
 	if err != nil {
 		return HistoryPage{}, err

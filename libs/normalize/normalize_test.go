@@ -187,7 +187,14 @@ func TestHolderObserved(t *testing.T) {
 	previous := address("2")
 	holder := Holder{
 		Slug: "FixtureBloom-1", NFTAddress: address("1"), CollectionAddress: address("c"),
-		Wallet: address("3"), IsWallet: true, ObservedAt: testNow,
+		Wallet: address("3"), ObservedAt: testNow,
+	}
+	held, err := HeldByTelegram(holder, testNow)
+	if err != nil || held.EventType != "item.custody_changed" || held.Finality != events.Final {
+		t.Fatalf("held=%+v err=%v", held, err)
+	}
+	if custody := decode[events.CustodyChangedPayload](t, held.Payload); custody.Custody != events.CustodyInTelegram || custody.Validate() != nil {
+		t.Fatalf("custody=%+v", custody)
 	}
 	first, err := HolderObserved(holder, testNow)
 	if err != nil || first.EventType != "item.owner_changed" || first.Finality != events.Final || first.Supersedes != "" {

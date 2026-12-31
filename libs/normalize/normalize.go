@@ -194,8 +194,31 @@ type Holder struct {
 	Previous          *string
 	Wallet            string
 	Label             *string
-	IsWallet          bool
-	ObservedAt        time.Time
+	// IsWallet is nil when the source did not say, as for a sale's seller.
+	IsWallet   *bool
+	ObservedAt time.Time
+}
+
+// HeldByTelegram builds item.custody_changed for a gift whose NFT is held for a
+// Telegram profile rather than a wallet.
+func HeldByTelegram(h Holder, now time.Time) (events.Event, error) {
+	id, err := events.ID("ton", fmt.Sprintf("custody:%s:%s:%d", h.NFTAddress, events.CustodyInTelegram, h.ObservedAt.Unix()))
+	if err != nil {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	envelope := events.Envelope{
+		EventID: id, EventType: "item.custody_changed", AssetType: events.Gift,
+		EventTime: h.ObservedAt, IngestedAt: now,
+		Source: "ton", Finality: events.Final, SchemaVersion: 1,
+	}
+	payload := events.CustodyChangedPayload{
+		Slug: h.Slug, NFTAddress: h.NFTAddress, CollectionAddress: h.CollectionAddress,
+		Custody: events.CustodyInTelegram, Basis: events.BasisState,
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
 }
 
 // HolderObserved builds item.owner_changed for a holder that differs from the
@@ -218,7 +241,7 @@ func HolderObserved(h Holder, now time.Time) (events.Event, error) {
 	payload := events.OwnerChangedPayload{
 		Slug: &h.Slug, NFTAddress: h.NFTAddress, CollectionAddress: h.CollectionAddress,
 		FromWallet: h.Previous, ToWallet: &h.Wallet, Basis: events.BasisState,
-		ToLabel: h.Label, ToIsWallet: &h.IsWallet,
+		ToLabel: h.Label, ToIsWallet: h.IsWallet,
 	}
 	if payload.Validate() != nil {
 		return events.Event{}, events.ErrInvalidPayload

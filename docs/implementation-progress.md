@@ -3103,10 +3103,43 @@ See the [decision records](decisions/0001-foundation.md).
   eventstore, projector, gateway and projector service passed on a throwaway
   PostgreSQL container on the server, including the new holder test. A read-only
   dry run on three live collections matched 607 gifts and built a valid event for
-  each. Not released; the live database holds 5 wallets for 232,640 on-chain
-  items.
-- To release: apply 015; replace `lochin-backfill/bin/projector` and restart
-  `lochin-projector` BEFORE any new event is written (the old one quarantines
-  it); deploy the gateway and web; replace `bin/ton-gifts-indexer` and add
-  `-owners` to `run-ton-gifts.sh`.
+  each.
+- Released 2026-12-31 as falcnio/falcn#65 (`b97f171`): migration 015 applied,
+  new projector restarted before any new event, gateway and web deployed, sweep
+  binary replaced and `-owners` turned on. Previous binaries and script are kept
+  beside them as `*.before-owners`.
+- First run, a few minutes in: 4,874 of 232,640 on-chain gifts had a wallet,
+  no quarantined events, projector not behind. Item, wallet filter and history
+  checked through the live gateway. The full run had not finished.
+- Open: 2,142 of those 4,874 are held by the wallet TonAPI names "Fragment Gift
+  Minter". Our `on_chain` state is derived from Telegram reporting an NFT
+  address, so some of these may really be held by Telegram accounts. Not
+  checked.
+
+## Who really owns the on-chain gifts — 2026-12-31
+
+Checked with account 1's idle session (about 40 `getUniqueStarGift` reads; only
+which fields were filled and whether addresses matched; nothing about people
+stored) and with TonAPI.
+
+- Held by "Fragment Gift Minter" (9,249 of 24,972 recorded so far): all 14
+  checked have no `owner_address`, only an owner name. They are owned by Telegram
+  profiles, so `state: on_chain` and a `ton_wallet` owner are wrong for them.
+- Held by a contract (7,744): one gift per contract, the 8 checked share one
+  601-byte code, and Telegram GRAM listings cover 7,706. These are per-gift sale
+  contracts TonAPI does not recognise (inferred), so the recorded holder is not
+  the seller. `holderOf` only resolves sales TonAPI reports.
+- Held by a wallet (7,979): 7 of 7 agree with Telegram. `owner_address` can be a
+  .ton or .t.me name instead of an address.
+- Fixed, not released. Gifts held by the minter become `item.custody_changed`
+  (state `in_telegram`, owner hidden, no identity). For contracts TonAPI reports
+  no sale for, the sweep reads Toncenter account states in batches: with code
+  hash `TelegramSaleCodeHash` the seller and gift address come from the contract
+  data, and a mismatch leaves the owner unknown. Other contracts stay holders.
+- Go, contract, typecheck, build, smoke and throwaway-PostgreSQL tests passed.
+  Read-only trial on three live collections, 938 gifts: 396 held by Telegram,
+  258 sellers read from sale contracts, 282 wallets unchanged, 2 unknown.
+- To release: replace the projector and restart it BEFORE the new sweep runs
+  (the old one skips custody events and would lose them); deploy gateway and
+  web; replace the sweep binary and restart the sweep. No migration.
 

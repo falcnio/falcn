@@ -102,17 +102,17 @@ func TestDecideEventPoisonPill(t *testing.T) {
 }
 
 func TestDecideEventUnprojectedAndUnknown(t *testing.T) {
-	// Known-but-unprojected families (17 of the 25 KnownType values):
+	// Known-but-unprojected families (16 of the 25 KnownType values):
 	// explicit counted skip, never quarantined, payload not typed-checked.
 	unprojected := []string{
-		"catalog.attributes_changed", "item.custody_changed", "item.crafted",
+		"catalog.attributes_changed", "item.crafted",
 		"item.burned", "item.fields_changed", "sale.completed",
 		"offer.created", "offer.cancelled", "offer.expired", "offer.accepted",
 		"auction.updated", "auction.round_completed", "auction.finished",
 		"media.updated", "media.failed",
 		"system.coverage_gap_opened", "system.coverage_gap_closed",
 	}
-	if len(unprojected) != 17 {
+	if len(unprojected) != 16 {
 		t.Fatalf("test fixture drifted: %d unprojected", len(unprojected))
 	}
 	for _, typ := range unprojected {
@@ -123,7 +123,7 @@ func TestDecideEventUnprojectedAndUnknown(t *testing.T) {
 			t.Fatalf("%s: kind=%v, want skipUnprojected", typ, dec.kind)
 		}
 	}
-	// Every KnownType is either projected (8) or unprojected (17): 25 total.
+	// Every KnownType is either projected (9) or unprojected (16): 25 total.
 	projected := 0
 	for _, typ := range []string{
 		"catalog.collection_added", "catalog.supply_changed", "catalog.attributes_changed",
@@ -137,8 +137,8 @@ func TestDecideEventUnprojectedAndUnknown(t *testing.T) {
 			projected++
 		}
 	}
-	if projected != 8 {
-		t.Fatalf("projected=%d, want 8 (8+17=25 known types)", projected)
+	if projected != 9 {
+		t.Fatalf("projected=%d, want 9 (9+16=25 known types)", projected)
 	}
 	// A type the catalog does not know at all: explicit unknown-type skip.
 	if dec := decideEvent("future.family_added", []byte(`{}`), "final"); dec.kind != decisionSkipUnknownType {

@@ -1484,7 +1484,7 @@
         "additionalProperties": false,
         "properties": {
           "kind": {"type": "string", "enum": ["telegram_peer", "ton_wallet", "hidden"]},
-          "wallet": {"type": ["string", "null"], "description": "Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller."},
+          "wallet": {"type": ["string", "null"], "description": "Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller. A gift held for a Telegram profile has state in_telegram, kind hidden and no wallet, even though its NFT exists."},
           "label": {"type": "string", "description": "Public name of the wallet, when the chain data provider has one."},
           "is_contract": {"type": "boolean", "description": "True when the holder is a smart contract rather than a wallet."},
           "checked_at": {"type": "string", "format": "date-time", "description": "Last completed comparison of this collection's owners with the chain."}

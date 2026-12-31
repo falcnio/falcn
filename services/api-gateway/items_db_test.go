@@ -823,10 +823,10 @@ func TestDBHolderObservedReachesItemAndWalletFilter(t *testing.T) {
 	if err != nil || before.Owner.Wallet != nil {
 		t.Fatalf("before=%+v err=%v", before.Owner, err)
 	}
-	wallet, label := address("a"), "fixture.ton"
+	wallet, label, isWallet := address("a"), "fixture.ton", true
 	appendEvent(normalize.HolderObserved(normalize.Holder{
 		Slug: "HolderBloom-1", NFTAddress: nft, CollectionAddress: address("c"),
-		Wallet: wallet, Label: &label, IsWallet: true, ObservedAt: now,
+		Wallet: wallet, Label: &label, IsWallet: &isWallet, ObservedAt: now,
 	}, now))
 	swept := now.Add(-time.Minute)
 	if _, err := db.ExecContext(ctx, `INSERT INTO owner_sweeps (gift_id, completed_at) VALUES ($1,$2)
@@ -852,5 +852,19 @@ func TestDBHolderObservedReachesItemAndWalletFilter(t *testing.T) {
 	other := address("b")
 	if page, err = source.Items(ctx, ItemQuery{Limit: 10, OwnerWallet: &other}); err != nil || len(page.Items) != 0 {
 		t.Fatalf("other wallet: %+v err=%v", page.Items, err)
+	}
+	// Held for a Telegram profile: in Telegram, no wallet, the NFT still known.
+	holder := normalize.Holder{Slug: "HolderBloom-1", NFTAddress: nft, CollectionAddress: address("c"), Wallet: address("d"), ObservedAt: now.Add(-30 * time.Second)}
+	appendEvent(normalize.HeldByTelegram(holder, now))
+	held, err := source.Item(ctx, "HolderBloom-1")
+	if err != nil || held.State != "in_telegram" || held.Owner.Kind != "hidden" || held.Owner.Wallet != nil || held.Flags.OnChain || held.NFTAddress == nil {
+		t.Fatalf("held=%+v owner=%+v err=%v", held.State, held.Owner, err)
+	}
+	// Back in a wallet, with no label reported: on chain again, label kept.
+	holder.Wallet, holder.ObservedAt = wallet, now.Add(-10*time.Second)
+	appendEvent(normalize.HolderObserved(holder, now))
+	back, err := source.Item(ctx, "HolderBloom-1")
+	if err != nil || back.State != "on_chain" || back.Owner.Wallet == nil || *back.Owner.Wallet != wallet || back.Owner.Label == nil || *back.Owner.Label != label {
+		t.Fatalf("back=%+v owner=%+v err=%v", back.State, back.Owner, err)
 	}
 }

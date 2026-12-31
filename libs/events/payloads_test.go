@@ -218,3 +218,25 @@ func TestOwnerStatePayloadRules(t *testing.T) {
 		}
 	}
 }
+
+func TestCustodyChangedPayloadRules(t *testing.T) {
+	valid := CustodyChangedPayload{
+		Slug: "FixtureBloom-1", NFTAddress: rawAddr("1"), CollectionAddress: rawAddr("c"),
+		Custody: CustodyInTelegram, Basis: BasisState,
+	}
+	if valid.Validate() != nil {
+		t.Fatal("valid custody payload rejected")
+	}
+	for name, change := range map[string]func(*CustodyChangedPayload){
+		"other custody": func(p *CustodyChangedPayload) { p.Custody = CustodyOnChain },
+		"no basis":      func(p *CustodyChangedPayload) { p.Basis = "" },
+		"bad slug":      func(p *CustodyChangedPayload) { p.Slug = "nope" },
+		"bad address":   func(p *CustodyChangedPayload) { p.NFTAddress = "x" },
+	} {
+		bad := valid
+		change(&bad)
+		if bad.Validate() == nil {
+			t.Fatalf("%s accepted", name)
+		}
+	}
+}

@@ -23,6 +23,7 @@ import (
 	"github.com/falcnio/falcn/libs/eventstore"
 	"github.com/falcnio/falcn/libs/normalize"
 	"github.com/falcnio/falcn/libs/sources"
+	"github.com/falcnio/falcn/libs/toncenter"
 )
 
 var (
@@ -93,8 +94,10 @@ type knownItem struct {
 	Slug       string
 	Num        uint32
 	NFTAddress string
-	// Owner is the stored holder wallet; sales mode only.
+	// Owner is the stored holder wallet and State the items.state value;
+	// sales mode only.
 	Owner *string
+	State int
 }
 
 type collectionTarget struct {
@@ -103,6 +106,15 @@ type collectionTarget struct {
 	TonCollection string
 	SampleNFT     string
 }
+
+// contractHolder is a gift waiting for its holding contract to be read.
+type contractHolder struct {
+	item   knownItem
+	holder normalize.Holder
+}
+
+// toncenterPace stays under Toncenter's anonymous limit of one request a second.
+const toncenterPace = 1500 * time.Millisecond
 
 type runSummary struct {
 	Mode              string `json:"mode"`
@@ -117,6 +129,8 @@ type runSummary struct {
 	OwnersChanged     int    `json:"owners_changed"`
 	OwnersUnchanged   int    `json:"owners_unchanged"`
 	OwnersUnknown     int    `json:"owners_unknown"`
+	HeldByTelegram    int    `json:"held_by_telegram"`
+	SaleSellers       int    `json:"sale_sellers"`
 	Skipped           int    `json:"skipped"`
 	DryRun            bool   `json:"dry_run"`
 }
@@ -174,6 +188,61 @@ func saleToListing(item knownItem, sale *tonAPISale, observedAt time.Time) (sour
 	}, true
 }
 
+// telegramMinter is the address TonAPI names "Fragment Gift Minter". A gift NFT
+// held by it belongs to a Telegram profile (verified 2026-12-31: Telegram gives
+// an owner name and no wallet for such gifts).
+const telegramMinter = "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07"
+
+const itemInTelegram = 1
+
+// accountBatch bounds one Toncenter account-state request.
+const accountBatch = 200
+
+type accountState struct {
+	Address  string `json:"address"`
+	CodeHash string `json:"code_hash"`
+	DataBOC  string `json:"data_boc"`
+}
+
+// needsContractCheck says a holder is a contract TonAPI reports no sale for, so
+// it may be a sale contract standing in for the seller.
+func needsContractCheck(holder normalize.Holder, nft tonAPINFTItem) bool {
+	return nft.Sale == nil && holder.IsWallet != nil && !*holder.IsWallet
+}
+
+// sellerOf replaces a Telegram sale contract with the seller it names. Any other
+// contract is the holder itself. A sale contract that cannot be read, or that
+// names another gift, leaves the owner unknown.
+func sellerOf(holder normalize.Holder, account accountState) (normalize.Holder, bool) {
+	if account.CodeHash != toncenter.TelegramSaleCodeHash {
+		return holder, account.CodeHash != ""
+	}
+	seller, nft, err := toncenter.DecodeTelegramSale(account.DataBOC)
+	if err != nil || nft != holder.NFTAddress {
+		return normalize.Holder{}, false
+	}
+	// The seller's name and kind were not reported; keep what is stored.
+	holder.Wallet, holder.Label, holder.IsWallet = seller, nil, nil
+	return holder, true
+}
+
+func fetchAccountStates(ctx context.Context, client *http.Client, base string, addresses []string) (map[string]accountState, error) {
+	query := url.Values{"include_boc": {"true"}, "address": addresses}
+	var resp struct {
+		Accounts []accountState `json:"accounts"`
+	}
+	if err := httpGetJSON(ctx, client, base+"/api/v3/accountStates?"+query.Encode(), "", &resp); err != nil {
+		return nil, err
+	}
+	out := make(map[string]accountState, len(resp.Accounts))
+	for _, account := range resp.Accounts {
+		if address := normalizeRawAddress(account.Address); address != nil {
+			out[*address] = account
+		}
+	}
+	return out, nil
+}
+
 // holderOf says who owns a collection page's NFT. A gift on sale is held by the
 // sale contract, so the seller is the owner; without a reported seller the
 // owner is unknown rather than the contract.
@@ -192,7 +261,7 @@ func holderOf(item knownItem, collection string, nft tonAPINFTItem, observedAt t
 	return normalize.Holder{
 		Slug: item.Slug, NFTAddress: strings.ToLower(item.NFTAddress), CollectionAddress: collection,
 		Previous: item.Owner, Wallet: *wallet, Label: publicLabel(account.Name),
-		IsWallet: account.IsWallet, ObservedAt: observedAt,
+		IsWallet: &account.IsWallet, ObservedAt: observedAt,
 	}, true
 }
 
@@ -359,7 +428,7 @@ func loadCollectionTargets(ctx context.Context, db *sql.DB, filterTitle string, 
 
 func loadKnownItemsByNFT(ctx context.Context, db *sql.DB, giftID string) (map[string]knownItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT gift_id::text, slug, num, nft_address, CASE WHEN owner_kind=2 THEN owner_wallet END
+		SELECT gift_id::text, slug, num, nft_address, CASE WHEN owner_kind=2 THEN owner_wallet END, state
 		FROM items
 		WHERE gift_id = $1::bigint AND nft_address IS NOT NULL`, giftID)
 	if err != nil {
@@ -369,7 +438,7 @@ func loadKnownItemsByNFT(ctx context.Context, db *sql.DB, giftID string) (map[st
 	out := make(map[string]knownItem)
 	for rows.Next() {
 		var it knownItem
-		if err := rows.Scan(&it.GiftID, &it.Slug, &it.Num, &it.NFTAddress, &it.Owner); err != nil {
+		if err := rows.Scan(&it.GiftID, &it.Slug, &it.Num, &it.NFTAddress, &it.Owner, &it.State); err != nil {
 			return nil, err
 		}
 		out[strings.ToLower(it.NFTAddress)] = it
@@ -420,18 +489,19 @@ func paceWait(ctx context.Context, pace time.Duration) error {
 
 func main() {
 	var (
-		mode       = flag.String("mode", "sales", "indexer mode: sales (bulk Getgems/Fragment listings) or history (on-chain transfer history + owner_wallet)")
-		collection = flag.String("collection", "", "optional collection title or gift_id filter")
-		slug       = flag.String("slug", "", "optional exact item slug filter (history mode)")
-		baseURL    = flag.String("base-url", "https://tonapi.io", "TonAPI base URL")
-		apiKey     = flag.String("api-key", "", "TonAPI bearer key (defaults to LOCHIN_TONAPI_KEY)")
-		dbDSN      = flag.String("db-dsn", "", "Postgres DSN (defaults to LOCHIN_DATABASE_URL)")
-		pageSize   = flag.Int("limit", 1000, "NFTs per page in sales mode (1..1000) or max items in history mode")
-		maxColls   = flag.Int("max-collections", 0, "max collections in sales mode (0 = all)")
-		maxPages   = flag.Int("max-pages", 0, "max pages per collection in sales mode (0 = until exhausted)")
-		rps        = flag.Float64("rps", 1.0, "max TonAPI requests per second")
-		dryRun     = flag.Bool("dry-run", false, "validate without appending events")
-		owners     = flag.Bool("owners", false, "sales mode: also record holders that differ from the stored wallet")
+		mode         = flag.String("mode", "sales", "indexer mode: sales (bulk Getgems/Fragment listings) or history (on-chain transfer history + owner_wallet)")
+		collection   = flag.String("collection", "", "optional collection title or gift_id filter")
+		slug         = flag.String("slug", "", "optional exact item slug filter (history mode)")
+		baseURL      = flag.String("base-url", "https://tonapi.io", "TonAPI base URL")
+		apiKey       = flag.String("api-key", "", "TonAPI bearer key (defaults to LOCHIN_TONAPI_KEY)")
+		dbDSN        = flag.String("db-dsn", "", "Postgres DSN (defaults to LOCHIN_DATABASE_URL)")
+		pageSize     = flag.Int("limit", 1000, "NFTs per page in sales mode (1..1000) or max items in history mode")
+		maxColls     = flag.Int("max-collections", 0, "max collections in sales mode (0 = all)")
+		maxPages     = flag.Int("max-pages", 0, "max pages per collection in sales mode (0 = until exhausted)")
+		rps          = flag.Float64("rps", 1.0, "max TonAPI requests per second")
+		dryRun       = flag.Bool("dry-run", false, "validate without appending events")
+		owners       = flag.Bool("owners", false, "sales mode: also record holders that differ from the stored wallet")
+		toncenterURL = flag.String("toncenter-url", "https://toncenter.com", "Toncenter base URL, used with -owners to read sale contracts")
 	)
 	flag.Parse()
 
@@ -510,6 +580,35 @@ func main() {
 			offset := 0
 			started := time.Now().UTC().Truncate(time.Second)
 			complete, failed := false, false
+			var contracts []contractHolder
+			// record stores a holder that differs from what is known. A dry
+			// run builds the event too, so bad values show up.
+			record := func(it knownItem, holder normalize.Holder, now time.Time) {
+				build := normalize.HolderObserved
+				if holder.Wallet == telegramMinter {
+					if it.State == itemInTelegram && it.Owner == nil {
+						summary.OwnersUnchanged++
+						return
+					}
+					build = normalize.HeldByTelegram
+				} else if it.Owner != nil && *it.Owner == holder.Wallet {
+					summary.OwnersUnchanged++
+					return
+				}
+				evt, err := build(holder, now)
+				if err == nil && !*dryRun {
+					_, _, err = store.Append(ctx, evt, now)
+				}
+				switch {
+				case err != nil:
+					summary.Skipped++
+					failed = true
+				case holder.Wallet == telegramMinter:
+					summary.HeldByTelegram++
+				default:
+					summary.OwnersChanged++
+				}
+			}
 			for page := 0; *maxPages == 0 || page < *maxPages; page++ {
 				if err := paceWait(ctx, pace); err != nil {
 					break
@@ -538,20 +637,10 @@ func main() {
 						switch {
 						case !known:
 							summary.OwnersUnknown++
-						case it.Owner != nil && *it.Owner == holder.Wallet:
-							summary.OwnersUnchanged++
+						case needsContractCheck(holder, nft):
+							contracts = append(contracts, contractHolder{it, holder})
 						default:
-							// A dry run builds the event too, so bad values show up.
-							evt, err := normalize.HolderObserved(holder, now)
-							if err == nil && !*dryRun {
-								_, _, err = store.Append(ctx, evt, now)
-							}
-							if err != nil {
-								summary.Skipped++
-								failed = true
-							} else {
-								summary.OwnersChanged++
-							}
+							record(it, holder, now)
 						}
 					}
 					listing, ok := saleToListing(it, nft.Sale, now)
@@ -582,6 +671,36 @@ func main() {
 				if len(resp.NFTItems) < *pageSize {
 					complete = true
 					break
+				}
+			}
+			// Contracts are read together: a sale contract stands for its seller.
+			for start := 0; start < len(contracts); start += accountBatch {
+				batch := contracts[start:min(start+accountBatch, len(contracts))]
+				addresses := make([]string, len(batch))
+				for i, c := range batch {
+					addresses[i] = c.holder.Wallet
+				}
+				if err := paceWait(ctx, toncenterPace); err != nil {
+					failed = true
+					break
+				}
+				accounts, err := fetchAccountStates(ctx, client, strings.TrimRight(*toncenterURL, "/"), addresses)
+				if err != nil {
+					summary.OwnersUnknown += len(batch)
+					failed = true
+					continue
+				}
+				now := time.Now().UTC().Truncate(time.Second)
+				for _, c := range batch {
+					holder, ok := sellerOf(c.holder, accounts[c.holder.Wallet])
+					if !ok {
+						summary.OwnersUnknown++
+						continue
+					}
+					if holder.Wallet != c.holder.Wallet {
+						summary.SaleSellers++
+					}
+					record(c.item, holder, now)
 				}
 			}
 			// A sweep counts only if every page arrived and every change was stored.

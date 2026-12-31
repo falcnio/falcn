@@ -5,7 +5,7 @@
   .workspace-bar nav.is-open { display:block; }
   .workspace-bar nav a { height:46px; border:0; }
   .workspace-bar nav svg { display:block; }
-  .nav-backdrop { display:block; position:fixed; inset:63px 0 0; background:#060a1e80; }
+  .nav-backdrop { display:block; position:fixed; inset:63px 0 0; background:#0b0f1380; }
   .topbar-actions { gap:8px; }
 }
 @media(max-width:740px) {

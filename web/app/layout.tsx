@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   },
   description: "Explore Telegram gifts, compare traits and saved listings, and build with the Falcn API.",
 };
-export const viewport: Viewport = { themeColor: "#0c1033" };
+export const viewport: Viewport = { themeColor: "#1a2026" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="en" suppressHydrationWarning><body>

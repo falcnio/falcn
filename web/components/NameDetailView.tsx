@@ -1,53 +1,63 @@
+import Link from "next/link";
+import AddressLine from "@/components/AddressLine";
+import NameArt from "@/components/NameArt";
 import type { NameDetail } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
-
-export function formatNumberDisplay(value: string): string {
-  if (value.startsWith("888") && value.length === 11) {
-    return `+${value.slice(0, 3)} ${value.slice(3, 7)} ${value.slice(7)}`;
-  }
-  return `+${value}`;
-}
-
-export function nameDisplay(kind: "username" | "number", value: string): string {
-  return kind === "username" ? `@${value}` : formatNumberDisplay(value);
-}
-
-export function stateBadgeClass(state: string): string {
-  const map: Record<string, string> = {
-    for_sale: "state-for-sale",
-    owned: "state-owned",
-    auction: "state-auction",
-    available: "state-available",
-    assigned: "state-assigned",
-  };
-  return `chip ${map[state] ?? ""}`;
-}
+import { nameDisplay } from "@/lib/name-display";
+import { friendlyAddress } from "@/lib/ton";
 
 export default function NameDetailView({ item }: { item: NameDetail }) {
   const t = getDictionary("en");
   const kind = item.kind;
+  const value = encodeURIComponent(item.value);
+  const label = nameDisplay(kind, item.value);
+  const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: t.auction, available: t.available, assigned: t.assigned };
+  const wallet = friendlyAddress(item.owner_wallet, false) ?? item.owner_wallet;
+  const nft = friendlyAddress(item.nft_address) ?? item.nft_address;
+  const links: [string, string, string][] = kind === "username" ? [
+    ["Telegram username", `@${item.value}`, `https://t.me/${value}`],
+    ["Web address", `t.me/${item.value}`, `https://t.me/${value}`],
+    ["TON Web 3.0 address", `${item.value}.t.me`, `https://tonviewer.com/${value}.t.me`],
+  ] : [];
   return (
-    <section className="card fade-up" aria-label={kind === "username" ? t.usernames : t.numbers}>
-      <dl className="detail-grid">
-        <dt>{t.state}</dt>
-        <dd>
-          <span className={stateBadgeClass(item.state)}>{item.state}</span>
-        </dd>
-        <dt>{t.price}</dt>
-        <dd className="mono">{item.price ? formatMoney(item.price) : "—"}</dd>
-        <dt>{t.owner}</dt>
-        <dd className="mono break-all">{item.owner_wallet ?? "—"}</dd>
-        <dt>{t.nftAddress}</dt>
-        <dd className="mono break-all">{item.nft_address ?? "—"}</dd>
-        <dt>{t.auctionEnds}</dt>
-        <dd>{formatDateTime(item.auction_ends_at) ?? "—"}</dd>
-        <dt>{t.seq}</dt>
-        <dd className="mono">{item.seq}</dd>
-        <dt>{t.updated}</dt>
-        <dd>{formatDateTime(item.updated_at) ?? "—"}</dd>
-      </dl>
-      <p className="hint mt-4">{t.openInExplorerHint}</p>
-    </section>
+    <div>
+      <Link href={kind === "username" ? "/usernames" : "/numbers"} className="breadcrumb">← {kind === "username" ? t.usernames : t.numbers}</Link>
+      <div className="name-head">
+        <h1>{kind === "username" ? `${item.value}.t.me` : label}</h1>
+        <span className={`status-badge status-${item.state}`}>{states[item.state] ?? item.state}</span>
+      </div>
+      <div className="name-layout">
+        <NameArt kind={kind} value={item.value} label={label} />
+        <div className="name-panels">
+          {item.price && (
+            <section className="name-panel">
+              <h2>Sale price</h2>
+              <dl><div><dt className="price-value">{formatMoney(item.price)}</dt><dd><small>{`As checked ${formatDateTime(item.updated_at) ?? "—"}`}</small></dd></div></dl>
+            </section>
+          )}
+          <section className="name-panel">
+            <h2>Owner wallet</h2>
+            {wallet ? <AddressLine address={wallet} full /> : <p className="wallet-full">No owner recorded.</p>}
+          </section>
+          <section className="name-panel">
+            <h2>Details</h2>
+            <dl>
+              {links.map(([name, text, url]) => (
+                <div key={name}><dt>{name}</dt><dd><a href={url} target="_blank" rel="noreferrer">{text}</a></dd></div>
+              ))}
+              {kind === "number" && <div><dt>Anonymous number</dt><dd>{label}</dd></div>}
+              <div><dt>{t.nftAddress}</dt><dd>{nft ? <AddressLine address={nft} /> : "—"}</dd></div>
+              {item.auction_ends_at && <div><dt>{t.auctionEnds}</dt><dd>{formatDateTime(item.auction_ends_at)}</dd></div>}
+              <div><dt>{t.updated}</dt><dd>{formatDateTime(item.updated_at) ?? "—"}</dd></div>
+            </dl>
+          </section>
+          <div className="name-actions">
+            <a className="button button-primary" href={`https://fragment.com/${kind}/${value}`} target="_blank" rel="noreferrer">Open on Fragment ↗</a>
+          </div>
+          <p className="hint">{t.openInExplorerHint}</p>
+        </div>
+      </div>
+    </div>
   );
 }

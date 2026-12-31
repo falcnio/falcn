@@ -8,12 +8,12 @@
 .marketing-footer { position:relative; justify-content:center; font-size:.82rem; color:var(--muted); border-top:1px solid var(--border); padding-block:30px; }
 .public-content { padding-block:45px 75px; min-height:calc(100svh - 160px); max-width:1160px; }
 .landing {
-  --bg:#0c1033; --gold:#ffc65c; --text:#f4f4ff; --muted:#c1c6e6;
+  --bg:#1a2026; --gold:#ffc65c; --text:#ffffff; --muted:#a9b8c6;
   --border:#ffffff2b; --border-strong:#ffffff58; --accent:var(--gold);
   --surface:transparent; --accent-contrast:var(--bg); --surface-hover:#ffffff14;
   --height:max(590px,calc(100svh - 73px));
   position:relative; isolation:isolate; overflow:clip; color:var(--text);
-  background:#0c1033; color-scheme:dark;
+  background:#1a2026; color-scheme:dark;
 }
 .landing .marketing-header { background:color-mix(in srgb,var(--bg) 92%,transparent); transition:background .45s; }
 .story { position:relative; }
@@ -42,15 +42,15 @@
 .landing[data-still="true"] .pin { position:relative; top:0; }
 .halo {
   position:absolute; inset:2%; border-radius:50%;
-  background:radial-gradient(closest-side,#7a5cff85,#4829cd33 55%,transparent);
+  background:radial-gradient(closest-side,#248bda70,#1f7fc42b 55%,transparent);
 }
-.stage .gift-animation { position:absolute; inset:14%; filter:drop-shadow(0 24px 30px #05071d88); }
+.stage .gift-animation { position:absolute; inset:14%; filter:drop-shadow(0 24px 30px #05090d88); }
 .stage .gift-animation img,.stage .gift-animation > span:last-child { display:block; width:100%; height:100%; }
 .stage .gift-animation > img + span { position:absolute; inset:0; }
 .gift-controls {
   position:absolute; z-index:5; left:50%; bottom:19%; transform:translateX(-50%);
   display:flex; align-items:center; gap:12px; padding:6px; border-radius:100px;
-  border:1px solid var(--border); background:#0c1033d9; text-align:center;
+  border:1px solid var(--border); background:#1a2026d9; text-align:center;
 }
 .gift-controls button { display:grid; place-items:center; width:36px; height:36px; border:0; border-radius:50%; background:#ffffff12; color:var(--text); }
 .gift-controls button:hover { background:var(--gold); color:var(--bg); }
@@ -70,11 +70,11 @@
   @keyframes drift { from { translate:0 -10px; } to { translate:0 14px; } }
   @keyframes breathe { to { opacity:.6; scale:1.08; } }
 }
-.showcase { position:relative; z-index:4; background:#0c1033; padding-block:60px 80px; overflow:hidden; border-top:1px solid var(--border); }
+.showcase { position:relative; z-index:4; background:#1a2026; padding-block:60px 80px; overflow:hidden; border-top:1px solid var(--border); }
 .showcase h2 { text-align:center; font-size:clamp(1.5rem,3.4vw,2.8rem); margin:0 5vw 34px; }
 .marquee { display:flex; width:max-content; }
 .marquee ul { display:flex; gap:18px; padding:9px; margin:0; list-style:none; }
-.marquee li { display:grid; place-items:center; width:142px; aspect-ratio:1; border-radius:28px; border:1px solid var(--border); background:radial-gradient(circle at 50% 40%,#6242db55,transparent 70%); }
+.marquee li { display:grid; place-items:center; width:142px; aspect-ratio:1; border-radius:28px; border:1px solid var(--border); background:radial-gradient(circle at 50% 40%,#248bda55,transparent 70%); }
 .marquee .gift-thumb { position:relative; display:block; width:76%; height:76%; }
 .marquee img,.marquee .gift-animation,.marquee .gift-animation > span { display:block; width:100%; height:100%; }
 .marquee .gift-animation { position:absolute; inset:0; }
@@ -98,7 +98,7 @@
 }
 /* Sign-in continues the landing page's typography and full-bleed canvas. */
 body:has(.login-layout) {
-  --bg:#0c1033; --gold:#ffc65c; --text:#f4f4ff; --muted:#bdc4e6;
+  --bg:#1a2026; --gold:#ffc65c; --text:#ffffff; --muted:#a9b8c6;
   --border:#ffffff2b; --border-strong:#ffffff58; --accent:var(--gold);
   --accent-contrast:var(--bg); --bad:#ffb2ac;
   background:var(--bg); color:var(--text); color-scheme:dark;
@@ -113,7 +113,7 @@ body:has(.login-layout) .header-login { display:none; }
 .public-content .login-copy h1 {
   font:400 min(15.7vw,24svh,255px)/1.08 var(--display);
   text-transform:uppercase; white-space:nowrap; letter-spacing:.005em;
-  color:transparent; -webkit-text-stroke:clamp(1px,.14vw,2.5px) #f4f4ff;
+  color:transparent; -webkit-text-stroke:clamp(1px,.14vw,2.5px) #ffffff;
 }
 .login-copy h1 span { color:var(--gold); -webkit-text-stroke:0; }
 .login-description { font:400 clamp(21px,1.95vw,32px)/1.28 var(--serif); max-width:17em; margin:24px 0 32px; text-wrap:balance; }
@@ -127,10 +127,10 @@ body:has(.login-layout) .header-login { display:none; }
 .login-art {
   position:relative; width:min(100%,78svh,760px); aspect-ratio:1.12;
   margin:auto; isolation:isolate;
-  background:radial-gradient(closest-side,#6242db59,#4829cd1f 64%,transparent);
+  background:radial-gradient(closest-side,#248bda4d,#1f7fc41f 64%,transparent);
 }
-.login-gift { position:absolute; inset:14% 18%; display:grid; place-items:center; filter:drop-shadow(0 20px 24px #05021966); }
-.orbit { position:absolute; inset:23% 0; border:1px solid #afa8ff57; border-radius:50%; }
+.login-gift { position:absolute; inset:14% 18%; display:grid; place-items:center; filter:drop-shadow(0 20px 24px #02060966); }
+.orbit { position:absolute; inset:23% 0; border:1px solid #4db2ff57; border-radius:50%; }
 .orbit-back { transform:rotate(-31deg); }
 .orbit-front { transform:rotate(31deg); border-color:#ffc65c66; }
 .login-copy .inline-error { margin:0 0 20px; max-width:390px; }

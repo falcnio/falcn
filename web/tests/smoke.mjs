@@ -246,6 +246,7 @@ try {
   assert(comparePage.includes("FixtureBloom-2"), "compare page (batchGet up to 4)");
   const usernameDetail = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
+  assert(usernameDetail.includes("collectible username card"), "username card colours");
   const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");
   for (const [html, title] of [

@@ -383,6 +383,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usernames:unowned": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usernames that are not NFTs, for a searched name: the name and similar ones.
+         * @description Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute and not stored. There is no list of every unowned username; results exist only for a search.
+         */
+        get: operations["searchUnownedUsernames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/numbers": {
         parameters: {
             query?: never;
@@ -773,6 +793,18 @@ export interface components {
             fiat?: components["schemas"]["Money"];
             /** Format: date-time */
             observed_at: string;
+        };
+        UnownedUsernames: {
+            query: string;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            results: {
+                username: string;
+                /** @enum {string} */
+                status: "available" | "taken" | "unavailable";
+                minimum_bid?: components["schemas"]["Money"];
+            }[];
         };
         NameDetail: {
             /** @enum {string} */
@@ -2038,6 +2070,64 @@ export interface operations {
             };
             /** @description RFC 9457 problem. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchUnownedUsernames: {
+        parameters: {
+            query: {
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names that are not NFTs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnownedUsernames"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

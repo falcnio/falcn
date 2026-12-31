@@ -34,6 +34,7 @@ type CoverageSource interface {
 
 type Options struct {
 	TelegramRefresh *TelegramRefresh
+	Fragment        *FragmentSearch
 	Coverage        CoverageSource
 	EnableCoverage  bool
 	Items           ItemSource
@@ -115,6 +116,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
 	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
 	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
+	s.mux.HandleFunc("GET /v1/usernames:unowned", s.unownedUsernames)
 	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
 	s.mux.HandleFunc("GET /v1/usernames/{username}/purchase", s.namePurchase)
 	s.mux.HandleFunc("GET /v1/numbers", s.namesList)
@@ -135,7 +137,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/v1/items:refreshTelegram", "/v1/collections:grid":
+	case "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned":
 		return true
 	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true

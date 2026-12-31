@@ -5,7 +5,8 @@ import AddressLine from "@/components/AddressLine";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
 import { Icon } from "@/components/Icons";
-import { getName, getNames, type NameDetail } from "@/lib/api";
+import { UnownedList } from "@/components/UnownedNames";
+import { getName, getNames, getUnownedUsernames, type NameDetail } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { formatDay, nameDisplay, type NameKind } from "@/lib/name-display";
@@ -29,26 +30,31 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
   const t = getDictionary("en");
   const base = kind === "username" ? "/usernames" : "/numbers";
   const q = typeof searchParams.q === "string" ? cleanQuery(kind, searchParams.q) : "";
-  const state = typeof searchParams.state === "string" && STATES.includes(searchParams.state) ? searchParams.state : "";
+  const unowned = kind === "username" && searchParams.state === "unowned";
+  const state = unowned ? "unowned" : typeof searchParams.state === "string" && STATES.includes(searchParams.state) ? searchParams.state : "";
   const grid = searchParams.view === "grid";
   const cursor = typeof searchParams.cursor === "string" ? searchParams.cursor : undefined;
   const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: t.auction, available: t.available, assigned: t.assigned };
 
   let missing = "";
-  if (q) {
+  if (q && !unowned) {
     const found = await getName(kind, q);
     if (found.ok) redirect(`${base}/${encodeURIComponent(found.data.value)}`);
+    // A username with no NFT record may still have a status on Fragment.
+    if (found.status === 404 && kind === "username" && q.length >= 4) redirect(`${base}?state=unowned&q=${encodeURIComponent(q)}`);
     missing = found.status === 404 ? `${nameDisplay(kind, q)}: ${t.nameNotFound}` : t.unavailable;
   }
-  const list = await getNames(kind, { state: state || undefined, limit: 48, cursor });
+  const search = unowned && q.length >= 4 ? await getUnownedUsernames(q) : null;
+  const list = unowned ? null : await getNames(kind, { state: state || undefined, limit: 48, cursor });
 
   function href(next: { state?: string; view?: string; cursor?: string }) {
     const params = new URLSearchParams();
-    const merged = { state, view: grid ? "grid" : "", cursor: "", ...next };
+    // The search term only belongs to the Not owned results.
+    const merged = { state, view: grid ? "grid" : "", cursor: "", q: unowned && next.state === undefined ? q : "", ...next };
     for (const [key, value] of Object.entries(merged)) if (value) params.set(key, value);
     return params.size ? `${base}?${params}` : base;
   }
-  const tabs = [["", t.all], ["for_sale", t.forSale], ["owned", t.owned]] as const;
+  const tabs = [["", t.all], ["for_sale", t.forSale], ["owned", t.owned], ...(kind === "username" ? [["unowned", "Not owned"]] : [])];
 
   return (
     <div className="market">
@@ -60,7 +66,8 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         <form action={base} className="market-search" role="search">
           <Icon name="search" width="19" />
           {kind === "number" && <span className="prefix" aria-hidden="true">+888</span>}
-          <input type="search" name="q" data-search-input aria-label={t.search}
+          {unowned && <input type="hidden" name="state" value="unowned" />}
+          <input type="search" name="q" data-search-input aria-label={t.search} defaultValue={unowned ? q : undefined}
             placeholder={kind === "username" ? "Enter a Telegram username…" : "Enter a number…"} />
           <button type="submit" className="button button-primary button-sm">{t.search}</button>
         </form>
@@ -68,7 +75,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
       </header>
 
       <div className="market-tools">
-        <h2>{state ? states[state] : kind === "username" ? "All usernames" : "All numbers"}</h2>
+        <h2>{unowned ? "Not owned" : state ? states[state] : kind === "username" ? "All usernames" : "All numbers"}</h2>
         <nav className="segmented" aria-label="Status">
           {tabs.map(([key, label]) => (
             <Link key={key || "all"} href={href({ state: key })} prefetch={false} aria-current={state === key ? "true" : undefined}>{label}</Link>
@@ -80,7 +87,19 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         </nav>
       </div>
 
-      {!list.ok ? <p className="card">{t.unavailable}</p>
+      {!list ? (
+        !search ? (
+          <div className="card unowned-intro">
+            <p>{q ? "Type at least 4 letters." : "Search a name to see it and similar names that nobody holds as an NFT: available, taken or unavailable."}</p>
+            {!q && <p className="unowned-examples">Try {["otabek", "crypto", "durov"].map((name) => <Link key={name} className="chip" prefetch={false} href={href({ state: "unowned" }) + `&q=${name}`}>{name}</Link>)}</p>}
+          </div>
+        ) : !search.ok ? <p className="card">{search.status === 429 ? "Username search is busy. Try again shortly." : t.unavailable}</p>
+          : !search.data.results.length ? <p className="card">{`Every name Fragment shows for “${q}” is already an NFT.`}</p>
+          : <>
+              <p className="hint mb-3" role="status">{`${search.data.results.length} not owned for “${q}”, as read from Fragment`}</p>
+              <UnownedList names={search.data.results} grid={grid} />
+            </>
+      ) : !list.ok ? <p className="card">{t.unavailable}</p>
         : !list.data.names.length ? <p className="card">{t.noNames}</p>
         : grid ? (
           <div className="name-grid">
@@ -134,7 +153,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
 
       <div className="mt-5 flex gap-2">
         {cursor && <Link href={href({})} className="button">← First page</Link>}
-        {list.ok && list.data.next_cursor && <Link href={href({ cursor: list.data.next_cursor })} className="button">{t.nextPage} →</Link>}
+        {list?.ok && list.data.next_cursor && <Link href={href({ cursor: list.data.next_cursor })} className="button">{t.nextPage} →</Link>}
       </div>
     </div>
   );

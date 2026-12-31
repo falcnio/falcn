@@ -21,6 +21,8 @@ ENTRYPOINT ["/source-fixture"]
 FROM scratch AS gateway
 WORKDIR /
 COPY --from=build /gateway /gateway
+# Outbound HTTPS (the public username search) needs the certificate roots.
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 65532:65532
 EXPOSE 8080
 ENV LOCHIN_HTTP_ADDR=0.0.0.0:8080

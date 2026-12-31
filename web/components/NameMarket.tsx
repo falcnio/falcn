@@ -121,7 +121,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
                         </div>
                       </div>
                     </td>
-                    <td data-label={t.price}>{item.price ? <><span className="market-price">{formatMoney(item.price)}</span><small>Sale price</small></> : "—"}</td>
+                    <td data-label={t.price}>{item.price ? <><span className="market-price">{formatMoney(item.price)}</span><small>Sale price</small></> : <span className="market-none">Not listed</span>}</td>
                     <td data-label={t.owner}>{wallet ? <AddressLine address={wallet} /> : <small>Not recorded</small>}</td>
                     <td data-label="Status"><span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span><small>{`Checked ${formatDay(item.updated_at)}`}</small></td>
                   </tr>

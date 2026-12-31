@@ -2970,3 +2970,13 @@ See the [decision records](decisions/0001-foundation.md).
   amounts leave the adapter; nothing is stored.
 - Go, 306 contract tests (pinned libraries), typecheck, build and smoke
   passed. The live Telegram call is not yet verified. Not deployed.
+
+## Black and bright blue design — 2026-12-31
+
+- Owner found the site low quality and asked for bright blue and black across
+  it, to be shown before any deployment. Black canvas, one bright blue, one
+  page width for header and content, larger type and tables, blue logo and
+  icons (gold removed), compact phone rows. Telegram's username card colours
+  are data and are unchanged.
+- Typecheck, build and smoke passed; browser check with sample records at
+  1600 px and 375 px. Light theme not rechecked. Not deployed.

@@ -4,24 +4,26 @@
   --heading: 'Manrope Variable',system-ui,sans-serif;
   --display: Anton,Impact,sans-serif;
   --serif: 'Newsreader Variable',Georgia,serif;
-  --bg:#1a2026; --surface:#212a33; --surface-solid:#212a33; --surface-hover:#293440;
-  --text:#ffffff; --muted:#8fa0b0; --border:#2e3a46; --border-strong:#405162;
-  --accent:#4db2ff; --accent-2:#8dceff; --accent-contrast:#0d1319; --primary:#1f7fc4; --gold:#ffc25c; --code:#12171c;
-  --good:#63dc94; --good-bg:#1d3a30; --warn:#ffcd75; --warn-bg:#3d3324;
-  --bad:#ff7b7f; --bad-bg:#3d272d; --info:#8dceff; --info-bg:#1f3547;
-  --grad:linear-gradient(100deg,#248bda,#4db2ff); --radius:10px;
-  --shadow:none; --shadow-lift:0 12px 28px #0003;
-  --skeleton:linear-gradient(100deg,#ffffff05 35%,#ffffff0d 50%,#ffffff05 65%);
+  /* Black and bright blue. */
+  --bg:#000000; --surface:#0a0e16; --surface-solid:#0a0e16; --surface-hover:#111927;
+  --text:#f4f8ff; --muted:#9fb0c8; --border:#1a2436; --border-strong:#2a3a57;
+  --accent:#2ea6ff; --accent-2:#7ac6ff; --accent-contrast:#000; --primary:#0a7cff; --code:#05080f;
+  --good:#4cc3ff; --good-bg:#05294a; --warn:#8fd0ff; --warn-bg:#0d2138;
+  --bad:#ff6b76; --bad-bg:#2c1016; --info:#8fd0ff; --info-bg:#0c1d33;
+  --grad:linear-gradient(100deg,#0a7cff,#2ec5ff); --radius:16px;
+  --shadow:none; --shadow-lift:0 16px 40px #0a7cff26;
+  --page:min(92%, 1280px);
+  --skeleton:linear-gradient(100deg,#ffffff06 35%,#ffffff10 50%,#ffffff06 65%);
 }
 :root[data-theme="light"] {
   color-scheme:light;
-  --bg:#f4f6f8; --surface:#fff; --surface-solid:#fff; --surface-hover:#eaf1f7;
-  --text:#111820; --muted:#566675; --border:#dee5eb; --border-strong:#bdc9d4;
-  --accent:#146fb3; --accent-2:#0f5c96; --accent-contrast:#fff; --primary:#1a78bd; --gold:#93600a; --code:#16202a;
-  --good:#177245; --good-bg:#ddf3e7; --warn:#83580d; --warn-bg:#f5edd9;
-  --bad:#b3292f; --bad-bg:#fce6e7; --info:#146fb3; --info-bg:#e2f0fb;
-  --grad:linear-gradient(100deg,#146fb3,#2a93de);
-  --skeleton:linear-gradient(100deg,#11182005 35%,#11182012 50%,#11182005 65%);
+  --bg:#f5f9ff; --surface:#fff; --surface-solid:#fff; --surface-hover:#e8f2ff;
+  --text:#050a14; --muted:#4c5c75; --border:#d8e4f5; --border-strong:#b4c9e8;
+  --accent:#0062d6; --accent-2:#004fae; --accent-contrast:#fff; --primary:#0a7cff; --code:#08111f;
+  --good:#0062d6; --good-bg:#dfeeff; --warn:#0b5aa8; --warn-bg:#e3f1ff;
+  --bad:#c0262f; --bad-bg:#fde8ea; --info:#0062d6; --info-bg:#e3f0ff;
+  --grad:linear-gradient(100deg,#0062d6,#0a9bff);
+  --skeleton:linear-gradient(100deg,#05102005 35%,#05102012 50%,#05102005 65%);
 }
 h1,h2,h3 {font-family:var(--heading); letter-spacing:-.03em;line-height:1.2}
 * { box-sizing: border-box; }
@@ -31,7 +33,7 @@ button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
 a { color: inherit; text-decoration: none; }
 button { cursor: pointer; }
-::selection { color: #fff; background: #1f7fc4; }
+::selection { color: #fff; background: #0a7cff; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .skip-link { position: fixed; top: -70px; left: 16px; z-index: 100; padding: 12px 20px; background: var(--accent); color: var(--accent-contrast); border-radius: 8px; }
 .skip-link:focus { top: 12px; }
@@ -40,7 +42,7 @@ button { cursor: pointer; }
 .grad-text { color: var(--accent); }
 .serif-word { font-family: Georgia, "Times New Roman", serif; font-weight: 400; font-style: italic; color: var(--accent); }
 .brand { display:inline-flex; align-items:center; font:700 25px/1 var(--heading); letter-spacing:-.055em; }
-.brand span { color:var(--gold); }
+.brand span { color:var(--accent); }
 .brand-mark {
   width:1.3em; height:1.3em; flex:none; margin-right:.22em;
   background:center / contain no-repeat url("/falcn-mark.svg");
@@ -58,7 +60,7 @@ button { cursor: pointer; }
 .icon-button { display: inline-grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: transparent; }
 .icon-button:hover { background: var(--surface-hover); color: var(--text); }
 .eyebrow { display: flex; align-items: center; gap: 9px; margin: 0 0 22px; font-size: .71rem; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
-.eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #ffcc740b; }
+.eyebrow-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #0a7cff26; }
 @keyframes fade-up { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 .fade-up { animation: fade-up .42s ease-out both; animation-delay: calc(var(--i, 0) * 22ms); }
 .skeleton { background: var(--skeleton); background-size: 200% 100%; animation: shimmer 1.5s linear infinite; border-radius: 6px; }

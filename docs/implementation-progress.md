@@ -3201,3 +3201,31 @@ stored) and with TonAPI.
   its public checks with the old gateway and web still running. The
   public USDT filter returned 400. Redirected migration stdin and made
   the workflow require the final deployment marker before retrying.
+
+## Radar-orbit landing page redesign — 2026-12-31
+
+- Replaced the scroll-hijacked public landing page (`/`) with a static
+  radar-orbit showcase (`web/components/LandingPage.tsx`,
+  `web/app/marketing.css`) and removed unused `web/components/LandingArt.tsx`.
+  The hero opens directly on the headline and CTAs, followed by an interactive
+  3D-tilting gift radar with 5 orbiting priority models from `FIRST_MODELS`,
+  an edge-faded capability tape, three guarantee cards, an illustrative
+  OpenAPI 3.1 response preview (`price: null` — no fabricated live prices),
+  an interactive orb-weaver cursor silk web with upright domain labels, and a
+  Radar Horizon footer keeping a single `/status` link.
+- Fixed a synchronous `lottie_light` `"DOMLoaded"` race in
+  `web/components/GiftAnimation.tsx` that left animated `.tgs` stickers hidden
+  when already mounted, and added a single cache-bypass retry for stale media
+  responses while preserving all existing exports for gallery pages.
+- Updated `web/tests/smoke.mjs` to assert the radar-orbit landing markup and
+  keep offline CI execution deterministic; `--serve` preview mode can proxy
+  hosted sticker art from `LOCHIN_MEDIA_UPSTREAM` with a local vector Lottie
+  fallback after smoke assertions finish.
+- Verified locally on Windows (rebased onto `eb63aed`): `npm --prefix web run
+  typecheck`, `npm --prefix web run build` (`/` static prerendered),
+  `npm --prefix web run smoke` (16.8 ms static landing, zero gateway
+  requests), headless Chromium visual check with zero console/network errors,
+  `gofmt`, `go vet ./...`, `go test -count=1 ./...`, and the Python HTTP
+  contract suite (312 tests OK, 1 POSIX-only skip on Windows). Linux race
+  testing runs in GitHub Actions CI; live production deployment is not part of
+  this change.

@@ -2838,3 +2838,28 @@ See the [decision records](decisions/0001-foundation.md).
   long lists, hidden input for the form. Typecheck, build and smoke passed.
   Browser check: keyboard sort choice, searchable collection choice, phone
   width. Not checked with a screen reader. Choosing needs JavaScript.
+
+## Release, migration 010 and backups — 2026-12-30
+
+- Merged falcnio/falcn#51 (CI passed) and deployed `a543242` with the
+  Deploy production workflow (run 52799089818, succeeded).
+- Took Lightsail snapshot `falcn-pre-migration-010-202612301706` (still
+  `pending` when last read), then applied `010_original_gifts` to production
+  with the migration runner (1m47s; `events` locked during validation for up
+  to that long).
+- Live: public pages responded; landing checked in a browser. Signed-in pages
+  not checked. Gateway: collection grid and attributes 200. Attributes returned
+  503 once under load. `items:search` (60 rows) measured 11.2 s during the
+  restore test, then 9.9, 5.9 and 5.2 s; no pre-release figure to compare.
+- Original gift data is not yet ingested, so Stars badges are absent.
+- Database dump `falcn-20261230-164048.dump` (714,658,296 bytes) succeeded.
+  `falcn-backup.timer` enabled (daily 02:30 UTC). TON timer replaced with the
+  30-minutes-after-finish schedule.
+- Restore test of that dump passed in 1916 s: checksum OK, 6,840,387 events
+  (sequence matches), 920,613 items, 920,207 listings, no invalid indexes,
+  constraint checks passed; throwaway container and volume removed. This dump
+  predates migration 010, so restoring it needs 010 applied afterwards.
+- Checked 2026-12-31 03:10 UTC: the pre-migration snapshot is `available`; the
+  first scheduled dump `falcn-20261231-023000.dump` (715,873,163 bytes)
+  succeeded, not restore-tested. No automatic Lightsail snapshot was listed
+  yet (scheduled from 03:00 UTC).

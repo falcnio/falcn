@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/falcnio/falcn/libs/events"
 	"github.com/falcnio/falcn/libs/eventstore"
+	"github.com/falcnio/falcn/libs/freshness"
 	"github.com/falcnio/falcn/libs/normalize"
 	"github.com/falcnio/falcn/libs/projector"
 	"github.com/falcnio/falcn/libs/sources"
@@ -631,5 +633,136 @@ func TestDBFloorsExcludeStaleListings(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("STARS facet floor missing after stale exclusion: %+v", result.Facets)
+	}
+}
+
+// TestDBBatchGetMatchesItemFreshness proves batchGet labels age and the
+// second price as the single-item route does, so an old listing is never
+// served as current. Runs only with LOCHIN_TEST_DATABASE_URL.
+func TestDBBatchGetMatchesItemFreshness(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := projector.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewDBItemSource(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	// A pinned clock makes both routes compute the same ages.
+	source.now = func() time.Time { return now }
+	appendEvent := func(e events.Event, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, e, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	title := "Age Bloom"
+	issued, total := uint32(10), uint32(100)
+	collection := sources.Collection{GiftID: "5000000000000000071", Title: &title, Issued: &issued, Total: &total}
+	checked := now.Add(-time.Hour)
+	appendEvent(normalize.CollectionAdded(collection, checked, now))
+	permille, backdrop := uint16(15), uint32(77)
+	for num, slug := range []string{"AgeBloom-1", "AgeBloom-2"} {
+		appendEvent(normalize.ItemMinted(sources.Gift{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: checked},
+			GiftID: collection.GiftID, Slug: slug, Num: uint32(num + 1),
+			Attributes: sources.Attributes{
+				Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: &permille}, DocumentID: "6000000000000000001"},
+				Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+				Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+			},
+		}, events.OriginUpgrade, now))
+	}
+	gram, gramPrice := "GRAM", "25000000000"
+	listing := func(market string, age time.Duration) sources.Listing {
+		observed := now.Add(-age)
+		return sources.Listing{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID, Slug: "AgeBloom-1", Num: 1, Market: market,
+			Currency: "STARS", PriceNative: "1000",
+			ListedAt: observed.Add(-time.Hour), PriceChangedAt: observed,
+		}
+	}
+	dual := listing("telegram", 5*time.Second)
+	dual.Currency2, dual.PriceNative2 = &gram, &gramPrice
+	appendEvent(normalize.ListingCreated(dual, now))
+	appendEvent(normalize.ListingCreated(listing("fragment", 30*time.Second), now))
+	appendEvent(normalize.ListingCreated(listing("getgems", 2*time.Hour), now))
+	appendEvent(normalize.ListingCreated(listing("mrkt", 5*time.Second), now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	// Recent but flagged by the floor pass: stale whatever its age says.
+	if _, err := db.ExecContext(ctx, `UPDATE listings SET is_stale=true WHERE market=$1 AND item_id=(SELECT item_id FROM items WHERE slug='AgeBloom-1')`, marketIDsByName["mrkt"]); err != nil {
+		t.Fatal(err)
+	}
+
+	slugs := []string{"AgeBloom-1", "AgeBloom-2"}
+	batch, err := source.BatchGet(ctx, slugs)
+	if err != nil || batch.Found != 2 {
+		t.Fatalf("batch=%+v err=%v", batch, err)
+	}
+	wire := func(v any) string {
+		data, err := json.Marshal(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	for i, slug := range slugs {
+		single, err := source.Item(ctx, slug)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := wire(batch.Entries[i].Item), wire(single); got != want {
+			t.Fatalf("%s differs between routes:\nbatch  %s\nsingle %s", slug, got, want)
+		}
+	}
+
+	item := batch.Entries[0].Item
+	if item.Freshness == nil || item.Freshness.State != freshness.Stale {
+		t.Fatalf("item freshness=%+v", item.Freshness)
+	}
+	want := map[string]struct {
+		state freshness.State
+		stale bool
+	}{
+		"telegram": {freshness.Fresh, false},
+		"fragment": {freshness.Delayed, false},
+		"getgems":  {freshness.Stale, true},
+		"mrkt":     {freshness.Fresh, true},
+	}
+	if len(item.Listings) != len(want) {
+		t.Fatalf("listings=%+v", item.Listings)
+	}
+	for _, l := range item.Listings {
+		expected := want[l.Market]
+		if l.Freshness == nil || l.Freshness.State != expected.state || l.IsStale != expected.stale {
+			t.Fatalf("%s freshness=%+v is_stale=%v", l.Market, l.Freshness, l.IsStale)
+		}
+		if l.Market != "telegram" {
+			if l.Price2 != nil {
+				t.Fatalf("%s price_2=%+v", l.Market, l.Price2)
+			}
+		} else if l.Price2 == nil || string(l.Price2.Currency()) != gram || l.Price2.Decimal() != "25" {
+			t.Fatalf("telegram price_2=%+v", l.Price2)
+		}
 	}
 }

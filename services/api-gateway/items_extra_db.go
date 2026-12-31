@@ -149,13 +149,16 @@ func (s *DBItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetRe
 	if err != nil {
 		return BatchGetResult{}, err
 	}
+	// One clock reading ages every item and listing in the batch.
+	now := s.clock()
 	for slug, scanned := range found {
+		scanned.detail.Freshness = assessFreshness(now, scanned.detail.CheckedAt, itemFreshnessTarget)
 		applyCollectionListings(&scanned.detail.Collection, counts[scanned.giftID], floors[scanned.giftID])
 		found[slug] = scanned
 	}
 
 	listingRows, err := s.db.QueryContext(ctx, `
-		SELECT i.slug, l.market, l.currency, l.price_native::text, l.listed_at, l.price_changed_at
+		SELECT i.slug, `+listingDetailColumns+`
 		FROM listings l JOIN items i ON i.item_id=l.item_id
 		WHERE i.slug = ANY($1) AND l.status=1
 		ORDER BY i.slug ASC, l.market ASC, l.price_native ASC`, pq.Array(slugs))
@@ -165,13 +168,7 @@ func (s *DBItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetRe
 	defer listingRows.Close()
 	for listingRows.Next() {
 		var slug string
-		var market, currencyID int
-		var priceText string
-		var listedAt, changedAt time.Time
-		if err := listingRows.Scan(&slug, &market, &currencyID, &priceText, &listedAt, &changedAt); err != nil {
-			return BatchGetResult{}, err
-		}
-		amount, err := money.FromMinor(currencyName(currencyID), priceText)
+		listing, err := scanListingDetail(listingRows.Scan, now, &slug)
 		if err != nil {
 			return BatchGetResult{}, err
 		}
@@ -179,7 +176,7 @@ func (s *DBItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetRe
 		if !ok {
 			continue
 		}
-		scanned.detail.Listings = append(scanned.detail.Listings, ListingDetail{Market: marketName(market), Price: amount, ListedAt: listedAt, PriceChangedAt: changedAt})
+		scanned.detail.Listings = append(scanned.detail.Listings, listing)
 		found[slug] = scanned
 	}
 	if err := listingRows.Err(); err != nil {

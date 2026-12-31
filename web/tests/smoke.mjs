@@ -245,7 +245,7 @@ try {
   assert(statusPage.includes("original gift details") && statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
   const developersPage = await (await fetch(`${base}/docs`)).text();
-  assert(developersPage.includes("/v1/items:search") && developersPage.includes("no public API key yet"), "public documentation page");
+  assert(developersPage.includes("/v1/items:search") && developersPage.includes("no public API key yet") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
   const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
   assert(lookupPage.includes("FixtureBloom-1") && lookupPage.includes("Nope-9"), "lookup page (batchGet found/missing)");
   const comparePage = await (await authenticatedFetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();

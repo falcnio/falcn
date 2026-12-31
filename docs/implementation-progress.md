@@ -3017,3 +3017,8 @@ See the [decision records](decisions/0001-foundation.md).
   without freshness or the second price (`items_extra_db.go`).
 - Typecheck, build, smoke and browser check (desktop, 375 px) passed. Not
   deployed.
+- Rewritten in plain words (2026-12-31): three-step start, copy-paste tasks,
+  word list, per-endpoint field meanings, "Try it" links, endpoint filter, 26
+  endpoints. All 12 live links, the cheapest-gifts task and the search samples
+  returned 200 against the production gateway (run with the operator key, not
+  through a signed-in browser). Smoke and browser checks passed. Not deployed.

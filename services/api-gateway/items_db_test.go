@@ -469,6 +469,42 @@ func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
 		batch.Entries[0].Item.Collection.ListedCount != 4 {
 		t.Fatalf("batch item0=%+v", batch.Entries[0].Item)
 	}
+
+	// The broad price sort walks the price index instead of pricing every
+	// match first. Both paths must return the same pages, including an item
+	// whose second, cheaper listing decides its place.
+	appendEvent(normalize.ListingCreated(listing(3, "getgems", "STARS", "50"), now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	defer func(previous int) { priceWalkMinTotal = previous }(priceWalkMinTotal)
+	listedOnly := &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "listed", Op: "eq", Values: []string{"true"}}}
+	walk := func(minTotal int, currency string, desc bool, where *BoolNode) []string {
+		priceWalkMinTotal = minTotal
+		var slugs []string
+		var cursor *SearchCursor
+		for page := 0; page < 20; page++ {
+			result, err := source.Search(ctx, SearchQuery{Where: where, SortField: "price", SortDesc: desc, SortCurrency: currency, Limit: 2, Cursor: cursor})
+			if err != nil {
+				t.Fatal(err)
+			}
+			slugs = append(slugs, slugsOf(result.Items)...)
+			if cursor = nextCursor(result); cursor == nil {
+				break
+			}
+		}
+		return slugs
+	}
+	for _, currency := range []string{"STARS", "GRAM", "USD"} {
+		for _, desc := range []bool{false, true} {
+			for _, where := range []*BoolNode{nil, listedOnly} {
+				priced, walked := walk(1<<30, currency, desc, where), walk(0, currency, desc, where)
+				if !equal(priced, walked) {
+					t.Fatalf("%s desc=%v filtered=%v: priced=%v walked=%v", currency, desc, where != nil, priced, walked)
+				}
+			}
+		}
+	}
 }
 
 // TestDBFloorsExcludeStaleListings proves collection floors and facet

@@ -23,7 +23,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         if (!response.ok) throw new Error("GitHub profile could not be read");
         const profile = await response.json();
-        if (!Number.isSafeInteger(profile.id) || typeof profile.login !== "string") throw new Error("Invalid GitHub profile");
+        if (!Number.isSafeInteger(profile.id) || profile.id < 1 || typeof profile.login !== "string") throw new Error("Invalid GitHub profile");
         return { id: profile.id, login: profile.login };
       },
     },
@@ -31,14 +31,24 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   })],
   callbacks: {
     signIn({ account }) { return authConfigured() && account?.provider === "github"; },
-    jwt({ token, user }) {
+    jwt({ token, user, account }) {
       // OAuth credentials and full profiles never enter the session cookie.
-      if (user) return { sub: user.id, name: user.name };
-      return token;
+      // Auth.js assigns user.id a UUID. Only providerAccountId is GitHub's ID.
+      const id = user ? account?.providerAccountId : token.sub;
+      // Expire old UUID sessions so the user can sign in again from /account.
+      if (!id || !/^[1-9][0-9]{0,18}$/.test(id)) return null;
+      return user ? { sub: id, name: user.name } : token;
     },
     session({ session, token }) {
       // id is the public GitHub account number; API keys belong to it.
-      return { expires: session.expires, user: { name: token.name, id: token.sub } };
+      return {
+        expires: session.expires,
+        user: {
+          name: token.name,
+          id: token.sub,
+          image: `https://avatars.githubusercontent.com/u/${token.sub}?v=4`,
+        },
+      };
     },
   },
 });

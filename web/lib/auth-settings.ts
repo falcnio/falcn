@@ -13,6 +13,6 @@ export function authConfigured(): boolean {
 export function safeReturnTo(value: unknown): string {
   if (typeof value !== "string" || value.length > 2048 || !value.startsWith("/") || value.startsWith("//") || /[\\\x00-\x1f]/.test(value)) return "/collections";
   const url = new URL(value, "https://falcn.invalid");
-  if (url.origin !== "https://falcn.invalid" || !/^\/(collections|items|search|lookup|compare|usernames|numbers|developers)(\/|$)/.test(url.pathname)) return "/collections";
+  if (url.origin !== "https://falcn.invalid" || !/^\/(collections|items|search|lookup|compare|usernames|numbers|developers|account)(\/|$)/.test(url.pathname)) return "/collections";
   return url.pathname + url.search;
 }

@@ -2957,3 +2957,30 @@ See the [decision records](decisions/0001-foundation.md).
   similarity; 20 Fragment colours map onto 19 backdrops.
 - Card, signs, "Telegram username" label and the `EQ…` owner layout follow the
   owner's screenshot. "Purchased" and "Bought for" are omitted: not collected.
+- Released as falcnio/falcn#60, deployed `d3a748f` 2026-12-31. Signed-in page
+  not checked visually.
+
+## Purchase date and price for names — 2026-12-31
+
+- Owner asked for Telegram's "Purchased" and "Bought for" rows and approved
+  using the connected account. Reread §§4, 6.6 (`fragment.getCollectibleInfo`).
+  New `GET /v1/{usernames,numbers}/{value}/purchase`: on demand through the
+  broker worker, only for indexed names, memory cache (6 h, 1 h when absent),
+  20 lookups a minute, never more than two queue slots. Only the date and
+  amounts leave the adapter; nothing is stored.
+- Go, 306 contract tests (pinned libraries), typecheck, build and smoke
+  passed. The live Telegram call is not yet verified. Not deployed.
+
+## Black and bright blue design — 2026-12-31
+
+- Owner found the site low quality and asked for bright blue and black across
+  it, to be shown before any deployment. Black canvas, one bright blue, one
+  page width for header and content, larger type and tables, blue logo and
+  icons (gold removed), compact phone rows. Telegram's username card colours
+  are data and are unchanged.
+- Typecheck, build and smoke passed; browser check with sample records at
+  1600 px and 375 px. Light theme not rechecked. Not deployed.
+- Motion added (`web/app/motion.css`): page and list entrances, drifting
+  background light, username card sweep and floating signs, turning sign-in
+  rings. All under `prefers-reduced-motion: no-preference`. Smoke passed;
+  checked in the preview. Not deployed.

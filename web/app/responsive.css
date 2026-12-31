@@ -1,11 +1,11 @@
 @media(max-width:1100px) {
   .workspace-bar { height:62px; gap:14px; }
   .mobile-menu { display:grid; order:3; }
-  .workspace-bar nav { display:none; position:absolute; top:100%; left:0; right:0; padding:12px 5%; height:auto; max-height:calc(100dvh - 63px); overflow:auto; background:var(--surface); box-shadow:0 10px 20px #060a1e25; }
+  .workspace-bar nav { display:none; position:absolute; top:100%; left:0; right:0; padding:12px 5%; height:auto; max-height:calc(100dvh - 63px); overflow:auto; background:var(--surface); box-shadow:0 10px 20px #00000080; }
   .workspace-bar nav.is-open { display:block; }
   .workspace-bar nav a { height:46px; border:0; }
   .workspace-bar nav svg { display:block; }
-  .nav-backdrop { display:block; position:fixed; inset:63px 0 0; background:#0b0f1380; }
+  .nav-backdrop { display:block; position:fixed; inset:63px 0 0; background:#000000b3; }
   .topbar-actions { gap:8px; }
 }
 @media(max-width:740px) {

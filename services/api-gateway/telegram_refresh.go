@@ -29,6 +29,8 @@ type TelegramRefresh struct {
 	store  *eventstore.Store
 	socket string
 	slots  chan struct{}
+
+	purchases purchaseCache
 }
 
 func NewTelegramRefresh(source *DBItemSource, socket string) (*TelegramRefresh, error) {

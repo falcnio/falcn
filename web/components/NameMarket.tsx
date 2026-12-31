@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import AddressLine from "@/components/AddressLine";
 import NumberArt from "@/components/NumberArt";
@@ -83,12 +84,12 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         : !list.data.names.length ? <p className="card">{t.noNames}</p>
         : grid ? (
           <div className="name-grid">
-            {list.data.names.map((item) => {
+            {list.data.names.map((item, index) => {
               const label = nameDisplay(kind, item.value);
               const link = `${base}/${encodeURIComponent(item.value)}`;
               const wallet = owner(item);
               return (
-                <article key={item.value} className="name-card">
+                <article key={item.value} className="name-card" style={{ "--i": Math.min(index, 14) } as CSSProperties}>
                   <Link href={link} prefetch={false}>{kind === "username" ? <UsernameCard username={item.value} /> : <NumberArt value={item.value} label={label} />}</Link>
                   <div>
                     <Link href={link} prefetch={false}>{label}</Link>
@@ -105,11 +106,11 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
               <tr><th>{kind === "username" ? "Username" : "Number"}</th><th>{t.price}</th><th>{t.owner}</th><th>Status</th></tr>
             </thead>
             <tbody>
-              {list.data.names.map((item) => {
+              {list.data.names.map((item, index) => {
                 const label = nameDisplay(kind, item.value);
                 const wallet = owner(item);
                 return (
-                  <tr key={item.value}>
+                  <tr key={item.value} style={{ "--i": Math.min(index, 14) } as CSSProperties}>
                     <td>
                       <div className="name-cell">
                         {kind === "username" ? <UsernameCard username={item.value} bare /> : <NumberArt value={item.value} label={label} />}
@@ -121,7 +122,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
                         </div>
                       </div>
                     </td>
-                    <td data-label={t.price}>{item.price ? <><span className="market-price">{formatMoney(item.price)}</span><small>Sale price</small></> : "—"}</td>
+                    <td data-label={t.price}>{item.price ? <><span className="market-price">{formatMoney(item.price)}</span><small>Sale price</small></> : <span className="market-none">Not listed</span>}</td>
                     <td data-label={t.owner}>{wallet ? <AddressLine address={wallet} /> : <small>Not recorded</small>}</td>
                     <td data-label="Status"><span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span><small>{`Checked ${formatDay(item.updated_at)}`}</small></td>
                   </tr>

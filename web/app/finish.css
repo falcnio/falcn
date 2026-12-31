@@ -1,0 +1,109 @@
+/* Layout and finish for the black and blue look. One page width keeps the
+   header, notice, content and footer on the same edges. */
+.workspace-bar,.workspace-body,.marketing-width { width:var(--page); }
+.market { max-width:none; }
+
+body:has(.workspace) { background:
+  radial-gradient(1100px 420px at 50% -80px, color-mix(in srgb, var(--primary) 22%, transparent), transparent 70%) no-repeat,
+  var(--bg); }
+
+.workspace-topbar { background:color-mix(in srgb, var(--bg) 80%, transparent); backdrop-filter:blur(14px); border-bottom:1px solid var(--border); }
+.workspace-bar { height:70px; gap:clamp(20px,3vw,44px); }
+.workspace-bar nav { gap:4px; font-size:.92rem; }
+.workspace-bar nav a { height:40px; padding:0 14px; border:0; border-radius:999px; transition:background .15s,color .15s; }
+.workspace-bar nav a:hover { background:var(--surface-hover); }
+.workspace-bar nav a[aria-current] { color:#fff; background:var(--primary); box-shadow:0 6px 22px color-mix(in srgb, var(--primary) 45%, transparent); }
+.user-avatar { background:var(--primary); color:#fff; }
+.workspace-notice { margin-bottom:28px; font-size:.8rem; }
+
+.button { border-radius:12px; font-weight:700; }
+.button-primary { box-shadow:0 8px 24px color-mix(in srgb, var(--primary) 40%, transparent); }
+.button-sm { min-height:40px; }
+.chip { border-radius:10px; }
+.chip:hover { border-color:var(--accent); color:var(--text); }
+.chip-active,.chip[aria-current="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
+.card { border-radius:var(--radius); }
+a.card:hover,.gift-card:hover,.workspace .gift-card:hover { border-color:var(--primary); box-shadow:var(--shadow-lift); }
+.gift-card { border-radius:var(--radius); }
+.search-input,.select-input,.text-input,.textarea-input { border-radius:12px; min-height:46px; font-size:.9rem; }
+.search-input:focus,.select-input:focus,.text-input:focus,.textarea-input:focus { outline:none; border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb, var(--primary) 25%, transparent); }
+.fresh-stale { background:transparent; border-color:var(--border-strong); color:var(--muted); }
+.segmented { border-radius:999px; padding:4px; background:var(--surface); }
+.segmented a,.segmented span { border-radius:999px; font-size:.82rem; font-weight:700; }
+.segmented a { padding:8px 14px; }
+.segmented input:checked + span,.segmented a[aria-current] { background:var(--primary); color:#fff; }
+
+/* Page titles */
+.workspace-content h1.text-3xl,.market-hero h1,.name-head h1 { letter-spacing:-.035em; }
+.market-hero { margin:14px auto 40px; }
+.market-hero h1 { font-size:clamp(2rem,4.6vw,3.4rem); line-height:1.08; }
+.market-hero p { margin:14px auto 28px; font-size:1.02rem; }
+.market-search { min-height:64px; padding:8px 8px 8px 22px; border-radius:999px; border:1px solid var(--border-strong); background:var(--surface); box-shadow:0 18px 50px #0a7cff1f; }
+.market-search:focus-within { border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb, var(--primary) 28%, transparent); }
+.market-search input { font-size:1.05rem; }
+.market-search .button { min-height:48px; padding-inline:26px; border-radius:999px; }
+.market-tools { margin-bottom:18px; gap:12px; }
+.market-tools h2 { font-size:1.45rem; }
+
+/* Name tables */
+.market-table { border-collapse:separate; border-spacing:0; border:1px solid var(--border); border-radius:var(--radius); font-size:.92rem; }
+.market-table th { padding:14px 22px; background:var(--surface); border-bottom:1px solid var(--border); font-size:.72rem; letter-spacing:.09em; text-transform:uppercase; }
+.market-table td { padding:14px 22px; border-top:0; border-bottom:1px solid var(--border); }
+.market-table tbody tr:last-child td { border-bottom:0; }
+.market-table tbody tr { transition:background .15s; }
+.market-table tbody tr:hover { background:var(--surface-hover); }
+.market-table small,.name-card small { margin-top:3px; font-size:.76rem; }
+.market-table .address-line code { font-size:.86rem; }
+.market-table .address-line .chip { padding:4px 10px; background:transparent; }
+.name-cell { gap:16px; }
+.name-cell a:first-child { font-size:1.02rem; }
+.name-sub { font-size:.82rem; }
+.username-card-bare { width:58px; border-radius:16px; font-size:1.5rem; box-shadow:inset 0 0 0 1px #ffffff26; }
+.name-cell .name-art { width:58px; border-radius:16px; }
+.market-price { font-size:1.02rem; }
+.market-none { color:var(--muted); }
+.status-for_sale,.status-auction,.status-available { color:var(--accent); }
+.status-badge { border-radius:999px; }
+
+.name-grid { grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:18px; }
+.name-card { border:1px solid var(--border); border-radius:var(--radius); transition:border-color .18s,transform .18s,box-shadow .18s; }
+.name-card:hover { border-color:var(--primary); transform:translateY(-4px); box-shadow:var(--shadow-lift); }
+.name-panel,.tg-card { border:1px solid var(--border); border-radius:var(--radius); }
+.name-panel h2 { background:transparent; border-bottom:1px solid var(--border); font-size:.72rem; letter-spacing:.09em; text-transform:uppercase; }
+.tg-table dt { background:var(--surface-hover); }
+
+/* Gift pages */
+.price-panel,.collection-hero,.search-filters,.trait-card,.trait-picker { border:1px solid var(--border); }
+.collection-hero { background:radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 24%, var(--surface)), var(--surface) 62%); }
+.trait-pattern { background:#bfe1ff; }
+.collection-square { border-radius:22px; }
+.original-stars { color:var(--accent-2); }
+.gallery-tools .chip[aria-current],.gallery-tools .chip[aria-pressed="true"] { background:var(--primary); border-color:var(--primary); color:#fff; }
+
+@media (max-width:1100px) {
+  .workspace-bar { height:62px; }
+  .workspace-bar nav a { width:100%; border-radius:12px; }
+}
+@media (max-width:760px) {
+  .market-hero h1 { font-size:2rem; }
+  .market-search { min-height:56px; padding-left:16px; }
+  .market-search .button { padding-inline:16px; min-height:40px; }
+  .market-table td,.market-table th { border:0; }
+  .market-table tbody tr { border-bottom:1px solid var(--border); }
+}
+
+/* Scrollbars follow the theme. */
+html { scrollbar-color:var(--border-strong) var(--bg); }
+.search-filters,.trait-options,.dropdown-panel ul { scrollbar-width:thin; scrollbar-color:var(--border-strong) transparent; }
+
+/* Phone rows: name on top, price beside status, owner below. */
+@media (max-width:760px) {
+  .market-table tbody tr { display:grid; grid-template-columns:1fr 1fr; grid-template-areas:"name name" "price status" "owner owner"; gap:10px 12px; padding:16px; }
+  .market-table td { padding:0; }
+  .market-table td:nth-child(1) { grid-area:name; }
+  .market-table td:nth-child(2) { grid-area:price; }
+  .market-table td:nth-child(3) { grid-area:owner; }
+  .market-table td:nth-child(4) { grid-area:status; }
+  .market-table td[data-label]:before { display:none; }
+  .market-table td:nth-child(2) small { display:none; }
+}

@@ -770,6 +770,38 @@
         }
       }
     },
+    "/v1/usernames/{username}/purchase": {
+      "get": {
+        "operationId": "getUsernamePurchase",
+        "summary": "When and for how much this username was last bought, as Telegram reports it.",
+        "description": "Requires an API key and a configured Telegram worker. Read on demand with fragment.getCollectibleInfo, held in memory only, and limited to names in this index. 404 means the name is unknown or Telegram shows no purchase details.",
+        "parameters": [{"name": "username", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Purchase details.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NamePurchase"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/numbers/{number}/purchase": {
+      "get": {
+        "operationId": "getNumberPurchase",
+        "summary": "When and for how much this number was last bought, as Telegram reports it.",
+        "description": "Requires an API key and a configured Telegram worker. Read on demand with fragment.getCollectibleInfo, held in memory only, and limited to names in this index. 404 means the name is unknown or Telegram shows no purchase details.",
+        "parameters": [{"name": "number", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Purchase details.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NamePurchase"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/numbers": {
       "get": {
         "operationId": "listNumbers",
@@ -1646,6 +1678,19 @@
           "next_cursor": {"type": ["string", "null"]}
         },
         "required": ["slug", "events", "next_cursor"]
+      },
+      "NamePurchase": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string", "enum": ["username", "number"]},
+          "value": {"type": "string"},
+          "purchased_at": {"type": "string", "format": "date-time"},
+          "price": {"$ref": "#/components/schemas/Money"},
+          "fiat": {"$ref": "#/components/schemas/Money"},
+          "observed_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["kind", "value", "purchased_at", "price", "observed_at"]
       },
       "NameDetail": {
         "type": "object",

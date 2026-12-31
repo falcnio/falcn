@@ -21,6 +21,7 @@ export type MediaResolveResult = components["schemas"]["MediaResolveResult"];
 export type HistoryPage = components["schemas"]["HistoryPage"];
 export type NameDetail = components["schemas"]["NameDetail"];
 export type NamePage = components["schemas"]["NamePage"];
+export type NamePurchase = components["schemas"]["NamePurchase"];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -200,6 +201,12 @@ export function getNames(
 export function getName(kind: "username" | "number", value: string): Promise<ApiResult<NameDetail>> {
   const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
   return getJSON<NameDetail>(`${path}/${encodeURIComponent(value)}`, [`name:${kind}:${value}`]);
+}
+
+// Read on demand from Telegram; a 404 means it has nothing to show.
+export function getNamePurchase(kind: "username" | "number", value: string): Promise<ApiResult<NamePurchase>> {
+  const path = kind === "username" ? "/v1/usernames" : "/v1/numbers";
+  return getJSON<NamePurchase>(`${path}/${encodeURIComponent(value)}/purchase`, [`purchase:${kind}:${value}`]);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

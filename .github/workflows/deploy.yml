@@ -182,12 +182,19 @@ jobs:
 
       - name: Build and switch on server
         run: |
+          set -o pipefail
+          # Require the end marker even if a subprocess consumes stdin and
+          # the remote shell exits successfully before switching services.
           ssh -o BatchMode=yes -o IdentitiesOnly=yes -i ~/.ssh/id_deploy \
             -o UserKnownHostsFile=~/.ssh/known_hosts -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=30 -o ServerAliveInterval=30 -o ServerAliveCountMax=10 \
             "$DEPLOY_USER@$DEPLOY_HOST" \
             "ARCHIVE=$REMOTE_ARCHIVE IMAGES_ARCHIVE=${REMOTE_IMAGES_ARCHIVE:-} WEB_AUTH_ENV=${REMOTE_WEB_AUTH_ENV:-} TAG=$TAG DEPLOY_WEB=$DEPLOY_WEB DEPLOY_GATEWAY=$DEPLOY_GATEWAY DEPLOY_FX=$DEPLOY_FX PUBLIC_URL=$DEPLOY_PUBLIC_URL SERVER_ROOT=$DEPLOY_SERVER_ROOT bash -s" \
-            < ops/deploy/remote-deploy.sh
+            < ops/deploy/remote-deploy.sh | awk -v expected="DEPLOY_OK tag=$TAG" '
+              { print }
+              $0 == expected { complete = 1 }
+              END { if (!complete) exit 1 }
+            '
 
       - name: Verify public site
         run: |

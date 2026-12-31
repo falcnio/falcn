@@ -62,8 +62,10 @@ if [ "$DEPLOY_FX" = "true" ]; then
     sleep 2
   done
   fx=(sudo -n env "FX_IMAGE_TAG=$TAG" docker compose -p falcn -f compose.yaml -f ops/compose.fx.yaml)
-  "${fx[@]}" run --rm --no-deps --entrypoint /migrate \
-    -v "$BUILD_DIR/ops/postgres:/migrations:ro" fx-spot -dir /migrations
+  # bash -s reads the deployment script from stdin. Compose must never
+  # forward the remaining script to the migration container.
+  "${fx[@]}" run --rm -T --no-deps --entrypoint /migrate \
+    -v "$BUILD_DIR/ops/postgres:/migrations:ro" fx-spot -dir /migrations </dev/null
 fi
 
 if [ "$DEPLOY_GATEWAY" = "true" ]; then

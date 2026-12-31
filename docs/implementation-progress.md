@@ -3195,3 +3195,9 @@ stored) and with TonAPI.
   database in lochin-testing. Rollback checks passed with zero ticks
   remaining. The test container health probe timed out, but PostgreSQL
   accepted queries. Stopped the test container after the check.
+- PR #69 merged as `eb63aed`. GitHub run 53013328012 verified both
+  currencies in the worker image and applied migration 016. The Compose
+  migration consumed the remaining shell input, so the workflow passed
+  its public checks with the old gateway and web still running. The
+  public USDT filter returned 400. Redirected migration stdin and made
+  the workflow require the final deployment marker before retrying.

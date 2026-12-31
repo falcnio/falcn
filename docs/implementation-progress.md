@@ -3022,3 +3022,4 @@ See the [decision records](decisions/0001-foundation.md).
   endpoints. All 12 live links, the cheapest-gifts task and the search samples
   returned 200 against the production gateway (run with the operator key, not
   through a signed-in browser). Smoke and browser checks passed. Not deployed.
+- The "Known issue" note was removed; this fix releases with the docs page.

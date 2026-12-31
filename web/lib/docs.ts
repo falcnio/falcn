@@ -181,7 +181,6 @@ export const groups: Group[] = [
         summary: "Full facts for up to 500 gifts.",
         params: [["slugs", "A list of 1–500 gift slugs."]],
         returns: [["requested, found", "How many you asked for, and how many we have."], ["entries", "One per slug, in your order. item is null if unknown."]],
-        notes: ["Known issue: prices here are never marked old. Use “Everything about one gift” when age matters."],
         body: `{ "slugs": ["SakuraFlower-5", "SakuraFlower-9"] }`,
       },
       {

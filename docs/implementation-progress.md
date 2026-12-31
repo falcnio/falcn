@@ -2980,3 +2980,7 @@ See the [decision records](decisions/0001-foundation.md).
   are data and are unchanged.
 - Typecheck, build and smoke passed; browser check with sample records at
   1600 px and 375 px. Light theme not rechecked. Not deployed.
+- Motion added (`web/app/motion.css`): page and list entrances, drifting
+  background light, username card sweep and floating signs, turning sign-in
+  rings. All under `prefers-reduced-motion: no-preference`. Smoke passed;
+  checked in the preview. Not deployed.

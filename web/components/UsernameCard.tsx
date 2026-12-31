@@ -31,7 +31,7 @@ export default function UsernameCard({ username, bare = false }: { username: str
         <>
           <svg viewBox="0 0 360 200" preserveAspectRatio="xMidYMid slice" fill={palette.pattern} aria-hidden="true">
             {field.map(([sign, x, y, scale], i) => (
-              <path key={i} d={signs[sign]} transform={`translate(${x} ${y}) scale(${scale}) translate(-12 -12)`} />
+              <path key={i} d={signs[sign]} transform={`translate(${x} ${y}) scale(${scale}) translate(-12 -12)`} style={{ "--i": i } as CSSProperties} />
             ))}
           </svg>
           <span className="username-card-name" aria-hidden="true">{label}</span>

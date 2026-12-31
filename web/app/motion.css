@@ -1,0 +1,59 @@
+/* Motion. Everything here is decoration: without it, or with reduced motion,
+   every element sits in its final place. Entrances use `backwards` fill so no
+   transform lingers to trap fixed-position menus. */
+@media (prefers-reduced-motion:no-preference) {
+  /* A slow blue light behind the signed-in pages. */
+  body:has(.workspace)::before { content:""; position:fixed; z-index:-1; inset:-20vh -20vw auto; height:80vh; pointer-events:none;
+    background:radial-gradient(38% 46% at 34% 40%, #0a7cff24, transparent 70%), radial-gradient(34% 40% at 68% 34%, #2ec5ff1c, transparent 70%);
+    animation:aurora 14s ease-in-out infinite alternate; }
+
+  .page-in { animation:rise .45s cubic-bezier(.2,.7,.2,1) backwards; }
+  .market-hero h1 { background:linear-gradient(100deg, var(--text) 35%, var(--accent) 50%, var(--text) 65%) 100% 0 / 300% 100%;
+    -webkit-background-clip:text; background-clip:text; color:transparent; animation:sweep 1.8s .25s ease-out backwards; }
+  .market-hero p { animation:rise .55s .08s ease-out backwards; }
+  .market-search { animation:rise .55s .14s ease-out backwards; transition:border-color .2s,box-shadow .25s,transform .25s; }
+  .market-search:focus-within { transform:scale(1.015); }
+
+  /* Lists arrive one after another. */
+  .market-table tbody tr,.name-card { animation:rise .5s cubic-bezier(.2,.7,.2,1) calc(var(--i, 0) * 45ms) backwards; }
+  .market-table .name-art { transition:transform .25s cubic-bezier(.3,1.6,.5,1); }
+  .market-table tbody tr:hover .name-art { transform:scale(1.12) rotate(-4deg); }
+  .gift-card { transition:transform .22s,border-color .2s,box-shadow .25s; }
+  .gift-card:hover { transform:translateY(-5px); }
+  .gift-poster img { transition:transform .35s ease; }
+  .gift-card:hover .gift-poster img { transform:scale(1.06); }
+
+  /* Username cards: a light passes over on hover; on its own page the signs float. */
+  .username-card:not(.username-card-bare)::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(115deg, transparent 40%, #ffffff38 50%, transparent 60%); translate:-120% 0; }
+  .name-card:hover .username-card::after,.tg-card:hover .username-card::after { translate:120% 0; transition:translate .9s ease; }
+  .name-card .username-card svg { transition:transform .5s ease; }
+  .name-card:hover .username-card svg { transform:scale(1.1); }
+  .tg-card .username-card path { animation:bob 3.2s ease-in-out calc(var(--i, 0) * -370ms) infinite alternate; }
+  .tg-card .username-card-name { animation:pop .6s .1s cubic-bezier(.3,1.6,.5,1) backwards; }
+
+  /* Detail panels and late-arriving purchase rows. */
+  .name-layout > :first-child { animation:pop .55s cubic-bezier(.2,.7,.2,1) backwards; }
+  .name-panels > * { animation:rise .5s ease-out backwards; }
+  .name-panels > :nth-child(2) { animation-delay:.08s; }
+  .name-panels > :nth-child(3) { animation-delay:.16s; }
+  .name-panels > :nth-child(n+4) { animation-delay:.22s; }
+  .tg-table div + div { animation:rise .4s ease-out backwards; }
+
+  .button,.chip { transition:transform .15s,background .18s,border-color .18s,box-shadow .2s; }
+  .button:active:not(:disabled),.chip:active { transform:scale(.95); }
+  .dropdown-panel,.trait-options label { transition:background .15s; }
+
+  /* Sign-in: the rings turn and the mark floats. */
+  .orbit-back { animation:orbit-back 22s linear infinite; }
+  .orbit-front { animation:orbit-front 30s linear infinite; }
+  .login-gift img { animation:bob 3.6s ease-in-out infinite alternate; }
+
+  @keyframes aurora { to { transform:translate3d(8vw, 5vh, 0) scale(1.12); } }
+  @keyframes rise { from { opacity:0; translate:0 14px; } }
+  @keyframes pop { from { opacity:0; scale:.93; } }
+  @keyframes sweep { from { background-position:0 0; } }
+  @keyframes bob { from { translate:0 -4px; } to { translate:0 6px; } }
+  @keyframes orbit-back { from { transform:rotate(-31deg); } to { transform:rotate(329deg); } }
+  @keyframes orbit-front { from { transform:rotate(31deg); } to { transform:rotate(-329deg); } }
+}

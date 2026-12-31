@@ -95,7 +95,7 @@ export const groups: Group[] = [
         method: "GET", path: "/v1/collections/{id}/attributes", access: "key", title: "Models, patterns and backdrops",
         summary: "Every trait in a collection, with rarity and lowest price.",
         params: [["kind", "model, pattern or backdrop. Leave out for all."]],
-        returns: [["kind, name", "Which trait it is."], ["rarity.permille", "Out of 1000. 11 means 1.1%."], ["rarity.tier", "uncommon, rare, epic or legendary, when used instead."], ["colors", "Backdrop colours."], ["item_count, listed_count", "Gifts with this trait, and how many are on sale."], ["floors", "Lowest price for this trait."]],
+        returns: [["kind, name", "Which trait it is."], ["rarity.permille", "Out of 1000. 11 means 1.1%."], ["rarity.tier", "uncommon, rare, epic or legendary, when used instead."], ["colors", "Backdrop colours."], ["item_count, listed_count", "Gifts with this trait, and how many are on sale."], ["floors", "Lowest price for this trait."], ["media", "Models and patterns: tgs_url, json_url and image_url of the art. Left out until we have copied it."]],
         response: `{
   "collection_id": "gift-5167939598143193218",
   "attributes": [{
@@ -105,6 +105,18 @@ export const groups: Group[] = [
     "floors": [{ "market": "telegram", "price": { "currency": "STARS", "amount": "1714" } }]
   }]
 }`,
+      },
+      {
+        method: "GET", path: "/v1/media/gifts", access: "key", title: "Plain gifts and their animations",
+        summary: "The ordinary Telegram gifts, before they become collectibles.",
+        returns: [["gift_id, title, stars", "Which gift it is and its price in Stars."], ["limited, sold_out", "Whether it was limited, and is gone."], ["media", "tgs_url, json_url and image_url. Add them to the API address."], ["observed_at", "When Telegram was last asked."]],
+      },
+      {
+        method: "GET", path: "/v1/media/traits/{gift_id}/{kind}/{name}/{format}", access: "open", title: "A model's or pattern's art",
+        summary: "The artwork file itself. No key needed.",
+        params: [["gift_id", "The collection's number."], ["kind", "model or pattern."], ["name", "Its exact name."], ["format", "tgs, json or image."]],
+        returns: [["file", "The animation or still picture."]],
+        notes: ["Plain gifts work the same way: /v1/media/gifts/{gift_id}/{format}."],
       },
     ],
   },

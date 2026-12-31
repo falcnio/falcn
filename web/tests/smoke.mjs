@@ -31,6 +31,7 @@ let child;
 let output = "";
 let authenticatedRequests = 0;
 const userKeyRequests = [];
+const artRequests = [];
 const accountOwners = [];
 
 function stop() { child?.kill(); fixture.close(); }
@@ -45,6 +46,11 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname === "/__stop" && req.method === "POST") { send({ stopped: true }); setTimeout(stop, 30); return; }
   if (url.pathname === "/__fail-cursor" && req.method === "POST") { failCursor = true; send({ ready: true }); return; }
   if (url.pathname === "/poster.svg") { res.writeHead(200, { "Content-Type": "image/svg+xml" }); res.end('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" rx="28" fill="#cbdcff"/><rect x="55" y="75" width="90" height="80" rx="9" fill="#5575dd"/><path d="M100 75V155M55 100H145" stroke="#fff" stroke-width="8"/></svg>'); return; }
+  // Art is open: no key is added for it.
+  if (url.pathname.startsWith("/v1/media/") && url.pathname !== "/v1/media:resolve") {
+    artRequests.push([req.url, req.headers["x-api-key"] ?? null]);
+    res.writeHead(200, { "Content-Type": "application/x-tgsticker", "Cache-Control": "public, max-age=86400" }); res.end("art"); return;
+  }
   // A user's own key arrives only through the public address.
   if (String(req.headers["x-api-key"] ?? "").startsWith("falcn_")) { userKeyRequests.push(req.url); send({ items: [], next_cursor: null }); return; }
   if (url.pathname === "/v1/account/keys" && req.headers["x-api-key"] === key) {
@@ -170,7 +176,7 @@ try {
   const started = performance.now();
   const home = await (await fetch(base)).text();
   const landingMs = performance.now() - started;
-  assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("api.changes.tg/model/"), "hotlinked landing art");
+  assert(home.includes("FALCN") && home.includes("Explore gifts") && home.includes("/api/v1/media/traits/5936013938331222567/model/") && !home.includes("api.changes.tg"), "landing art from our API");
   assert.equal(home.split('class="stage"').length - 1, 1, "one shared gift player across all scroll sections");
   assert.equal(authenticatedRequests, landingRequests, "landing has zero gateway dependencies");
   for (const path of ["/collections", "/items/FixtureBloom-1", "/search", "/lookup", "/compare", "/usernames", "/numbers", "/developers", "/account"]) {
@@ -191,7 +197,7 @@ try {
   assert(login.includes("/falcn-mark.svg") && login.includes("this gift"), "featured model and destination-aware sign-in");
   const docsLogin = await (await fetch(base + "/login?next=%2Fdevelopers")).text();
   assert(docsLogin.includes("API reference"), "docs sign-in destination");
-  assert(!login.includes("api.changes.tg"), "local login art");
+  assert(!login.includes("/api/v1/media/"), "local login art");
   assert(!login.includes(secret) && !login.includes(key), "no server credentials in login HTML");
   const csrf = await fetch(`${base}/api/auth/csrf`);
   const { csrfToken } = await csrf.json();
@@ -212,7 +218,7 @@ try {
   assert.equal(new URL(loggedInLogin.headers.get("location"), base).pathname, "/collections", "unsafe post-login destination rejected");
   const catalog = await (await authenticatedFetch(`${base}/collections`)).text();
   assert(catalog.includes("Sample Collection 50") && catalog.includes("Sample Collection 151"), "complete catalog in the first response");
-  assert(catalog.includes("250") && catalog.includes("api.changes.tg/original/1.png"), "observed price with hotlinked original art");
+  assert(catalog.includes("250") && catalog.includes("/api/v1/media/gifts/1/image"), "observed price with original art");
   assert(catalog.includes("Models") && catalog.includes("Patterns") && catalog.includes("Backdrops") && catalog.includes("Supply unavailable"), "corner counts");
   const listedCatalog = await (await authenticatedFetch(`${base}/collections?listed=true`)).text();
   assert(listedCatalog.includes("Fixture Bloom") && !listedCatalog.includes("Sample Collection 151"), "listed collections");
@@ -251,7 +257,7 @@ try {
   const searchPage = await (await authenticatedFetch(`${base}/search`)).text();
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
   const statusPage = await (await authenticatedFetch(`${base}/status`)).text();
-  assert(statusPage.includes("original gift details") && statusPage.includes("GiftChanges"), "media sources on status");
+  assert(statusPage.includes("original gift details") && statusPage.includes("copied from Telegram") && !statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
   const developersPage = await (await fetch(`${base}/docs`)).text();
   assert(developersPage.includes("/v1/items:search") && developersPage.includes("Make a key") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
@@ -267,6 +273,11 @@ try {
   assert.deepEqual([...new Set(accountOwners)], ["github:123"], "the owner comes from the session");
   const publicCall = (path, headers) => fetch(`${base}/api/v1/${path}`, { headers });
   const userKey = "falcn_" + "a".repeat(43);
+  const artwork = await publicCall("media/traits/1/model/Durov%E2%80%99s%20Cap/tgs", { "X-API-Key": key });
+  assert.equal(artwork.status, 200, "art needs no key");
+  assert.equal(artwork.headers.get("cache-control"), "public, max-age=86400");
+  assert.deepEqual(artRequests.at(-1), ["/v1/media/traits/1/model/Durov%E2%80%99s%20Cap/tgs", null], "no key is passed on for art");
+  assert.equal((await publicCall("media/gifts")).status, 401, "the art list needs a key");
   assert.equal((await publicCall("items?limit=1")).status, 401, "public API needs a key");
   assert.equal((await publicCall("items?limit=1", { "X-API-Key": key })).status, 401, "the server key is refused from outside");
   assert.equal((await publicCall("account/keys", { "X-API-Key": userKey })).status, 404, "account routes are not public");

@@ -6,27 +6,28 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 // Editorial model selection only. This never supplies observations to the index.
 // Model names at the time of sale: salestracker.tg/guides/most-expensive-telegram-gifts
 export const gifts = [
-  { name: "Plush Pepe", model: "Cozy Galaxy", path: "plushpepe/Cozy%20Galaxy" },
-  { name: "Durov’s Cap", model: "Artwork", path: "durovscap/Artwork" },
-  { name: "Loot Bag", model: "Scrooge", path: "lootbag/Scrooge" },
-  { name: "Heart Locket", model: "Turtles", path: "heartlocket/Turtles" },
-  { name: "Swiss Watch", model: "Day Trader", path: "swisswatch/Day%20Trader" },
+  { name: "Plush Pepe", model: "Cozy Galaxy", path: "5936013938331222567/model/Cozy%20Galaxy" },
+  { name: "Durov’s Cap", model: "Artwork", path: "5915521180483191380/model/Artwork" },
+  { name: "Loot Bag", model: "Scrooge", path: "5868659926187901653/model/Scrooge" },
+  { name: "Heart Locket", model: "Turtles", path: "5868455043362980631/model/Turtles" },
+  { name: "Swiss Watch", model: "Day Trader", path: "5936043693864651359/model/Day%20Trader" },
 ];
-const source = "https://api.changes.tg";
-const modelURL = (path: string) => source + "/model/" + path;
+// Our own copies of Telegram's art. Each URL takes /image, /tgs or /json.
+const source = "/api/v1/media";
+const modelURL = (path: string) => source + "/traits/" + path;
 // The collection's original (not yet upgraded) gift, keyed by its exact ID.
-export const originalURL = (giftId: string) => source + "/original/" + encodeURIComponent(giftId);
+export const originalURL = (giftId: string) => source + "/gifts/" + encodeURIComponent(giftId);
 
 export function GiftPoster({ index }: { index: number }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="gift-fallback">Preview unavailable</span>;
   return <img alt="" fetchPriority="high" referrerPolicy="no-referrer"
-    src={modelURL(gifts[index].path) + ".png?size=512"}
+    src={modelURL(gifts[index].path) + "/image"}
     onError={() => setFailed(true)} />;
 }
 
 async function readSticker(url: string, signal: AbortSignal) {
-  const response = await fetch(url + ".tgs", {
+  const response = await fetch(url + "/tgs", {
     credentials: "omit", referrerPolicy: "no-referrer", signal,
   });
   if (!response.ok || !response.body) throw new Error("Missing sticker");
@@ -66,7 +67,7 @@ function HoverArt({ url, size, style, fallback }: {
       onPointerLeave={() => { setPlay(false); setHover(false); }}>
       {failed ? fallback : <img ref={image} alt="" width={size} height={size} loading="lazy" decoding="async"
         fetchPriority="low" referrerPolicy="no-referrer"
-        src={url + ".png?size=" + (size > 64 ? 256 : 128)}
+        src={url + "/image"}
         onError={() => setFailed(true)} />}
       {play && !failed && <Sticker url={url} paused={false} />}
     </span>

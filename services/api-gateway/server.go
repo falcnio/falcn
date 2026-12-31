@@ -58,6 +58,8 @@ type Options struct {
 	RatePerSecond float64
 	Logger        *slog.Logger
 	Now           func() time.Time
+	// MediaDir holds the gift art copies; empty means there are none.
+	MediaDir string
 }
 
 type Server struct {
@@ -70,6 +72,7 @@ type Server struct {
 	limitMu    sync.Mutex
 	buckets    map[string]*tokenBucket
 	users      *userKeys
+	media      *mediaLibrary
 }
 
 type tokenBucket struct {
@@ -104,6 +107,11 @@ func New(options Options) *Server {
 		options.Logger.Warn("WARNING: no API keys configured and insecure no-auth opt-out is enabled; data routes are UNAUTHENTICATED (dev only)")
 	}
 	s.metrics.requests = make(map[metricKey]uint64)
+	s.media = newMediaLibrary(options.MediaDir)
+	s.mux.HandleFunc("GET /v1/media/gifts", s.mediaGifts)
+	s.mux.HandleFunc("GET /v1/media/gifts/{gift_id}/{format}", s.mediaGift)
+	s.mux.HandleFunc("GET /v1/media/traits/{gift_id}/{kind}/{name}/{format}", s.mediaTrait)
+	s.mux.HandleFunc("GET /v1/media/files/{file}", s.mediaFile)
 	s.mux.HandleFunc("GET /{$}", s.webApp)
 	s.mux.HandleFunc("GET /health/live", s.live)
 	s.mux.HandleFunc("GET /health/ready", s.ready)
@@ -151,9 +159,12 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned", "/v1/account/keys":
+	case "/v1/media/gifts", "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned", "/v1/account/keys":
 		return true
 	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
+		return true
+	}
+	if strings.HasPrefix(path, "/v1/media/") && path != "/v1/media:resolve" {
 		return true
 	}
 	if strings.HasPrefix(path, "/v1/usernames/") || strings.HasPrefix(path, "/v1/numbers/") {
@@ -240,6 +251,9 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
 	case "/", "/health/live", "/health/ready", "/v1/schema":
 		return true
 	}
+	if publicMedia(r) {
+		return s.allowMedia(w)
+	}
 	if len(s.keyDigests) == 0 {
 		if s.options.AllowInsecureNoAuth {
 			return true
@@ -325,7 +339,7 @@ func (s *Server) status(w http.ResponseWriter, r *http.Request) {
 	s.json(w, 200, map[string]any{
 		"status": state, "mode": "foundation", "version": "0.1.0",
 		"as_of":    s.options.Now().UTC().Format("2006-01-02T15:04:05.000Z"),
-		"features": map[string]bool{"coverage": ready, "live_ingestion": false, "search": itemsReady, "media_mirroring": false},
+		"features": map[string]bool{"coverage": ready, "live_ingestion": false, "search": itemsReady, "media_mirroring": s.options.MediaDir != ""},
 	})
 }
 

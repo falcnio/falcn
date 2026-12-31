@@ -11,6 +11,8 @@ from run_backfill import _build_source, build_parser, ResaleFloodWaitError
 
 # Purchase lookups share the account with live resale checks.
 COLLECTIBLES_PER_MINUTE = 20
+# Pause between art downloads, so live requests keep most of the budget.
+MIRROR_PAUSE = 1.0
 
 
 class RefreshWorker:
@@ -30,6 +32,28 @@ class RefreshWorker:
         self.lookups.append(now)
         return True
 
+    def park_for(self, seconds):
+        self.parked_until = int(time.time()) + seconds + 30
+        self.park.write_text(str(self.parked_until))
+
+    async def mirror_once(self, mirror):
+        """One art step, only while nobody is waiting on the account."""
+        if self.pending or time.time() < self.parked_until:
+            return
+        async with self.serial:
+            try:
+                await mirror.step()
+            except ResaleFloodWaitError as exc:
+                self.park_for(exc.seconds)
+            except Exception:
+                # Never log provider errors; the next cycle tries again.
+                pass
+
+    async def mirror(self, mirror):
+        while True:
+            await asyncio.sleep(MIRROR_PAUSE)
+            await self.mirror_once(mirror)
+
     async def fetch(self, request, waiters):
         key = json.dumps(request, sort_keys=True)
         async with self.serial:
@@ -43,8 +67,7 @@ class RefreshWorker:
                     return {"found": False} if info is None else {"found": True, **info}
                 page = await self.source.checked_resale_page(**request)
             except ResaleFloodWaitError as exc:
-                self.parked_until = int(time.time()) + exc.seconds + 30
-                self.park.write_text(str(self.parked_until))
+                self.park_for(exc.seconds)
                 raise
             observed = page["gifts"][0]["observed_at"] if page["gifts"] else self.source.observed_at()
             return {"observed_at": observed, "gifts": page["gifts"],
@@ -108,7 +131,14 @@ async def serve(args):
         server = await asyncio.start_unix_server(worker.handle, path=args.socket, limit=16384)
         async with server:
             os.chmod(args.socket, 0o660)
-            await server.serve_forever()
+            # Art copying is off unless a directory is configured.
+            directory = os.environ.get("LOCHIN_MEDIA_DIR")
+            copier = asyncio.create_task(worker.mirror(source.media_mirror(directory))) if directory else None
+            try:
+                await server.serve_forever()
+            finally:
+                if copier:
+                    copier.cancel()
     finally:
         await source.aclose()
 

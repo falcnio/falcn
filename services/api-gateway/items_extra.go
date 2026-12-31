@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -23,6 +24,8 @@ type AttributeStat struct {
 	ItemCount   int               `json:"item_count"`
 	ListedCount int               `json:"listed_count"`
 	Floors      []ListingFloor    `json:"floors"`
+	// Media is set for a model or pattern once its art has been copied.
+	Media *MediaURLs `json:"media,omitempty"`
 }
 
 type CollectionAttributes struct {
@@ -86,6 +89,14 @@ func (s *Server) collectionAttributes(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Collection projection is unavailable.")
 		return
+	}
+	if s.media.dir != "" {
+		media := s.media.traitMedia(strings.TrimPrefix(result.CollectionID, "gift-"))
+		for i, stat := range result.Attributes {
+			if urls, ok := media[[2]string{stat.Kind, stat.Name}]; ok {
+				result.Attributes[i].Media = &urls
+			}
+		}
 	}
 	s.withIndexSeq(w, r, source)
 	s.json(w, 200, result)

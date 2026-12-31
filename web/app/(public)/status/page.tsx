@@ -146,7 +146,7 @@ export default async function StatusPage() {
       <section className="mt-8">
         <h2 className="text-xl font-bold">Media sources</h2>
         <p className="hint mt-2">Falcn records original gift details from Telegram’s catalog.
-          Gift animations and previews are linked from <a className="underline" href="https://t.me/GiftChanges">@GiftChanges</a>.</p>
+          Gift artwork © Telegram and gift issuers, copied from Telegram and served by Falcn.</p>
       </section>
     </div>
   );

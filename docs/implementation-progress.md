@@ -3047,3 +3047,21 @@ See the [decision records](decisions/0001-foundation.md).
 - The code is in local commit `8545b50` (carried on `feat/api-keys`), not
   pushed or deployed. The compare and lookup pages still show stale prices
   without a label.
+
+## Own copies of gift art — 2026-12-31
+
+- Owner decision: host plain-gift, model and pattern stickers, downloaded with
+  the connected account, and keep other services' art out of the product. This
+  is plan §10.9 "mirror mode" for these components only; the rights question in
+  §10.9 is still open. Item pictures remain Fragment hotlinks.
+- The refresh worker copies them when `LOCHIN_MEDIA_DIR` is set: one call at a
+  time at up to 1 a second, live requests first, lists rechecked every 6 hours,
+  stops below 2 GiB free. `blocked.txt` (one document id a line) is the takedown
+  list. The gateway serves them; files are open with their own limit, lists
+  need a key.
+- Offline tests pass. Nothing has been downloaded yet: the Telegram calls, file
+  counts, sizes and whether stickers carry still pictures are unmeasured. The
+  website's model, pattern and plain-gift pictures depend on the copies.
+- To turn on at release: create `/home/ubuntu/lochin-media` (0755), add
+  `LOCHIN_MEDIA_DIR=/home/ubuntu/lochin-media` to the server `.env`, deploy,
+  restart `falcn-telegram-refresh`. Release the website after the copy finishes.

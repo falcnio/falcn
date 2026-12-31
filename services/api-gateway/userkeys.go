@@ -82,7 +82,7 @@ func (b *tokenBucket) take(cost, rate, burst float64, now time.Time) (bool, int)
 }
 
 var (
-	userGET  = regexp.MustCompile(`^/v1/(status|coverage|fx|collections(:grid)?|collections/[^/]+(/(attributes|original))?|items|items/[^/]+(/(history|media))?|usernames(:unowned)?|usernames/[^/]+(/purchase)?|numbers|numbers/[^/]+(/purchase)?)$`)
+	userGET  = regexp.MustCompile(`^/v1/(status|coverage|fx|media/gifts|collections(:grid)?|collections/[^/]+(/(attributes|original))?|items|items/[^/]+(/(history|media))?|usernames(:unowned)?|usernames/[^/]+(/purchase)?|numbers|numbers/[^/]+(/purchase)?)$`)
 	userPOST = regexp.MustCompile(`^/v1/(items:search|items:batchGet|media:resolve)$`)
 	lookups  = regexp.MustCompile(`^/v1/(usernames:unowned|(usernames|numbers)/[^/]+/purchase)$`)
 )

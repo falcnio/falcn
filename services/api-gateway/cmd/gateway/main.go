@@ -49,6 +49,7 @@ func main() {
 			options.APIKeys = append(options.APIKeys, key)
 		}
 	}
+	options.MediaDir = os.Getenv("LOCHIN_MEDIA_DIR")
 	options.AllowInsecureNoAuth = os.Getenv("LOCHIN_ALLOW_INSECURE_NO_AUTH") == "1"
 	switch {
 	case len(options.APIKeys) > 0:

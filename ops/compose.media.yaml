@@ -1,0 +1,13 @@
+# Optional overlay: the gift art copies written by the Telegram worker,
+# mounted read-only. See services/tg-ingest/falcn_tg_ingest/media_mirror.py.
+services:
+  gateway:
+    environment:
+      LOCHIN_MEDIA_DIR: /run/media
+    volumes:
+      - type: bind
+        source: "${LOCHIN_MEDIA_HOST_DIR:?Set the media directory}"
+        target: /run/media
+        read_only: true
+        bind:
+          create_host_path: false

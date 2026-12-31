@@ -86,7 +86,7 @@ async function Filters({ values }: { values: FilterValues }) {
     if (result.ok) traits = result.data.attributes;
     if (collection.ok) title = collection.data.title || collection.data.slug_prefix || "";
   }
-  return <SearchFilters initial={values} attributes={traits} collectionTitle={title} />;
+  return <SearchFilters initial={values} attributes={traits} />;
 }
 
 // Each chosen value is a link that removes just that value.

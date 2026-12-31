@@ -117,13 +117,23 @@ def main():
     refresh_dir = "/home/ubuntu/lochin-refresh"
     refresh_socket = "/run/telegram-refresh/worker.sock"
     refresh = os.path.isdir(refresh_dir)
+    # Creating this directory turns gift art copies on; removing it turns
+    # them off at the next deploy.
+    media_dir = "/home/ubuntu/lochin-media"
+    media = os.path.isdir(media_dir)
 
     def compose_up(enable_refresh):
-        command = ["sudo", "-n", "docker", "compose", "-p", project]
+        files, variables = [], []
         if enable_refresh:
-            command = ["sudo", "-n", "env", f"LOCHIN_REFRESH_SOCKET_DIR={refresh_dir}",
-                       "docker", "compose", "-p", project, "-f", "compose.yaml",
-                       "-f", "ops/compose.telegram-refresh.yaml"]
+            files += ["-f", "ops/compose.telegram-refresh.yaml"]
+            variables.append(f"LOCHIN_REFRESH_SOCKET_DIR={refresh_dir}")
+        if media:
+            files += ["-f", "ops/compose.media.yaml"]
+            variables.append(f"LOCHIN_MEDIA_HOST_DIR={media_dir}")
+        command = ["sudo", "-n", "docker", "compose", "-p", project]
+        if files:
+            command = ["sudo", "-n", "env", *variables, "docker", "compose", "-p", project,
+                       "-f", "compose.yaml", *files]
         return run(command + ["up", "-d", "--no-deps", service], cwd=workdir, timeout=300)
 
     try:
@@ -135,6 +145,9 @@ def main():
         if refresh:
             cand_args += ["-e", f"LOCHIN_TELEGRAM_REFRESH_SOCKET={refresh_socket}",
                           "--mount", f"type=bind,src={refresh_dir},dst=/run/telegram-refresh,readonly"]
+        if media:
+            cand_args += ["-e", "LOCHIN_MEDIA_DIR=/run/media",
+                          "--mount", f"type=bind,src={media_dir},dst=/run/media,readonly"]
         cand_args.append(IMAGE)
         r = sudo(*cand_args)
         print("gw_candidate_start_rc=", r.returncode)

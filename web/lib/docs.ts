@@ -325,13 +325,19 @@ export const groups: Group[] = [
 }`,
       },
       {
-        method: "GET", path: "/v1/fx", access: "site", title: "Exchange rates",
-        summary: "Dollar rate for GRAM and Stars.",
+        method: "GET", path: "/v1/fx", access: "key", title: "Exchange rates",
+        summary: "USD reference rates for GRAM and USDT. Stars appear when available.",
         tryPath: "v1/fx",
-        params: [["currency", "GRAM, STARS or TON."]],
+        params: [["currency", "GRAM, USDT, STARS or TON. Use GRAM,USDT for both prices."]],
         returns: [["ticks", "Rates. usd_micro_per_major_unit is millionths of a dollar for 1 coin."], ["usd_stale", "The rate is more than 5 minutes old."]],
-        notes: ["No rate source is connected yet, so the list is empty."],
-        response: `{ "ticks": [], "generated_at": "2026-12-31T06:31:31Z" }`,
+        notes: ["USDT uses Kraken’s USD midpoint. GRAM uses the lower of Kraken’s direct USD midpoint and Binance’s GRAM/USDT midpoint converted with Kraken’s USDT rate. An absent rate is unavailable."],
+        response: `{
+  "ticks": [
+    { "currency": "GRAM", "usd_micro_per_major_unit": "679707", "source": "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false },
+    { "currency": "USDT", "usd_micro_per_major_unit": "998835", "source": "kraken-usdtusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false }
+  ],
+  "generated_at": "2026-12-31T17:49:21Z"
+}`,
       },
       {
         method: "GET", path: "/v1/status", access: "key", title: "Service status",

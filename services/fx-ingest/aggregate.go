@@ -34,6 +34,8 @@ const (
 
 // AggregateConfig is the validated aggregation policy.
 type AggregateConfig struct {
+	// Only the spot adapter opts in to the direct Kraken USDT quote.
+	DirectUSDT      bool
 	MinSources      int // distinct sources required per bucket (>=1)
 	DisagreementBps int // >spread skipped; 0 = exact agreement required
 	OutlierBps      int // >deviation from median dropped (>=3 sources); 0 disables
@@ -207,6 +209,9 @@ func aggregateBucket(key bucketKey, ticks []Tick, cfg AggregateConfig, stats *Ag
 	retained := make([]sourceRate, 0, len(bySource))
 	for _, sr := range bySource {
 		retained = append(retained, sr)
+	}
+	if cfg.DirectUSDT && key.currency == money.USDT && len(retained) == 1 && retained[0].source == krakenUSDT {
+		return ticks[0], false
 	}
 	if len(retained) < cfg.MinSources {
 		stats.InsufficientSources++

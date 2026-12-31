@@ -1,0 +1,17 @@
+# Production overlay. The replay service in compose.yaml remains offline.
+services:
+  fx-spot:
+    image: "falcn-fx:${FX_IMAGE_TAG:?Set the deployed FX image tag}"
+    command: [-source=spot, -loop, -interval=1100ms]
+    environment:
+      LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:?Set the database URL}"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 64m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"

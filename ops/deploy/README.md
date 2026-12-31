@@ -56,6 +56,14 @@ files by the switch scripts and are never printed or uploaded.
    `PUBLIC_URL/search` returns 200 or 307 from the runner. Any failed
    final check rolls back automatically.
 
+For the first spot-rate release, select all three services. The opt-in
+`deploy_fx` input defaults to false. It probes Binance and Kraken from the
+worker image, runs the checksum-checked migrations, then starts `fx-spot`
+after the gateway switch. The worker uses the existing database connection,
+publishes no ports and polls every 1.1 seconds. Check that `/status` and an
+authenticated `/api/v1/fx?currency=GRAM,USDT` return recent observations.
+If the feeds stop, the last ticks become stale after five minutes.
+
 Inputs `deploy_gateway` / `deploy_web` (default `true`) allow
 single-service runs. Concurrent runs are serialized
 (`concurrency: production-deploy`, never cancelled mid-switch).

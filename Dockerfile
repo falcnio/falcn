@@ -64,5 +64,7 @@ ENTRYPOINT ["/custody-broker"]
 FROM scratch AS fx-ingest
 WORKDIR /
 COPY --from=build /fx-ingest /fx-ingest
+COPY --from=build /migrate /migrate
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 USER 65532:65532
 ENTRYPOINT ["/fx-ingest"]

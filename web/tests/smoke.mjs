@@ -120,7 +120,10 @@ const fixture = createServer(async (req, res) => {
   }
   if (degraded && url.pathname === "/v1/fx") return send({ ticks: [], generated_at: at });
   if (degraded && url.pathname === "/health/ready") return send({ detail: "Unavailable" }, 503);
-  if (url.pathname === "/v1/fx") return send({ ticks: [{ currency: "GRAM", usd_micro_per_major_unit: "12000000", observed_at: at, source: "fixture", usd_stale: false }], generated_at: at });
+  if (url.pathname === "/v1/fx") return send({ ticks: [
+    { currency: "GRAM", usd_micro_per_major_unit: "679707", observed_at: at, source: "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", usd_stale: false },
+    { currency: "USDT", usd_micro_per_major_unit: "998835", observed_at: at, source: "kraken-usdtusd", usd_stale: false },
+  ], generated_at: at });
   if (url.pathname === "/v1/status") return send({ status: "ok", mode: "foundation", version: "smoke", as_of: at, features: { coverage: true, live_ingestion: false, search: true, media_mirroring: false } });
   if (url.pathname === "/health/live") return send({ status: "ok" });
   if (url.pathname === "/health/ready") return send({ status: "ready" });
@@ -292,13 +295,14 @@ try {
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
   const statusPage = await (await fetch(`${base}/status`)).text();
   assert(statusPage.includes("Telegram’s catalog") && statusPage.includes("model and pattern stickers") && !statusPage.includes("GiftChanges"), "media sources on status");
-  assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
+  assert(statusPage.includes("foundation") && statusPage.includes("$0.679707") && statusPage.includes("$0.998835"), "exact GRAM and USDT rates");
+  assert(statusPage.includes("Binance and Kraken") && statusPage.includes("Kraken · USDT/USD"), "FX source labels");
   assert(statusPage.includes("API operational") && statusPage.includes("unknown issued supply"), "API health and incomplete coverage");
   degraded = true;
   const degradedPage = await (await fetch(`${base}/status`)).text();
   degraded = false;
   assert(degradedPage.includes("API degraded") && degradedPage.includes("Not ready"), "failed readiness changes the summary");
-  assert(degradedPage.includes("USD rates are unavailable") && !degradedPage.includes("$12"), "empty FX response replaces old rate");
+  assert(degradedPage.includes("USD rates are unavailable") && !degradedPage.includes("$0.679707"), "empty FX response replaces old rate");
   const developersPage = await (await fetch(`${base}/docs`)).text();
   assert(developersPage.includes("/v1/items:search") && developersPage.includes("Make a key") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
   const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();

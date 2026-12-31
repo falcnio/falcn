@@ -14,6 +14,7 @@ IMAGES_ARCHIVE="${IMAGES_ARCHIVE:-}"
 WEB_AUTH_ENV="${WEB_AUTH_ENV:-}"
 DEPLOY_WEB="${DEPLOY_WEB:-false}"
 DEPLOY_GATEWAY="${DEPLOY_GATEWAY:-false}"
+DEPLOY_FX="${DEPLOY_FX:-false}"
 PUBLIC_URL="${PUBLIC_URL:-https://lochin.trqsh.uz}"
 
 BUILD_DIR="$(mktemp -d "/tmp/falcn-build-${TAG}-XXXXXX")"
@@ -41,6 +42,30 @@ if [ -n "$IMAGES_ARCHIVE" ] && [ -f "$IMAGES_ARCHIVE" ]; then
   PREBUILT=true
 fi
 
+if [ "$DEPLOY_FX" = "true" ]; then
+  if [ "$PREBUILT" != "true" ]; then
+    sudo -n docker build --target fx-ingest -t "falcn-fx:$TAG" "$BUILD_DIR"
+  fi
+  # Probe from the actual image without a database, then use the normal
+  # checksum-checked migration runner against the production Compose DB.
+  # A single successful feed is insufficient for the initial rollout.
+  for attempt in 1 2 3; do
+    quotes=$(sudo -n docker run --rm --read-only --cap-drop ALL "falcn-fx:$TAG" -source=spot -once -dry-run) || quotes=""
+    if [[ "$quotes" == *'"currency":"GRAM"'* && "$quotes" == *'"currency":"USDT"'* ]]; then
+      echo "FX probe confirmed both currencies"
+      break
+    fi
+    if [ "$attempt" = 3 ]; then
+      echo "FX probe did not return both currencies" >&2
+      exit 1
+    fi
+    sleep 2
+  done
+  fx=(sudo -n env "FX_IMAGE_TAG=$TAG" docker compose -p falcn -f compose.yaml -f ops/compose.fx.yaml)
+  "${fx[@]}" run --rm --no-deps --entrypoint /migrate \
+    -v "$BUILD_DIR/ops/postgres:/migrations:ro" fx-spot -dir /migrations
+fi
+
 if [ "$DEPLOY_GATEWAY" = "true" ]; then
   if [ "$PREBUILT" != "true" ]; then
     echo "building gateway image falcn-gateway:$TAG on server"
@@ -48,6 +73,11 @@ if [ "$DEPLOY_GATEWAY" = "true" ]; then
   fi
   echo "switching gateway"
   IMAGE="falcn-gateway:$TAG" python3 -u "$BUILD_DIR/ops/deploy/switch_gateway.py"
+fi
+
+if [ "$DEPLOY_FX" = "true" ]; then
+  "${fx[@]}" up -d --no-deps --no-build fx-spot
+  "${fx[@]}" ps --format '{{.Name}} {{.Status}}' fx-spot
 fi
 
 if [ "$DEPLOY_WEB" = "true" ]; then

@@ -329,8 +329,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Latest FX tick per currency (GRAM, STARS) with usd_stale at the 5-minute freshness bound (plan 6.7/6.11).
-         * @description Requires X-API-Key like other data routes. currency takes a comma-separated and/or repeated list (TON alias for GRAM; USD rejected as it needs no tick); absent returns every currency present in fx_ticks. Ticks observed more than 60s in the future are excluded from latest selection. No admissible ticks is 200 with an empty ticks list; a disconnected or unavailable tick source is 503.
+         * Latest FX tick per currency (GRAM, STARS, USDT) with usd_stale at the 5-minute freshness bound (plan 6.7/6.11).
+         * @description Requires X-API-Key like other data routes. The live USDT rate is a Kraken USD midpoint. GRAM uses the lower of the Kraken TON/USD midpoint and the Binance GRAM/USDT midpoint converted with Kraken USDT/USD, subject to a 1% spread guard. These are reference rates, not execution prices. currency takes a comma-separated and/or repeated list (TON alias for GRAM; USD rejected as it needs no tick); absent returns every currency present in fx_ticks. Ticks observed more than 60s in the future are excluded from latest selection. No admissible ticks is 200 with an empty ticks list; a disconnected or unavailable tick source is 503.
          */
         get: operations["getFx"];
         put?: never;
@@ -1175,7 +1175,7 @@ export interface components {
         };
         FxTick: {
             /** @enum {string} */
-            currency: "GRAM" | "STARS";
+            currency: "GRAM" | "STARS" | "USDT";
             /** @description Integer USD micro-dollars (10^-6 USD) per one major unit of currency, as a decimal string (never a JSON number). */
             usd_micro_per_major_unit: string;
             /** Format: date-time */
@@ -1546,7 +1546,7 @@ export interface operations {
     getFx: {
         parameters: {
             query?: {
-                /** @description Comma-separated and/or repeated currency list, at most 16 tokens (e.g. GRAM,STARS); case-insensitive, TON canonicalizes to GRAM. Unknown values, USD, and empty tokens are 400. */
+                /** @description Comma-separated and/or repeated currency list, at most 16 tokens (e.g. GRAM,USDT); case-insensitive, TON canonicalizes to GRAM. Unknown values, USD, and empty tokens are 400. */
                 currency?: string;
             };
             header?: never;

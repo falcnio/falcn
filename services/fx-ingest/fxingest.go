@@ -9,12 +9,8 @@
 // here becomes unusable by age, never silently refreshed), and missing or
 // disagreeing ticks are skipped instead of being fabricated (AGENTS.md).
 //
-// This package is live-feed-agnostic by design: no provider is approved
-// or recorded (see docs/verification/2026-12-12-phase1-fx-groundwork.md),
-// so the HTTP source accepts ONLY the explicit tick-array JSON shape
-// defined below. A deployed sidecar (or a future FeedSource impl) must
-// adapt any real provider payload into that shape; no public FX API URL
-// or payload dialect is hardcoded here.
+// File and HTTP replay use the explicit tick format below. The opt-in spot
+// source adapts exchange quotes separately from those replay inputs.
 package fxingest
 
 import (
@@ -31,7 +27,7 @@ import (
 
 // Tick is one observed FX rate. It is money.FxRate exactly: constructing
 // one through money.NewFxRate (which every parser here does) enforces the
-// canonical GRAM/STARS domain, the positive canonical-digit rate, a
+// canonical GRAM/STARS/USDT domain, the positive canonical-digit rate, a
 // non-zero observed_at and a non-blank source.
 type Tick = money.FxRate
 

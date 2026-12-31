@@ -540,11 +540,10 @@ func main() {
 							summary.OwnersUnknown++
 						case it.Owner != nil && *it.Owner == holder.Wallet:
 							summary.OwnersUnchanged++
-						case *dryRun:
-							summary.OwnersChanged++
 						default:
+							// A dry run builds the event too, so bad values show up.
 							evt, err := normalize.HolderObserved(holder, now)
-							if err == nil {
+							if err == nil && !*dryRun {
 								_, _, err = store.Append(ctx, evt, now)
 							}
 							if err != nil {

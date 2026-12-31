@@ -3004,3 +3004,16 @@ See the [decision records](decisions/0001-foundation.md).
 - Go tests (parser also run on real saved pages), contract API tests, build,
   smoke and browser check passed. Not deployed; the server's access to
   fragment.com is untested.
+- Released 2026-12-31 as falcnio/falcn#62, deployed `7254bbb`. Live gateway:
+  `otabek` 192 available, `durov` taken, `durov123456x` unavailable, 0.05-0.2 s.
+
+## Public documentation page — 2026-12-31
+
+- New public `/docs` (content in `web/lib/docs.ts`): access status, data
+  available, limits, conventions, search language and 23 endpoints with trimmed
+  real examples. `/developers` redirects there. States that no public API key
+  exists and the gateway is reachable only inside the server.
+- Found, not fixed: `items:batchGet` listings always report `is_stale:false`,
+  without freshness or the second price (`items_extra_db.go`).
+- Typecheck, build, smoke and browser check (desktop, 375 px) passed. Not
+  deployed.

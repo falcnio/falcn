@@ -13,7 +13,7 @@ export function MarketingHeader({ home = false }: { home?: boolean }) {
     <Brand />
     <nav aria-label="Primary">
       <Link href="/" aria-current={home ? "page" : undefined}>Home</Link>
-      <Link href="/developers" prefetch={false}>Docs</Link>
+      <Link href="/docs" prefetch={false}>Docs</Link>
       <Link href="/collections" prefetch={false}>Explore</Link>
     </nav>
     <Link className="button header-login" href="/login" prefetch={false} aria-label="Sign in with GitHub">
@@ -24,6 +24,6 @@ export function MarketingHeader({ home = false }: { home?: boolean }) {
 
 export function MarketingFooter() {
   return <footer className="marketing-footer marketing-width">
-    <nav aria-label="Footer"><Link href="/coverage" prefetch={false}>Coverage</Link><Link href="/status" prefetch={false}>Status</Link><Link href="/developers" prefetch={false}>API docs</Link></nav>
+    <nav aria-label="Footer"><Link href="/coverage" prefetch={false}>Coverage</Link><Link href="/status" prefetch={false}>Status</Link><Link href="/docs" prefetch={false}>API docs</Link></nav>
   </footer>;
 }

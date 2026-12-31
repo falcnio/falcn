@@ -244,8 +244,8 @@ try {
   const statusPage = await (await authenticatedFetch(`${base}/status`)).text();
   assert(statusPage.includes("original gift details") && statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
-  const developersPage = await (await authenticatedFetch(`${base}/developers`)).text();
-  assert(developersPage.includes("/v1/items:search"), "developers page (OpenAPI schema)");
+  const developersPage = await (await fetch(`${base}/docs`)).text();
+  assert(developersPage.includes("/v1/items:search") && developersPage.includes("no public API key yet"), "public documentation page");
   const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
   assert(lookupPage.includes("FixtureBloom-1") && lookupPage.includes("Nope-9"), "lookup page (batchGet found/missing)");
   const comparePage = await (await authenticatedFetch(`${base}/compare?slugs=FixtureBloom-1,FixtureBloom-2`)).text();
@@ -262,7 +262,7 @@ try {
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");
   for (const [html, title] of [
     [catalog, "Collections"], [collection, "Fixture Bloom"], [item, "FixtureBloom-1"],
-    [searchPage, "Search gifts"], [statusPage, "System status"], [developersPage, "API reference"],
+    [searchPage, "Search gifts"], [statusPage, "System status"], [developersPage, "API documentation"],
     [lookupPage, "Batch lookup"], [comparePage, "Compare gifts"],
     [usernameDetail, "@fixtureuser"], [numberDetail, "+888 0000 1314"],
   ]) {

@@ -13,7 +13,7 @@ const navigation: { href: string; label: string; icon: IconName }[] = [
   { href: "/numbers", label: "+888 numbers", icon: "hash" },
   { href: "/compare", label: "Compare", icon: "compare" },
   { href: "/lookup", label: "Batch lookup", icon: "gift" },
-  { href: "/developers", label: "API reference", icon: "code" },
+  { href: "/docs", label: "API docs", icon: "code" },
 ];
 
 export function WorkspaceShell({ children, username, signOutAction, syntheticPreview = false }: { children: React.ReactNode; username: string; signOutAction: () => Promise<void>; syntheticPreview?: boolean }) {

@@ -9,6 +9,9 @@ from pathlib import Path
 
 from run_backfill import _build_source, build_parser, ResaleFloodWaitError
 
+# Purchase lookups share the account with live resale checks.
+COLLECTIBLES_PER_MINUTE = 20
+
 
 class RefreshWorker:
     def __init__(self, source, park):
@@ -17,6 +20,15 @@ class RefreshWorker:
         self.pending = {}
         self.serial = asyncio.Lock()
         self.parked_until = 0
+        self.lookups = []
+
+    def take_lookup(self):
+        now = time.monotonic()
+        self.lookups = [at for at in self.lookups if now - at < 60]
+        if len(self.lookups) >= COLLECTIBLES_PER_MINUTE:
+            return False
+        self.lookups.append(now)
+        return True
 
     async def fetch(self, request, waiters):
         key = json.dumps(request, sort_keys=True)
@@ -26,6 +38,9 @@ class RefreshWorker:
             if time.time() < self.parked_until or all(writer.is_closing() for writer in waiters):
                 raise ValueError("session parked or no remaining callers")
             try:
+                if "collectible" in request:
+                    info = await self.source.collectible_info(request["collectible"], request["value"])
+                    return {"found": False} if info is None else {"found": True, **info}
                 page = await self.source.checked_resale_page(**request)
             except ResaleFloodWaitError as exc:
                 self.parked_until = int(time.time()) + exc.seconds + 30
@@ -39,13 +54,18 @@ class RefreshWorker:
         try:
             raw = await asyncio.wait_for(reader.readline(), 2)
             request = json.loads(raw)
-            if (not isinstance(request, dict) or set(request) != {"gift_id", "filters", "limit"}
+            if isinstance(request, dict) and set(request) == {"collectible", "value"}:
+                lookup = True
+            elif (not isinstance(request, dict) or set(request) != {"gift_id", "filters", "limit"}
                     or type(request["limit"]) is not int or not 1 <= request["limit"] <= 50):
                 raise ValueError("invalid request")
+            else:
+                lookup = False
             key = json.dumps(request, sort_keys=True)
             pending = self.pending.get(key)
             if pending is None:
-                if len(self.pending) >= 3:
+                # Lookups never take the last slot from a resale check.
+                if len(self.pending) >= (2 if lookup else 3) or lookup and not self.take_lookup():
                     raise ValueError("queue full")
                 waiters = []
                 task = asyncio.create_task(self.fetch(request, waiters))

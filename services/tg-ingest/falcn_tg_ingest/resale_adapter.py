@@ -470,6 +470,14 @@ class TelethonResaleClient:
         request = functions.payments.GetUniqueStarGiftRequest(slug=slug)
         return await self._client(request)
 
+    async def fetch_collectible_info(self, kind, value):
+        """One fragment.getCollectibleInfo call (plan 6.6)."""
+        from telethon import functions, types
+
+        item = (types.InputCollectibleUsername(username=value) if kind == "username"
+                else types.InputCollectiblePhone(phone=value))
+        return await self._client(functions.fragment.GetCollectibleInfoRequest(collectible=item))
+
     async def fetch_catalog(self):
         """One unconditional getStarGifts call (hash=0: full catalog)."""
         from telethon import functions
@@ -818,6 +826,49 @@ class ResalePageSource:
                 if str(gift["attributes"][kind][key]) not in values:
                     raise ResaleProtocolError("filtered page contains an unexpected attribute")
         return page
+
+    async def collectible_info(self, kind, value):
+        """When and for how much a collectible username or +888 number was
+        bought, or None when Telegram has nothing to show. Only the date and
+        amounts leave this method; the rest of the response is dropped."""
+        pattern = {"username": r"[a-z0-9_]{1,32}", "number": r"888[0-9]{1,29}"}.get(kind)
+        if pattern is None or not isinstance(value, str) or re.fullmatch(pattern, value) is None:
+            raise ResaleValidationError("invalid collectible")
+        client = self._resolve_client()
+        fetch = getattr(client, "fetch_collectible_info", None)
+        if not callable(fetch):
+            raise ResaleConfigError("injected Telegram client does not expose a collectible call")
+        async with self._inflight:
+            await self._bucket.wait()
+            try:
+                raw = await asyncio.wait_for(fetch(kind, value), timeout=self._call_timeout)
+            except TimeoutError:
+                self._bucket.record_failure()
+                raise ResaleTimeoutError("Telegram collectible call timed out") from None
+            except ResaleAdapterError:
+                self._bucket.record_failure()
+                raise
+            except Exception as exc:
+                seconds = _flood_wait_seconds(exc)
+                if seconds is not None:
+                    self._bucket.record_failure(retry_after_seconds=seconds)
+                    raise ResaleFloodWaitError(seconds) from None
+                # An unknown or invisible collectible is an answer, not a fault.
+                reason = str(getattr(exc, "message", "")) + type(exc).__name__
+                if "COLLECTIBLE_" in reason or "Collectible" in reason:
+                    return None
+                self._bucket.record_failure()
+                raise ResaleSourceError("Telegram collectible call failed") from None
+        date = getattr(raw, "purchase_date", None)
+        amounts = [getattr(raw, name, None) for name in ("amount", "crypto_amount")]
+        currencies = [getattr(raw, name, None) for name in ("currency", "crypto_currency")]
+        if (not isinstance(date, dt.datetime) or date.tzinfo is None
+                or any(type(v) is not int or not 0 <= v < 2 ** 63 for v in amounts)
+                or any(not isinstance(v, str) or re.fullmatch(r"[A-Z]{3,5}", v) is None for v in currencies)):
+            raise ResaleSanitizationError("upstream collectible failed sanitization")
+        return {"purchased_at": date.astimezone(dt.timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z"),
+                "currency": currencies[0], "amount": str(amounts[0]),
+                "crypto_currency": currencies[1], "crypto_amount": str(amounts[1])}
 
     # Go-name mirror (resalepoll.Source.ResalePage).
     ResalePage = resale_page

@@ -116,8 +116,10 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
 	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
 	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
+	s.mux.HandleFunc("GET /v1/usernames/{username}/purchase", s.namePurchase)
 	s.mux.HandleFunc("GET /v1/numbers", s.namesList)
 	s.mux.HandleFunc("GET /v1/numbers/{number}", s.nameDetail)
+	s.mux.HandleFunc("GET /v1/numbers/{number}/purchase", s.namePurchase)
 	s.mux.HandleFunc("GET /v1/schema", s.schema)
 	s.mux.HandleFunc("GET /metrics", s.prometheus)
 	s.mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {

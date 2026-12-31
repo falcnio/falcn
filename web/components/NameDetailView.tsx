@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import AddressLine from "@/components/AddressLine";
 import CopyButton from "@/components/CopyButton";
+import NamePurchaseRows from "@/components/NamePurchaseRows";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
 import type { NameDetail } from "@/lib/api";
@@ -50,6 +52,8 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
                   <dt>Owner</dt>
                   <dd>{wallet ? <CopyButton text={wallet} className="tg-address" label={`Copy owner address ${wallet}`}><AddressGroups address={wallet} /></CopyButton> : "Not recorded"}</dd>
                 </div>
+                {/* Telegram answers separately, so the page never waits for it. */}
+                <Suspense fallback={null}><NamePurchaseRows kind={kind} value={item.value} /></Suspense>
               </dl>
               <CopyButton text={`https://t.me/${item.value}`} className="button button-primary">Copy Link</CopyButton>
               {wallet && <a className="text-link" href={"https://tonviewer.com/" + wallet} target="_blank" rel="noreferrer">View owner on Tonviewer ↗</a>}
@@ -76,6 +80,7 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
                 <div key={name}><dt>{name}</dt><dd><a href={url} target="_blank" rel="noreferrer">{text}</a></dd></div>
               ))}
               {kind === "number" && <div><dt>Anonymous number</dt><dd>{label}</dd></div>}
+              {kind === "number" && <Suspense fallback={null}><NamePurchaseRows kind={kind} value={item.value} /></Suspense>}
               <div><dt>{t.nftAddress}</dt><dd>{nft ? <AddressLine address={nft} /> : "—"}</dd></div>
               {item.auction_ends_at && <div><dt>{t.auctionEnds}</dt><dd>{formatDateTime(item.auction_ends_at)}</dd></div>}
               <div><dt>{t.updated}</dt><dd>{formatDateTime(item.updated_at) ?? "—"}</dd></div>

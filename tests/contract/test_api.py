@@ -104,6 +104,14 @@ class APIContract(unittest.TestCase):
             self.assertEqual(status, expected)
             self.validate_response(path, status, headers, body, "post")
 
+    def test_purchase_lookup_validation_and_unavailable_source(self):
+        for path, template, expected in [("/v1/usernames/fixtureuser/purchase", "/v1/usernames/{username}/purchase", 503),
+                                         ("/v1/numbers/88800001314/purchase", "/v1/numbers/{number}/purchase", 503),
+                                         ("/v1/numbers/12345/purchase", "/v1/numbers/{number}/purchase", 400)]:
+            status, headers, body = self.fetch(path)
+            self.assertEqual(status, expected)
+            self.validate_response(template, status, headers, body)
+
     def test_unimplemented_and_disallowed_requests_are_problems(self):
         for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:
             status, headers, body = self.fetch(path, method)

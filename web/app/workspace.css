@@ -219,7 +219,8 @@
 .tg-card-body { display:grid; gap:16px; justify-items:stretch; padding:18px; }
 .tg-card-body .text-link { justify-content:center; font-size:.8rem; color:var(--accent); }
 .tg-table { margin:0; border:1px solid var(--border-strong); border-radius:8px; }
-.tg-table div { display:grid; grid-template-columns:92px minmax(0,1fr); }
+.tg-table div { display:grid; grid-template-columns:96px minmax(0,1fr); }
+.tg-table div + div { border-top:1px solid var(--border-strong); }
 .tg-table dt { padding:12px; border-right:1px solid var(--border-strong); background:var(--surface-hover); font-size:.8rem; font-weight:700; }
 .tg-table dd { margin:0; padding:10px 12px; font-size:.8rem; }
 .tg-address { display:block; width:100%; padding:0; border:0; background:none; color:var(--text); text-align:left; }

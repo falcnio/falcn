@@ -2957,3 +2957,16 @@ See the [decision records](decisions/0001-foundation.md).
   similarity; 20 Fragment colours map onto 19 backdrops.
 - Card, signs, "Telegram username" label and the `EQ…` owner layout follow the
   owner's screenshot. "Purchased" and "Bought for" are omitted: not collected.
+- Released as falcnio/falcn#60, deployed `d3a748f` 2026-12-31. Signed-in page
+  not checked visually.
+
+## Purchase date and price for names — 2026-12-31
+
+- Owner asked for Telegram's "Purchased" and "Bought for" rows and approved
+  using the connected account. Reread §§4, 6.6 (`fragment.getCollectibleInfo`).
+  New `GET /v1/{usernames,numbers}/{value}/purchase`: on demand through the
+  broker worker, only for indexed names, memory cache (6 h, 1 h when absent),
+  20 lookups a minute, never more than two queue slots. Only the date and
+  amounts leave the adapter; nothing is stored.
+- Go, 306 contract tests (pinned libraries), typecheck, build and smoke
+  passed. The live Telegram call is not yet verified. Not deployed.

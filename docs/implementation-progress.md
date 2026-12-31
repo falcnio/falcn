@@ -2863,3 +2863,18 @@ See the [decision records](decisions/0001-foundation.md).
   first scheduled dump `falcn-20261231-023000.dump` (715,873,163 bytes)
   succeeded, not restore-tested. No automatic Lightsail snapshot was listed
   yet (scheduled from 03:00 UTC).
+
+## Faster search — 2026-12-31
+
+- Reread §§9.3, 9.5 and NFR-01. Measured on production before the change:
+  price sort (STARS/GRAM) 14.6-20.0 s, not-listed filter 3.8 s, listed,
+  currency and market filters about 2.1 s, default and number sort 0.6-1.5 s,
+  one collection under 0.3 s.
+- Broad price sorts now read listings in price order (migration
+  `011_price_sort_indexes`); narrowed ones keep the previous query, because a
+  price-index walk with a narrow filter took 24 s. Exact totals skip unused
+  joins and are reused until the projection checkpoint moves.
+- Both indexes were built `CONCURRENTLY` on production; EXPLAIN of the new
+  page query: 67 ms ascending, 47 ms descending.
+- The p95 60 ms target in NFR-01 is not met by this change: a first filtered
+  count still takes about 1 s.

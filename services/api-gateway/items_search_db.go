@@ -76,9 +76,10 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	defer tx.Rollback() //nolint:errcheck // read-only snapshot
 
 	var indexSeq uint64
+	var indexAt string
 	err = tx.QueryRowContext(ctx, `
-		SELECT last_seq FROM projection_checkpoints
-		WHERE projection='catalog-items' AND version=1 AND partition_key='all'`).Scan(&indexSeq)
+		SELECT last_seq, updated_at::text FROM projection_checkpoints
+		WHERE projection='catalog-items' AND version=1 AND partition_key='all'`).Scan(&indexSeq, &indexAt)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return SearchResult{}, err
 	}
@@ -114,19 +115,58 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 		currencyPlaceholder = "$" + strconv.Itoa(len(params))
 		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.currency=" + currencyPlaceholder + ")"
 	}
-	var total int
-	if err := tx.QueryRowContext(ctx, `SELECT count(*) `+baseFrom+` WHERE `+totalWhere, params...).Scan(&total); err != nil {
+	countQuery := `SELECT count(*) ` + countFrom(totalWhere) + ` WHERE ` + totalWhere
+	key, err := countKey(countQuery, params)
+	if err != nil {
 		return SearchResult{}, err
+	}
+	checkpoint := fmt.Sprint(indexSeq, "@", indexAt)
+	total, cached := s.counts.get(checkpoint, key)
+	if !cached {
+		if err := tx.QueryRowContext(ctx, countQuery, params...).Scan(&total); err != nil {
+			return SearchResult{}, err
+		}
+		if indexAt != "" {
+			s.counts.put(checkpoint, key, total)
+		}
+	}
+
+	// A broad price sort reads listings in price order and stops at the page
+	// limit. A narrow one prices its own matches first.
+	priceColumn := "best.p"
+	priceWalk := priceSort && total >= priceWalkMinTotal && listingOnly(q.Where)
+	if priceWalk && usdSort {
+		priceColumn = "best.price_usd_micro"
+	} else if priceWalk {
+		priceColumn = "best.price_native"
 	}
 
 	// Items page with sort-aware keyset cursor.
-	order, cursorClause := s.searchOrder(q, currencyPlaceholder, &params)
+	order, cursorClause := s.searchOrder(q, currencyPlaceholder, priceColumn, &params)
 	itemsWhere := where
 	if cursorClause != "" {
 		itemsWhere = where + " AND " + cursorClause
 	}
 	extraJoin := ""
-	if priceSort && usdSort {
+	pageFrom := baseFrom
+	if priceWalk {
+		// best is each item's cheapest active listing in the sort basis.
+		scope, sameBasis, rank := "best.currency="+currencyPlaceholder, "cheaper.currency=best.currency", "price_native"
+		if usdSort {
+			scope, sameBasis, rank = "best.price_usd_micro IS NOT NULL", "cheaper.price_usd_micro IS NOT NULL", "price_usd_micro"
+		}
+		pageFrom = `FROM listings best JOIN items i ON i.item_id=best.item_id` + strings.TrimPrefix(baseFrom, `FROM items i`)
+		itemsWhere = "(" + itemsWhere + ") AND best.status=1 AND " + scope + " AND NOT EXISTS (SELECT 1 FROM listings cheaper WHERE cheaper.item_id=best.item_id AND cheaper.status=1 AND " + sameBasis + " AND (cheaper." + rank + ",cheaper.listing_id) < (best." + rank + ",best.listing_id))"
+		if q.Cursor != nil {
+			// Redundant with the keyset clause, but lets the index seek.
+			op := ">="
+			if q.SortDesc {
+				op = "<="
+			}
+			params = append(params, q.Cursor.SortKey)
+			itemsWhere += " AND " + priceColumn + " " + op + " $" + strconv.Itoa(len(params)) + "::numeric"
+		}
+	} else if priceSort && usdSort {
 		// USD basis: cheapest projected USD price across active listings
 		// of ANY native currency; listings without a USD price (NULL)
 		// contribute nothing, so items with none are excluded from the
@@ -139,11 +179,11 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	}
 	priceSelect := ""
 	if priceSort {
-		priceSelect = ", best.p::text"
+		priceSelect = ", " + priceColumn + "::text"
 	}
 	page := SearchResult{Items: []ItemSummary{}, Total: total, Facets: []FacetResult{}}
 	rows, err := tx.QueryContext(ctx,
-		`SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name`+priceSelect+` `+baseFrom+extraJoin+` WHERE `+itemsWhere+` ORDER BY `+order+` LIMIT $`+strconv.Itoa(len(params)+1),
+		`SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name`+priceSelect+` `+pageFrom+extraJoin+` WHERE `+itemsWhere+` ORDER BY `+order+` LIMIT $`+strconv.Itoa(len(params)+1),
 		append(params, q.Limit+1)...)
 	if err != nil {
 		return SearchResult{}, err
@@ -228,7 +268,7 @@ func buildKeysetClause(keys []keysetKey) string {
 	return "(" + strings.Join(terms, " OR ") + ")"
 }
 
-func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder string, params *[]any) (order string, cursor string) {
+func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder, priceColumn string, params *[]any) (order string, cursor string) {
 	add := func(v any) string {
 		*params = append(*params, v)
 		return "$" + strconv.Itoa(len(*params))
@@ -239,13 +279,15 @@ func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder string, pa
 		if q.SortDesc {
 			dir = "DESC"
 		}
-		order = fmt.Sprintf("best.p %s NULLS LAST, i.gift_id ASC, i.num ASC", dir)
+		// NULL prices are filtered out, so the default NULL position suffices
+		// and matches the price index in both directions.
+		order = fmt.Sprintf("%s %s, i.gift_id ASC, i.num ASC", priceColumn, dir)
 		if q.Cursor != nil {
 			p := add(q.Cursor.SortKey) + "::numeric"
 			g := add(q.Cursor.GiftID)
 			n := add(q.Cursor.Num)
 			cursor = buildKeysetClause([]keysetKey{
-				{Expr: "best.p", Desc: q.SortDesc, Param: p},
+				{Expr: priceColumn, Desc: q.SortDesc, Param: p},
 				{Expr: "i.gift_id", Param: g},
 				{Expr: "i.num", Param: n},
 			})

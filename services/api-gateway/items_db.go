@@ -21,6 +21,8 @@ import (
 type DBItemSource struct {
 	db  *sql.DB
 	now func() time.Time
+	// counts reuses exact search totals until the projection moves.
+	counts countCache
 }
 
 // queryTimeout bounds every projected-state DB path (item, search, names,

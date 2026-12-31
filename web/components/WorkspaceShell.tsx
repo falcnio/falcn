@@ -63,7 +63,6 @@ export function WorkspaceShell({ children, username, image, signOutAction, synth
       <main id="main-content" className="workspace-content">
         <div className="workspace-notice">
           {syntheticPreview ? "Synthetic design preview · Sample records only" : "Saved observations · Check marketplace prices before trading"}
-          <Link href="/status" prefetch={false}>Status <Icon name="arrow" width="14" /></Link>
         </div>
         {children}
       </main>

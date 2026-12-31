@@ -1,153 +1,142 @@
 import Link from "next/link";
-import { getCoverage, getFx, getLiveness, getReadiness, getStatus } from "@/lib/api";
-import { formatDateTime, formatUsdMicro } from "@/lib/format";
+import { Icon } from "@/components/Icons";
+import { getCoverage, getFx, getLiveness, getReadiness, getStatus, type Coverage } from "@/lib/api";
+import { formatUsdMicro } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
+import styles from "./status.module.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "System status" };
 
-function Capability({ label, value }: { label: string; value: boolean | null }) {
-  const t = getDictionary("en");
+const t = getDictionary("en");
+const clock = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  second: "2-digit", timeZone: "UTC", timeZoneName: "short",
+});
+
+function Timestamp({ value }: { value: string }) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : <time dateTime={value}>{clock.format(date)}</time>;
+}
+
+function State({ label, tone = "neutral" }: { label: string; tone?: "good" | "warning" | "neutral" }) {
+  return <span className={styles.state} data-tone={tone}>{label}</span>;
+}
+
+function Feature({ label, enabled }: { label: string; enabled?: boolean }) {
   return (
-    <div className="stat-tile flex items-center justify-between gap-3">
-      <span className="font-semibold text-sm">{label}</span>
-      {value === null ? (
-        <span className="fresh-badge fresh-unavailable">{t.freshnessUnavailable}</span>
-      ) : value ? (
-        <span className="fresh-badge fresh-fresh">{t.enabled}</span>
-      ) : (
-        <span className="fresh-badge fresh-delayed">{t.disabled}</span>
-      )}
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {enabled === undefined ? <State label="Unavailable" /> :
+          enabled ? <State label={t.enabled} tone="good" /> : <State label={t.disabled} />}
+      </dd>
     </div>
   );
 }
 
+function CoverageSummary({ report }: { report: Coverage }) {
+  const { collections, known, issued, gap_count, coverage_ratio } = report.totals;
+  const missingSupply = report.collections.filter((collection) => collection.issued === null).length;
+  return (
+    <>
+      <p className={styles.total}>
+        <strong>{collections.toLocaleString("en-US")}</strong> {collections === 1 ? "collection" : "collections"}
+      </p>
+      {missingSupply > 0 ? (
+        <p className="hint">
+          {missingSupply === 1 ? "One collection has" : `${missingSupply.toLocaleString("en-US")} collections have`} unknown issued supply.
+          Overall item totals and coverage are unavailable.
+        </p>
+      ) : (
+        <dl className={styles.rows}>
+          <div><dt>Known gifts</dt><dd>{known?.toLocaleString("en-US") ?? "Unavailable"}</dd></div>
+          <div><dt>Issued gifts</dt><dd>{issued?.toLocaleString("en-US") ?? "Unavailable"}</dd></div>
+          <div><dt>Missing gifts</dt><dd>{gap_count?.toLocaleString("en-US") ?? "Unavailable"}</dd></div>
+          <div><dt>Coverage</dt><dd>{coverage_ratio === null ? "Unavailable" : `${(coverage_ratio * 100).toFixed(2)}%`}</dd></div>
+        </dl>
+      )}
+      <p className="hint">As of <Timestamp value={report.as_of} /></p>
+    </>
+  );
+}
+
 export default async function StatusPage() {
-  const t = getDictionary("en");
   const [status, liveness, readiness, coverage, fx] = await Promise.all([
-    getStatus(),
-    getLiveness(),
-    getReadiness(),
-    getCoverage(),
-    getFx(),
+    getStatus(), getLiveness(), getReadiness(), getCoverage(), getFx(),
   ]);
+  const gateway = status.ok ? status.data : null;
+  const ready = readiness.ok && readiness.data.status === "ready";
+  const running = liveness.ok && liveness.data.status === "ok";
+  const healthy = gateway?.status === "ok" && ready && running;
+  const degraded = gateway?.status === "degraded" || (!readiness.ok && readiness.status === 503);
 
   return (
-    <div>
-      <h1 className="fade-up mt-4 text-3xl font-extrabold tracking-tight">{t.systemStatus}</h1>
-      <p className="hint mt-1 fade-up" style={{ "--i": 1 } as React.CSSProperties}>
-        {t.statusSubtitle}
-      </p>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1>{t.systemStatus}</h1>
+        <form method="get"><button className="button button-sm" type="submit">Refresh</button></form>
+      </header>
 
-      <section aria-label={t.systemStatus} className="fade-up mt-6" style={{ "--i": 2 } as React.CSSProperties}>
-        <div className="flex flex-wrap items-center gap-3">
-          {status.ok ? (
-            <span className={`fresh-badge ${status.data.status === "ok" ? "fresh-fresh" : "fresh-delayed"}`}>
-              <span className="live-dot" aria-hidden />
-              {status.data.status} · {status.data.mode} · v{status.data.version}
-            </span>
-          ) : (
-            <span className="fresh-badge fresh-stale">{t.unavailable}</span>
-          )}
-          {liveness.ok ? (
-            <span className="fresh-badge fresh-fresh">{t.liveness}: ok</span>
-          ) : (
-            <span className="fresh-badge fresh-unavailable">{t.liveness}: {t.freshnessUnavailable}</span>
-          )}
-          {readiness.ok ? (
-            <span className="fresh-badge fresh-fresh">{t.readiness}: ready</span>
-          ) : (
-            <span className="fresh-badge fresh-delayed">{t.readiness}: {t.disabled}</span>
-          )}
-          {status.ok ? <span className="hint">{t.asOf}: {formatDateTime(status.data.as_of)}</span> : null}
-        </div>
-
-        <div className="stat-row" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(14rem, 1fr))" }}>
-          <Capability label={t.featureCoverage} value={status.ok ? status.data.features.coverage : null} />
-          <Capability label={t.featureSearch} value={status.ok ? status.data.features.search : null} />
-          <Capability label={t.featureLiveIngestion} value={status.ok ? status.data.features.live_ingestion : null} />
-          <Capability label={t.featureMediaMirroring} value={status.ok ? status.data.features.media_mirroring : null} />
-        </div>
-      </section>
-
-      <section aria-label={t.coverage} className="fade-up mt-8" style={{ "--i": 3 } as React.CSSProperties}>
-        <h2 className="text-xl font-bold">{t.coverage}</h2>
-        {coverage.ok ? (
-          <>
-            <div className="stat-row">
-              <div className="stat-tile">
-                <div className="stat-value">{coverage.data.totals.collections.toLocaleString("en-US")}</div>
-                <div className="stat-label">{t.collections}</div>
-              </div>
-              <div className="stat-tile">
-                <div className="stat-value">{coverage.data.totals.known ?? "—"}</div>
-                <div className="stat-label">{t.known}</div>
-              </div>
-              <div className="stat-tile">
-                <div className="stat-value">
-                  {coverage.data.totals.coverage_ratio === null
-                    ? "—"
-                    : `${(coverage.data.totals.coverage_ratio * 100).toFixed(2)}%`}
-                </div>
-                <div className="stat-label">{t.ratio}</div>
-              </div>
-              <div className="stat-tile">
-                <div className="stat-value">{coverage.data.totals.gap_count ?? "—"}</div>
-                <div className="stat-label">{t.totalGap}</div>
-              </div>
-            </div>
-            <Link href="/coverage" className="button button-sm mt-4">{t.coverage} →</Link>
-          </>
-        ) : (
-          <p className="card mt-3">{t.unavailable}</p>
-        )}
-      </section>
-
-      <section aria-label={t.fxTitle} className="fade-up mt-8" style={{ "--i": 4 } as React.CSSProperties}>
-        <h2 className="text-xl font-bold">{t.fxTitle}</h2>
-        {!fx.ok ? (
-          <p className="card mt-3">{t.fxUnavailable}</p>
-        ) : fx.data.ticks.length === 0 ? (
-          <p className="card mt-3">{t.fxUnavailable}</p>
-        ) : (
-          <div className="card mt-3 overflow-x-auto p-0">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>{t.currency}</th>
-                  <th>USD / unit</th>
-                  <th>{t.fxObserved}</th>
-                  <th>{t.fxSource}</th>
-                  <th>{t.state}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {fx.data.ticks.map((tick) => (
-                  <tr key={tick.currency}>
-                    <td className="font-bold">{tick.currency}</td>
-                    <td className="mono">{formatUsdMicro(tick.usd_micro_per_major_unit)}</td>
-                    <td>{formatDateTime(tick.observed_at) ?? "—"}</td>
-                    <td className="mono">{tick.source}</td>
-                    <td>
-                      {tick.usd_stale ? (
-                        <span className="fresh-badge fresh-stale">{t.fxStale}</span>
-                      ) : (
-                        <span className="fresh-badge fresh-fresh">{t.freshnessFresh}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <section className={styles.summary} aria-label="API health">
+        <div className={styles.overview} data-tone={healthy ? "good" : degraded ? "warning" : "neutral"}>
+          <span className={styles.symbol}><Icon name="activity" width="26" height="26" /></span>
+          <div>
+            <h2>{healthy ? "API operational" : degraded ? "API degraded" : "API status unavailable"}</h2>
+            {gateway && <p className="hint">Checked <Timestamp value={gateway.as_of} /></p>}
           </div>
-        )}
-        {fx.ok ? <p className="hint mt-2">{t.asOf}: {formatDateTime(fx.data.generated_at)}</p> : null}
+        </div>
+        <dl className={styles.checks}>
+          <div>
+            <dt>{t.liveness}</dt>
+            <dd>{running ? <State label="Running" tone="good" /> : <State label="Unavailable" />}</dd>
+          </div>
+          <div>
+            <dt>{t.readiness}</dt>
+            <dd>{ready ? <State label="Ready" tone="good" /> :
+              !readiness.ok && readiness.status === 503 ? <State label="Not ready" tone="warning" /> : <State label="Unavailable" />}</dd>
+          </div>
+          {gateway && <div><dt>API version</dt><dd>v{gateway.version} · {gateway.mode}</dd></div>}
+        </dl>
       </section>
-      <section className="mt-8">
-        <h2 className="text-xl font-bold">Media sources</h2>
-        <p className="hint mt-2">Falcn records original gift details from Telegram’s catalog.
-          Gift artwork © Telegram and gift issuers, copied from Telegram and served by Falcn.</p>
+
+      <div className={styles.grid}>
+        <section>
+          <h2>Features</h2>
+          <dl className={styles.rows}>
+            <Feature label={t.featureSearch} enabled={gateway?.features.search} />
+            <Feature label={t.featureCoverage} enabled={gateway?.features.coverage} />
+            <Feature label={t.featureLiveIngestion} enabled={gateway?.features.live_ingestion} />
+            <Feature label={t.featureMediaMirroring} enabled={gateway?.features.media_mirroring} />
+          </dl>
+        </section>
+        <section>
+          <h2>{t.coverage}</h2>
+          {coverage.ok ? <CoverageSummary report={coverage.data} /> : <p className="hint">{t.unavailable}</p>}
+          <Link className="text-link" href="/coverage">Coverage by collection <Icon name="arrow" width="16" /></Link>
+        </section>
+      </div>
+
+      <section className={styles.rates}>
+        <h2>{t.fxTitle}</h2>
+        {fx.ok && fx.data.ticks.length > 0 ? (
+          <dl className={styles.rows}>
+            {fx.data.ticks.map((tick) => (
+              <div key={tick.currency}>
+                <dt>1 {tick.currency} <span className="hint">{tick.source} · <Timestamp value={tick.observed_at} /></span></dt>
+                <dd>
+                  {formatUsdMicro(tick.usd_micro_per_major_unit)} USD
+                  <State label={tick.usd_stale ? t.freshnessStale : t.freshnessFresh} tone={tick.usd_stale ? "warning" : "good"} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        ) : <p className="hint">{t.fxUnavailable}</p>}
       </section>
+      <p className={styles.credit}>
+        Gift details come from Telegram’s catalog. Falcn hosts plain gift, model and pattern stickers.
+        Artwork © Telegram and gift issuers.
+      </p>
     </div>
   );
 }

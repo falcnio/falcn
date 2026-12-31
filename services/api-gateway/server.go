@@ -50,10 +50,14 @@ type Options struct {
 	// Fail-open on missing configuration is not an option.
 	APIKeys             []string
 	AllowInsecureNoAuth bool
-	RateBurst           int
-	RatePerSecond       float64
-	Logger              *slog.Logger
-	Now                 func() time.Time
+	// Keys, when set, lets signed-in users call data routes with their own
+	// keys under UserLimits.
+	Keys          KeyStore
+	UserLimits    UserLimits
+	RateBurst     int
+	RatePerSecond float64
+	Logger        *slog.Logger
+	Now           func() time.Time
 }
 
 type Server struct {
@@ -65,6 +69,7 @@ type Server struct {
 	keyDigests [][32]byte
 	limitMu    sync.Mutex
 	buckets    map[string]*tokenBucket
+	users      *userKeys
 }
 
 type tokenBucket struct {
@@ -84,6 +89,9 @@ func New(options Options) *Server {
 	}
 	if options.RatePerSecond <= 0 {
 		options.RatePerSecond = 10
+	}
+	if options.UserLimits == (UserLimits{}) {
+		options.UserLimits = defaultUserLimits
 	}
 	hash := sha256.Sum256(api.OpenAPI)
 	s := &Server{options: options, mux: http.NewServeMux(), started: options.Now(), schemaETag: `"` + hex.EncodeToString(hash[:]) + `"`, buckets: make(map[string]*tokenBucket)}
@@ -115,6 +123,12 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
 	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
+	if options.Keys != nil {
+		s.users = newUserKeys(options.Keys, options.Now())
+	}
+	s.mux.HandleFunc("GET /v1/account/keys", s.listKeys)
+	s.mux.HandleFunc("POST /v1/account/keys", s.createKey)
+	s.mux.HandleFunc("DELETE /v1/account/keys/{id}", s.revokeKey)
 	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
 	s.mux.HandleFunc("GET /v1/usernames:unowned", s.unownedUsernames)
 	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
@@ -137,7 +151,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned":
+	case "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned", "/v1/account/keys":
 		return true
 	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true
@@ -233,7 +247,8 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
 		s.problem(w, 401, "UNAUTHORIZED", "API authentication is not configured.")
 		return false
 	}
-	digest := sha256.Sum256([]byte(r.Header.Get("X-API-Key")))
+	secret := r.Header.Get("X-API-Key")
+	digest := sha256.Sum256([]byte(secret))
 	matched := false
 	for _, candidate := range s.keyDigests {
 		if subtle.ConstantTimeCompare(digest[:], candidate[:]) == 1 {
@@ -241,6 +256,9 @@ func (s *Server) authorize(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	if !matched {
+		if s.users != nil && strings.HasPrefix(secret, userKeyPrefix) && len(secret) <= 128 {
+			return s.authorizeUser(w, r, secret)
+		}
 		s.problem(w, 401, "UNAUTHORIZED", "A valid API key is required.")
 		return false
 	}

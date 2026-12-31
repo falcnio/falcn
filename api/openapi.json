@@ -817,6 +817,50 @@
         }
       }
     },
+    "/v1/account/keys": {
+      "get": {
+        "operationId": "listAccountKeys",
+        "summary": "Website only: an account's API keys, limits and use today.",
+        "description": "Accepts only the server's own key. User keys are refused.",
+        "parameters": [{"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Keys without secrets.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountKeys"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      },
+      "post": {
+        "operationId": "createAccountKey",
+        "summary": "Website only: make an API key. The secret is returned once.",
+        "parameters": [{"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 64}}, "required": ["name"]}}}},
+        "responses": {
+          "201": {"description": "The new key.", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"key": {"$ref": "#/components/schemas/APIKey"}, "secret": {"type": "string"}}, "required": ["key", "secret"]}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "409": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/account/keys/{id}": {
+      "delete": {
+        "operationId": "revokeAccountKey",
+        "summary": "Website only: delete an API key. It stops working at once.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Deleted."},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/numbers": {
       "get": {
         "operationId": "listNumbers",
@@ -1136,6 +1180,7 @@
     }
   },
   "components": {
+    "securitySchemes": {"ApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key", "description": "A key from the account page. Limits are per account: 2 requests a second (burst 10), 5,000 units a day and 30 live lookups an hour. Heavier routes cost 5 units, live lookups 10."}},
     "schemas": {
       "Liveness": {
         "type": "object",
@@ -1722,6 +1767,12 @@
         },
         "required": ["query", "results", "source", "observed_at"]
       },
+      "APIKey": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "prefix": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}, "required": ["id", "name", "prefix", "created_at"]},
+      "AccountKeys": {"type": "object", "additionalProperties": false, "properties": {
+        "keys": {"type": "array", "items": {"$ref": "#/components/schemas/APIKey"}},
+        "limits": {"type": "object", "additionalProperties": false, "properties": {"per_second": {"type": "number"}, "burst": {"type": "integer"}, "per_day": {"type": "integer"}, "lookups_per_hour": {"type": "integer"}}, "required": ["per_second", "burst", "per_day", "lookups_per_hour"]},
+        "used_today": {"type": "integer"}
+      }, "required": ["keys", "limits", "used_today"]},
       "NameDetail": {
         "type": "object",
         "additionalProperties": false,

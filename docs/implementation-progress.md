@@ -3103,10 +3103,16 @@ See the [decision records](decisions/0001-foundation.md).
   eventstore, projector, gateway and projector service passed on a throwaway
   PostgreSQL container on the server, including the new holder test. A read-only
   dry run on three live collections matched 607 gifts and built a valid event for
-  each. Not released; the live database holds 5 wallets for 232,640 on-chain
-  items.
-- To release: apply 015; replace `lochin-backfill/bin/projector` and restart
-  `lochin-projector` BEFORE any new event is written (the old one quarantines
-  it); deploy the gateway and web; replace `bin/ton-gifts-indexer` and add
-  `-owners` to `run-ton-gifts.sh`.
+  each.
+- Released 2026-12-31 as falcnio/falcn#65 (`b97f171`): migration 015 applied,
+  new projector restarted before any new event, gateway and web deployed, sweep
+  binary replaced and `-owners` turned on. Previous binaries and script are kept
+  beside them as `*.before-owners`.
+- First run, a few minutes in: 4,874 of 232,640 on-chain gifts had a wallet,
+  no quarantined events, projector not behind. Item, wallet filter and history
+  checked through the live gateway. The full run had not finished.
+- Open: 2,142 of those 4,874 are held by the wallet TonAPI names "Fragment Gift
+  Minter". Our `on_chain` state is derived from Telegram reporting an NFT
+  address, so some of these may really be held by Telegram accounts. Not
+  checked.
 

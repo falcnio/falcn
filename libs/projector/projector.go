@@ -1081,8 +1081,30 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 	}
 	var res sql.Result
 	var err error
-	switch mode {
-	case ownerModePending:
+	state := payload.Basis == events.BasisState
+	if state && mode == ownerModePending {
+		// Current state has no pending form.
+		return applyResult{}, &quarantineError{reason: reasonInvalidFinality}
+	}
+	switch {
+	case state:
+		// Reading the holder is not a check of the whole item, so checked_at
+		// stays. Gifts that are not on chain keep their stored owner.
+		if payload.ToIsWallet != nil {
+			if _, err := tx.ExecContext(ctx, `
+				INSERT INTO wallet_labels (wallet, label, is_wallet, updated_at) VALUES ($1,$2,$3,$4)
+				ON CONFLICT (wallet) DO UPDATE SET label=EXCLUDED.label, is_wallet=EXCLUDED.is_wallet, updated_at=EXCLUDED.updated_at`,
+				*payload.ToWallet, nullableString(payload.ToLabel), *payload.ToIsWallet, r.eventTime); err != nil {
+				return applyResult{}, err
+			}
+		}
+		res, err = tx.ExecContext(ctx, `
+			UPDATE items SET owner_kind=2, owner_wallet=$3, owner_subject_ref=NULL,
+				pending_owner_kind=NULL, pending_owner_wallet=NULL, pending_owner_checked_at=NULL,
+				last_seq=$4, updated_at=$5
+			WHERE gift_id=$1 AND num=$2 AND last_seq < $4 AND state IN (2,3)`,
+			giftID, num, *payload.ToWallet, r.seq, r.eventTime)
+	case mode == ownerModePending:
 		// Pending writes ONLY pending_owner_* (plus last_seq guard
 		// bookkeeping below): current owner_wallet/owner_kind/checked_at
 		// are untouched, so pending chain state is never presented as

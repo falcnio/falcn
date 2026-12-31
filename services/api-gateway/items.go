@@ -13,6 +13,7 @@ import (
 	"github.com/falcnio/falcn/libs/events"
 	"github.com/falcnio/falcn/libs/freshness"
 	"github.com/falcnio/falcn/libs/money"
+	"github.com/falcnio/falcn/libs/tonapi"
 )
 
 // Phase 1 v0 items API (plan section 11, Appendix A subset). Only fields the
@@ -92,6 +93,12 @@ type ItemAttributes struct {
 type ItemOwner struct {
 	Kind   string  `json:"kind"`
 	Wallet *string `json:"wallet"`
+	// Label is the public name of the wallet, IsContract says the holder is a
+	// smart contract rather than a wallet, and CheckedAt is the last completed
+	// comparison of this collection's holders with the chain.
+	Label      *string    `json:"label,omitempty"`
+	IsContract *bool      `json:"is_contract,omitempty"`
+	CheckedAt  *time.Time `json:"checked_at,omitempty"`
 }
 
 type ItemFlags struct {
@@ -185,6 +192,8 @@ type ItemQuery struct {
 	CursorNum        *uint32
 	Limit            int
 	IncludeOffers    bool
+	// OwnerWallet is a raw TON address.
+	OwnerWallet *string
 }
 
 // ItemSource reads projected catalog/item state.
@@ -285,7 +294,7 @@ func (s *Server) itemDetail(w http.ResponseWriter, r *http.Request) {
 
 var allowedItemParams = map[string]bool{
 	"collection": true, "model": true, "pattern": true, "backdrop": true,
-	"listed": true, "market": true, "limit": true, "cursor": true, "offers": true,
+	"listed": true, "market": true, "limit": true, "cursor": true, "offers": true, "owner_wallet": true,
 }
 
 var marketIDsByName = map[string]int{
@@ -330,6 +339,14 @@ func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		query.CollectionGiftID = &giftID
+	}
+	if values.Has("owner_wallet") {
+		wallet, err := tonapi.NormalizeAddress(values.Get("owner_wallet"))
+		if err != nil {
+			s.problem(w, 400, "VALIDATION_FAILED", "owner_wallet must be a TON address.")
+			return
+		}
+		query.OwnerWallet = &wallet
 	}
 	var validValues bool
 	if query.Models, validValues = parseInList(w, values.Get("model")); !validValues {

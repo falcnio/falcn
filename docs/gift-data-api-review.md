@@ -16,7 +16,7 @@ limits.
 | Model and pattern media | Website only, from api.changes.tg | Owner decision on its attribution rule before the API returns those links |
 | Gift picture and animation, listed, issued, total | Ready (`items`, `media`, `collections`) | — |
 | Plain gift animations | Not collected: 0 of 152 rows have the original gift | One Telegram catalog ingest |
-| Owner wallet of on-chain gifts | 232,640 on-chain gifts, 5 wallets stored | Collection sweep must record owners (about 250 TonAPI calls; new event type) |
+| Owner wallet of on-chain gifts | 232,640 on-chain gifts, 5 wallets stored | Built, not released: the sales sweep records holders (no extra calls) |
 | Ownership and transfer history | 464 owner events | Per-gift TonAPI history backfill (232,640 calls: days at 1 request a second), then incremental |
 | Trade history and sales volume | No `sale.completed` event has ever been recorded | Sale decoding and backfill; verify TonAPI shows Telegram's P2P contracts |
 | Telegram owner of an on-chain gift | Not collected | On demand from `getUniqueStarGift`; privacy design and approval first |
@@ -37,6 +37,6 @@ limits.
 
 1. API keys, per-account limits, account page, public `/api/v1` (built).
 2. Plain gift originals, trait media, collection summary in one call.
-3. Owner wallets for all on-chain gifts.
+3. Owner wallets for all on-chain gifts (built 2026-12-31, not released).
 4. Transfer and sale history, then volume windows with their coverage stated.
 5. Telegram owner on a gift's page, on demand.

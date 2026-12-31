@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	_ "github.com/lib/pq"
 
@@ -31,8 +32,9 @@ var (
 )
 
 type tonAPIAccount struct {
-	Address string `json:"address"`
-	Name    string `json:"name"`
+	Address  string `json:"address"`
+	Name     string `json:"name"`
+	IsWallet bool   `json:"is_wallet"`
 }
 
 type tonAPISale struct {
@@ -91,6 +93,8 @@ type knownItem struct {
 	Slug       string
 	Num        uint32
 	NFTAddress string
+	// Owner is the stored holder wallet; sales mode only.
+	Owner *string
 }
 
 type collectionTarget struct {
@@ -110,6 +114,9 @@ type runSummary struct {
 	ListingsDeduped   int    `json:"listings_deduped"`
 	TransfersAppended int    `json:"transfers_appended"`
 	TransfersDeduped  int    `json:"transfers_deduped"`
+	OwnersChanged     int    `json:"owners_changed"`
+	OwnersUnchanged   int    `json:"owners_unchanged"`
+	OwnersUnknown     int    `json:"owners_unknown"`
 	Skipped           int    `json:"skipped"`
 	DryRun            bool   `json:"dry_run"`
 }
@@ -165,6 +172,38 @@ func saleToListing(item knownItem, sale *tonAPISale, observedAt time.Time) (sour
 		ListedAt:       observedAt,
 		PriceChangedAt: observedAt,
 	}, true
+}
+
+// holderOf says who owns a collection page's NFT. A gift on sale is held by the
+// sale contract, so the seller is the owner; without a reported seller the
+// owner is unknown rather than the contract.
+func holderOf(item knownItem, collection string, nft tonAPINFTItem, observedAt time.Time) (normalize.Holder, bool) {
+	account := nft.Owner
+	if nft.Sale != nil {
+		account = nft.Sale.Owner
+	}
+	if account == nil {
+		return normalize.Holder{}, false
+	}
+	wallet := normalizeRawAddress(account.Address)
+	if wallet == nil {
+		return normalize.Holder{}, false
+	}
+	return normalize.Holder{
+		Slug: item.Slug, NFTAddress: strings.ToLower(item.NFTAddress), CollectionAddress: collection,
+		Previous: item.Owner, Wallet: *wallet, Label: publicLabel(account.Name),
+		IsWallet: account.IsWallet, ObservedAt: observedAt,
+	}, true
+}
+
+// publicLabel keeps the provider's name for an address. t.me names are left
+// out so that a wallet is never tied to a Telegram username here.
+func publicLabel(name string) *string {
+	name = strings.TrimSpace(name)
+	if name == "" || strings.HasSuffix(strings.ToLower(name), ".t.me") || utf8.RuneCountInString(name) > 128 {
+		return nil
+	}
+	return &name
 }
 
 func historyToTransfers(nftAddr, collAddr string, hist []tonAPIHistoryEvent, observedAt time.Time) []sources.Transfer {
@@ -320,7 +359,7 @@ func loadCollectionTargets(ctx context.Context, db *sql.DB, filterTitle string, 
 
 func loadKnownItemsByNFT(ctx context.Context, db *sql.DB, giftID string) (map[string]knownItem, error) {
 	rows, err := db.QueryContext(ctx, `
-		SELECT gift_id::text, slug, num, nft_address
+		SELECT gift_id::text, slug, num, nft_address, CASE WHEN owner_kind=2 THEN owner_wallet END
 		FROM items
 		WHERE gift_id = $1::bigint AND nft_address IS NOT NULL`, giftID)
 	if err != nil {
@@ -330,7 +369,7 @@ func loadKnownItemsByNFT(ctx context.Context, db *sql.DB, giftID string) (map[st
 	out := make(map[string]knownItem)
 	for rows.Next() {
 		var it knownItem
-		if err := rows.Scan(&it.GiftID, &it.Slug, &it.Num, &it.NFTAddress); err != nil {
+		if err := rows.Scan(&it.GiftID, &it.Slug, &it.Num, &it.NFTAddress, &it.Owner); err != nil {
 			return nil, err
 		}
 		out[strings.ToLower(it.NFTAddress)] = it
@@ -392,6 +431,7 @@ func main() {
 		maxPages   = flag.Int("max-pages", 0, "max pages per collection in sales mode (0 = until exhausted)")
 		rps        = flag.Float64("rps", 1.0, "max TonAPI requests per second")
 		dryRun     = flag.Bool("dry-run", false, "validate without appending events")
+		owners     = flag.Bool("owners", false, "sales mode: also record holders that differ from the stored wallet")
 	)
 	flag.Parse()
 
@@ -468,6 +508,8 @@ func main() {
 			}
 			summary.Collections++
 			offset := 0
+			started := time.Now().UTC().Truncate(time.Second)
+			complete, failed := false, false
 			for page := 0; *maxPages == 0 || page < *maxPages; page++ {
 				if err := paceWait(ctx, pace); err != nil {
 					break
@@ -491,6 +533,27 @@ func main() {
 						continue
 					}
 					summary.Matched++
+					if *owners {
+						holder, known := holderOf(it, tonColl, nft, now)
+						switch {
+						case !known:
+							summary.OwnersUnknown++
+						case it.Owner != nil && *it.Owner == holder.Wallet:
+							summary.OwnersUnchanged++
+						default:
+							// A dry run builds the event too, so bad values show up.
+							evt, err := normalize.HolderObserved(holder, now)
+							if err == nil && !*dryRun {
+								_, _, err = store.Append(ctx, evt, now)
+							}
+							if err != nil {
+								summary.Skipped++
+								failed = true
+							} else {
+								summary.OwnersChanged++
+							}
+						}
+					}
 					listing, ok := saleToListing(it, nft.Sale, now)
 					if !ok {
 						continue
@@ -517,7 +580,16 @@ func main() {
 				}
 				offset += len(resp.NFTItems)
 				if len(resp.NFTItems) < *pageSize {
+					complete = true
 					break
+				}
+			}
+			// A sweep counts only if every page arrived and every change was stored.
+			if *owners && !*dryRun && complete && !failed {
+				if _, err := db.ExecContext(ctx, `
+					INSERT INTO owner_sweeps (gift_id, completed_at) VALUES ($1::bigint, $2)
+					ON CONFLICT (gift_id) DO UPDATE SET completed_at=EXCLUDED.completed_at`, target.GiftID, started); err != nil {
+					summary.Skipped++
 				}
 			}
 		}

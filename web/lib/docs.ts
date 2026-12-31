@@ -129,7 +129,7 @@ export const groups: Group[] = [
         method: "GET", path: "/v1/items", access: "site", title: "List gifts",
         summary: "Gifts in number order. You can filter them.",
         tryPath: "v1/items?collection=SakuraFlower&listed=true&offers=true&limit=3",
-        params: [["collection", "id, slug prefix or gift_id."], ["model, pattern, backdrop", "Exact names. Use commas for several."], ["listed", "true: only gifts on sale. false: only the rest."], ["market", "telegram, getgems or fragment."], ["offers", "true: also return prices."], ...paging],
+        params: [["collection", "id, slug prefix or gift_id."], ["model, pattern, backdrop", "Exact names. Use commas for several."], ["listed", "true: only gifts on sale. false: only the rest."], ["market", "telegram, getgems or fragment."], ["offers", "true: also return prices."], ["owner_wallet", "Only on-chain gifts owned by this TON address."], ...paging],
         returns: [["slug", "The gift's link name. Case matters."], ["num", "Its number in the collection."], ["model, pattern, backdrop", "Its three traits."], ["offers", "Only with offers=true: market, price, a second price, time seen, is_stale."], nextCursor],
         notes: ["An input we do not know gives an error."],
         response: `{
@@ -145,7 +145,7 @@ export const groups: Group[] = [
         method: "GET", path: "/v1/items/{slug}", access: "key", title: "Everything about one gift",
         summary: "Traits, owner type, state, listings and pictures.",
         params: [["slug", "Such as SakuraFlower-5."]],
-        returns: [["collection", "The collection it belongs to."], ["attributes", "Model, pattern and backdrop, with rarity."], ["owner", "kind (hidden, ton_wallet, telegram_peer) and wallet. A wallet only for TON owners."], ["state", "in_telegram, hosted, on_chain, market_escrow, burned or unknown."], ["nft_address", "Address on TON, if it is an NFT."], ["listings", "Where it is on sale: market, price, listed_at (when we first saw it), is_stale."], ["checked_at, updated_at", "When we last looked, and last changed it."]],
+        returns: [["collection", "The collection it belongs to."], ["attributes", "Model, pattern and backdrop, with rarity."], ["owner", "kind (hidden, ton_wallet, telegram_peer) and wallet. A wallet only for TON owners; for a gift on sale it is the seller. May add label (the wallet’s public name), is_contract and checked_at (when owners were last compared with the chain)."], ["state", "in_telegram, hosted, on_chain, market_escrow, burned or unknown."], ["nft_address", "Address on TON, if it is an NFT."], ["listings", "Where it is on sale: market, price, listed_at (when we first saw it), is_stale."], ["checked_at, updated_at", "When we last looked, and last changed it."]],
         response: `{
   "asset_type": "gift", "slug": "SakuraFlower-5", "num": 5,
   "collection": { "title": "Sakura Flower", "issued": 88383 },
@@ -153,7 +153,7 @@ export const groups: Group[] = [
     "model": { "name": "Allamanda", "rarity": { "permille": 11, "tier": null } },
     "backdrop": { "name": "Strawberry", "colors": { "center": "#dd8e6f", "edge": "#b75a60" } }
   },
-  "owner": { "kind": "hidden", "wallet": null },
+  "owner": { "kind": "ton_wallet", "wallet": "0:5d5aa7b0…1f3c", "is_contract": false, "checked_at": "2026-12-31T12:00:00Z" },
   "state": "on_chain",
   "nft_address": "0:7f086e42…e40992",
   "listings": [{ "market": "telegram", "price": { "currency": "GRAM", "amount": "…" }, "is_stale": true }]

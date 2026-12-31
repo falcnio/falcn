@@ -190,3 +190,31 @@ func TestOwnerChangedPayloadRules(t *testing.T) {
 		t.Fatal("malformed slug accepted")
 	}
 }
+
+func TestOwnerStatePayloadRules(t *testing.T) {
+	wallet := true
+	valid := OwnerChangedPayload{
+		NFTAddress: rawAddr("1"), CollectionAddress: rawAddr("c"),
+		ToWallet: stringp(rawAddr("3")), Basis: BasisState,
+		ToLabel: stringp("fixture.ton"), ToIsWallet: &wallet,
+	}
+	if valid.Validate() != nil {
+		t.Fatal("valid state observation rejected")
+	}
+	for name, change := range map[string]func(*OwnerChangedPayload){
+		"invented transaction": func(p *OwnerChangedPayload) { p.TxHash, p.LT = strings.Repeat("a", 64), "7" },
+		"no holder":            func(p *OwnerChangedPayload) { p.ToWallet = nil },
+		"empty label":          func(p *OwnerChangedPayload) { p.ToLabel = stringp("") },
+		"long label":           func(p *OwnerChangedPayload) { p.ToLabel = stringp(strings.Repeat("a", 129)) },
+		"unknown basis":        func(p *OwnerChangedPayload) { p.Basis = "guess" },
+		"label on a transfer": func(p *OwnerChangedPayload) {
+			p.Basis, p.TxHash, p.LT = "", strings.Repeat("a", 64), "7"
+		},
+	} {
+		bad := valid
+		change(&bad)
+		if bad.Validate() == nil {
+			t.Fatalf("%s accepted", name)
+		}
+	}
+}

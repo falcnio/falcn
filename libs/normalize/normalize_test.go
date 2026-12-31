@@ -181,3 +181,30 @@ func TestOwnerChangedPendingFinalAndProviderFailover(t *testing.T) {
 		t.Fatalf("final assign: seq=%d deduped=%v err=%v", assigned.Seq, deduped, err)
 	}
 }
+
+func TestHolderObserved(t *testing.T) {
+	address := func(c string) string { return "0:" + strings.Repeat(c, 64) }
+	previous := address("2")
+	holder := Holder{
+		Slug: "FixtureBloom-1", NFTAddress: address("1"), CollectionAddress: address("c"),
+		Wallet: address("3"), IsWallet: true, ObservedAt: testNow,
+	}
+	first, err := HolderObserved(holder, testNow)
+	if err != nil || first.EventType != "item.owner_changed" || first.Finality != events.Final || first.Supersedes != "" {
+		t.Fatalf("first=%+v err=%v", first, err)
+	}
+	payload := decode[events.OwnerChangedPayload](t, first.Payload)
+	if payload.Basis != events.BasisState || payload.TxHash != "" || *payload.ToWallet != holder.Wallet || payload.FromWallet != nil {
+		t.Fatalf("payload=%+v", payload)
+	}
+	again, err := HolderObserved(holder, testNow)
+	if err != nil || again.EventID != first.EventID {
+		t.Fatalf("same observation changed its id: %v", err)
+	}
+	// Coming back to a wallet later is a new fact.
+	holder.Previous, holder.ObservedAt = &previous, testNow.Add(-time.Hour)
+	later, err := HolderObserved(holder, testNow)
+	if err != nil || later.EventID == first.EventID {
+		t.Fatalf("returning holder deduplicated: %v", err)
+	}
+}

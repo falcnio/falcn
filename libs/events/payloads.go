@@ -263,10 +263,15 @@ func (p ItemMintedPayload) Validate() error {
 	return nil
 }
 
-// OwnerChangedPayload is the item.owner_changed payload (§7.7) built from a
-// chain transfer observation. Slug stays null until a general
-// NFT-address-to-slug mapping is proven; wallet addresses are public chain
-// facts, never Telegram peer identities.
+// BasisState marks an owner change read from the chain's current state: the
+// holder differs from what was stored, and no transaction is known.
+const BasisState = "state"
+
+// OwnerChangedPayload is the item.owner_changed payload (§7.7), built from a
+// chain transfer observation or, with Basis "state", from the current holder.
+// Slug stays null on transfers until a general NFT-address-to-slug mapping is
+// proven; wallet addresses are public chain facts, never Telegram peer
+// identities.
 type OwnerChangedPayload struct {
 	Slug              *string `json:"slug"`
 	NFTAddress        string  `json:"nft_address"`
@@ -276,7 +281,14 @@ type OwnerChangedPayload struct {
 	TxHash            string  `json:"tx_hash"`
 	LT                string  `json:"lt"`
 	MsgIndex          uint32  `json:"msg_index"`
+	Basis             string  `json:"basis,omitempty"`
+	// ToLabel and ToIsWallet describe the new holder; state basis only.
+	ToLabel    *string `json:"to_label,omitempty"`
+	ToIsWallet *bool   `json:"to_is_wallet,omitempty"`
 }
+
+// maxWalletLabel bounds a provider's public name for an address.
+const maxWalletLabel = 128
 
 func (p OwnerChangedPayload) Validate() error {
 	if p.Slug != nil {
@@ -284,7 +296,22 @@ func (p OwnerChangedPayload) Validate() error {
 			return ErrInvalidPayload
 		}
 	}
-	if !rawAddress(p.NFTAddress) || !rawAddress(p.CollectionAddress) || !lowerHex(p.TxHash, 64) || !canonicalUint64(p.LT) {
+	if !rawAddress(p.NFTAddress) || !rawAddress(p.CollectionAddress) {
+		return ErrInvalidPayload
+	}
+	switch p.Basis {
+	case BasisState:
+		if p.TxHash != "" || p.LT != "" || p.MsgIndex != 0 || p.ToWallet == nil {
+			return ErrInvalidPayload
+		}
+		if p.ToLabel != nil && (*p.ToLabel == "" || utf8.RuneCountInString(*p.ToLabel) > maxWalletLabel) {
+			return ErrInvalidPayload
+		}
+	case "":
+		if !lowerHex(p.TxHash, 64) || !canonicalUint64(p.LT) || p.ToLabel != nil || p.ToIsWallet != nil {
+			return ErrInvalidPayload
+		}
+	default:
 		return ErrInvalidPayload
 	}
 	if p.FromWallet == nil && p.ToWallet == nil {

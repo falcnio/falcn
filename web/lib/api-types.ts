@@ -885,7 +885,17 @@ export interface components {
         ItemOwner: {
             /** @enum {string} */
             kind: "telegram_peer" | "ton_wallet" | "hidden";
+            /** @description Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller. */
             wallet: string | null;
+            /** @description Public name of the wallet, when the chain data provider has one. */
+            label?: string;
+            /** @description True when the holder is a smart contract rather than a wallet. */
+            is_contract?: boolean;
+            /**
+             * Format: date-time
+             * @description Last completed comparison of this collection's owners with the chain.
+             */
+            checked_at?: string;
         };
         ItemFlags: {
             on_chain: boolean;
@@ -1786,6 +1796,8 @@ export interface operations {
                 market?: string;
                 /** @description Include observed active offers for the returned page, restricted to selected markets. */
                 offers?: boolean;
+                /** @description Gifts whose on-chain owner is this TON address, raw or friendly. */
+                owner_wallet?: string;
                 limit?: number;
                 cursor?: string;
             };

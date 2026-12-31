@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -764,5 +765,92 @@ func TestDBBatchGetMatchesItemFreshness(t *testing.T) {
 		} else if l.Price2 == nil || string(l.Price2.Currency()) != gram || l.Price2.Decimal() != "25.000000000" {
 			t.Fatalf("telegram price_2=%+v", l.Price2)
 		}
+	}
+}
+
+func TestDBHolderObservedReachesItemAndWalletFilter(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := projector.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := NewDBItemSource(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	appendEvent := func(e events.Event, err error) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, e, now); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := proj.Apply(ctx, 1000); err != nil {
+			t.Fatal(err)
+		}
+	}
+	title := "Holder Bloom"
+	issued, total := uint32(10), uint32(100)
+	collection := sources.Collection{GiftID: "5000000000000000072", Title: &title, Issued: &issued, Total: &total}
+	checked := now.Add(-time.Hour)
+	appendEvent(normalize.CollectionAdded(collection, checked, now))
+	address := func(c string) string { return "0:" + strings.Repeat(c, 64) }
+	nft, permille, backdrop := address("9"), uint16(15), uint32(77)
+	appendEvent(normalize.ItemMinted(sources.Gift{
+		Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: checked},
+		GiftID: collection.GiftID, Slug: "HolderBloom-1", Num: 1, NFTAddress: &nft, Custody: events.CustodyOnChain,
+		Attributes: sources.Attributes{
+			Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: &permille}, DocumentID: "6000000000000000001"},
+			Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+			Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+		},
+	}, events.OriginUpgrade, now))
+	before, err := source.Item(ctx, "HolderBloom-1")
+	if err != nil || before.Owner.Wallet != nil {
+		t.Fatalf("before=%+v err=%v", before.Owner, err)
+	}
+	wallet, label := address("a"), "fixture.ton"
+	appendEvent(normalize.HolderObserved(normalize.Holder{
+		Slug: "HolderBloom-1", NFTAddress: nft, CollectionAddress: address("c"),
+		Wallet: wallet, Label: &label, IsWallet: true, ObservedAt: now,
+	}, now))
+	swept := now.Add(-time.Minute)
+	if _, err := db.ExecContext(ctx, `INSERT INTO owner_sweeps (gift_id, completed_at) VALUES ($1,$2)
+		ON CONFLICT (gift_id) DO UPDATE SET completed_at=EXCLUDED.completed_at`, int64(5000000000000000072), swept); err != nil {
+		t.Fatal(err)
+	}
+	item, err := source.Item(ctx, "HolderBloom-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := item.Owner
+	if owner.Kind != "ton_wallet" || owner.Wallet == nil || *owner.Wallet != wallet || owner.Label == nil || *owner.Label != label ||
+		owner.IsContract == nil || *owner.IsContract || owner.CheckedAt == nil || !owner.CheckedAt.Equal(swept) {
+		t.Fatalf("owner=%+v", owner)
+	}
+	if !item.CheckedAt.Equal(before.CheckedAt) {
+		t.Fatalf("reading the holder relabelled the item as checked: %v -> %v", before.CheckedAt, item.CheckedAt)
+	}
+	page, err := source.Items(ctx, ItemQuery{Limit: 10, OwnerWallet: &wallet})
+	if err != nil || len(page.Items) != 1 || page.Items[0].Slug != "HolderBloom-1" {
+		t.Fatalf("by wallet: %+v err=%v", page.Items, err)
+	}
+	other := address("b")
+	if page, err = source.Items(ctx, ItemQuery{Limit: 10, OwnerWallet: &other}); err != nil || len(page.Items) != 0 {
+		t.Fatalf("other wallet: %+v err=%v", page.Items, err)
 	}
 }

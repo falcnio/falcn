@@ -215,6 +215,7 @@ type ProjectedCounts struct {
 	Names       int64
 	ItemMedia   int64
 	Quarantine  int64
+	Wallets     int64
 }
 
 // RebuildResult reports one Rebuild call in counts and sequence
@@ -338,6 +339,7 @@ var clearOrder = []struct {
 	{"names", func(c *ProjectedCounts) *int64 { return &c.Names }},
 	{"projection_quarantine", func(c *ProjectedCounts) *int64 { return &c.Quarantine }},
 	{"collections", func(c *ProjectedCounts) *int64 { return &c.Collections }},
+	{"wallet_labels", func(c *ProjectedCounts) *int64 { return &c.Wallets }},
 }
 
 // Rebuild executes the guarded in-place rebuild. Guard failures
@@ -449,7 +451,7 @@ func rebuildReal(ctx context.Context, db *sql.DB, opts RebuildOptions) (RebuildR
 	// locked or written.
 	if _, err := tx.ExecContext(ctx, `
 		LOCK TABLE collections, attributes, items, listings, names,
-			item_media, projection_quarantine, projection_checkpoints
+			item_media, wallet_labels, projection_quarantine, projection_checkpoints
 		IN ACCESS EXCLUSIVE MODE`); err != nil {
 		return RebuildResult{}, err
 	}

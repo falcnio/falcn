@@ -33,7 +33,7 @@ missing data is never fabricated or labelled fresh.
 
 ## Routes
 
-- `/` — static landing HTML, bundled fonts and gift art hotlinked from api.changes.tg. No gateway request
+- `/` — static landing HTML, bundled fonts and gift art from our own copies (`/api/v1/media`). No gateway request at build time
 - `/login` — GitHub sign-in; clear setup/cancellation states; safe return to the requested workspace view
 - `/collections` — authenticated gallery with one grid read, local catalog search, exact-slug shortcut and an optional listed-only filter
 - `/collections/[id]` — SSR facets (URL filter state), responsive

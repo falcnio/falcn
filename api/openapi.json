@@ -13,6 +13,10 @@
     }
   ],
   "paths": {
+    "/v1/media/gifts": {"get": {"summary": "List plain gifts with their animations", "description": "Plain (not collectible) gifts from Telegram's catalog whose sticker has been copied. Media URLs are paths under the API address.", "responses": {"200": {"description": "Plain gifts.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/OriginalGiftMediaList"}}}}, "401": {"description": "A valid key is required.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "429": {"description": "Rate limit or daily quota reached.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "503": {"description": "Media copies are not available.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}},
+    "/v1/media/gifts/{gift_id}/{format}": {"get": {"summary": "A plain gift's art by gift id", "security": [], "parameters": [{"name": "gift_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9]{1,20}$"}}, {"name": "format", "in": "path", "required": true, "schema": {"type": "string", "enum": ["tgs", "json", "image"]}}], "responses": {"200": {"description": "The artwork file.", "content": {"application/x-tgsticker": {"schema": {"type": "string", "format": "binary"}}, "application/json": {"schema": {"type": "object"}}, "image/*": {"schema": {"type": "string", "format": "binary"}}}}, "404": {"description": "No copy of that artwork.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "429": {"description": "Too many media requests.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}},
+    "/v1/media/traits/{gift_id}/{kind}/{name}/{format}": {"get": {"summary": "A model's or pattern's art by name", "security": [], "parameters": [{"name": "gift_id", "in": "path", "required": true, "schema": {"type": "string", "pattern": "^[0-9]{1,20}$"}}, {"name": "kind", "in": "path", "required": true, "schema": {"type": "string", "enum": ["model", "pattern"]}}, {"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "format", "in": "path", "required": true, "schema": {"type": "string", "enum": ["tgs", "json", "image"]}}], "responses": {"200": {"description": "The artwork file.", "content": {"application/x-tgsticker": {"schema": {"type": "string", "format": "binary"}}, "application/json": {"schema": {"type": "object"}}, "image/*": {"schema": {"type": "string", "format": "binary"}}}}, "404": {"description": "No copy of that artwork.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "429": {"description": "Too many media requests.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}},
+    "/v1/media/files/{file}": {"get": {"summary": "One artwork file", "security": [], "parameters": [{"name": "file", "in": "path", "required": true, "description": "Telegram document id and extension: tgs, json, webp, png or jpg.", "schema": {"type": "string", "pattern": "^[0-9]{1,20}\\.(tgs|json|webp|png|jpg)$"}}], "responses": {"200": {"description": "The artwork file.", "content": {"application/x-tgsticker": {"schema": {"type": "string", "format": "binary"}}, "application/json": {"schema": {"type": "object"}}, "image/*": {"schema": {"type": "string", "format": "binary"}}}}, "404": {"description": "No copy of that artwork.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}, "429": {"description": "Too many media requests.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}}}},
     "/health/live": {
       "get": {
         "operationId": "getLiveness",
@@ -817,6 +821,50 @@
         }
       }
     },
+    "/v1/account/keys": {
+      "get": {
+        "operationId": "listAccountKeys",
+        "summary": "Website only: an account's API keys, limits and use today.",
+        "description": "Accepts only the server's own key. User keys are refused.",
+        "parameters": [{"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "Keys without secrets.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AccountKeys"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      },
+      "post": {
+        "operationId": "createAccountKey",
+        "summary": "Website only: make an API key. The secret is returned once.",
+        "parameters": [{"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"name": {"type": "string", "minLength": 1, "maxLength": 64}}, "required": ["name"]}}}},
+        "responses": {
+          "201": {"description": "The new key.", "content": {"application/json": {"schema": {"type": "object", "additionalProperties": false, "properties": {"key": {"$ref": "#/components/schemas/APIKey"}, "secret": {"type": "string"}}, "required": ["key", "secret"]}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "409": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/account/keys/{id}": {
+      "delete": {
+        "operationId": "revokeAccountKey",
+        "summary": "Website only: delete an API key. It stops working at once.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "Falcn-Owner", "in": "header", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "204": {"description": "Deleted."},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "403": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/numbers": {
       "get": {
         "operationId": "listNumbers",
@@ -1136,6 +1184,7 @@
     }
   },
   "components": {
+    "securitySchemes": {"ApiKey": {"type": "apiKey", "in": "header", "name": "X-API-Key", "description": "A key from the account page. Limits are per account: 2 requests a second (burst 10), 5,000 units a day and 30 live lookups an hour. Heavier routes cost 5 units, live lookups 10."}},
     "schemas": {
       "Liveness": {
         "type": "object",
@@ -1637,10 +1686,14 @@
           "document_id": {"type": "string"},
           "item_count": {"type": "integer", "minimum": 0},
           "listed_count": {"type": "integer", "minimum": 0},
+          "media": {"$ref": "#/components/schemas/MediaURLs"},
           "floors": {"type": "array", "items": {"$ref": "#/components/schemas/ListingFloor"}}
         },
         "required": ["kind", "name", "rarity", "item_count", "listed_count", "floors"]
       },
+      "MediaURLs": {"type": "object", "additionalProperties": false, "properties": {"tgs_url": {"type": "string"}, "json_url": {"type": "string"}, "image_url": {"type": ["string", "null"]}}, "required": ["tgs_url", "json_url", "image_url"]},
+      "OriginalGiftMedia": {"type": "object", "additionalProperties": false, "properties": {"gift_id": {"type": "string"}, "title": {"type": "string"}, "stars": {"type": "string"}, "limited": {"type": "boolean"}, "sold_out": {"type": "boolean"}, "media": {"$ref": "#/components/schemas/MediaURLs"}}, "required": ["gift_id", "title", "stars", "limited", "sold_out", "media"]},
+      "OriginalGiftMediaList": {"type": "object", "additionalProperties": false, "properties": {"gifts": {"type": "array", "items": {"$ref": "#/components/schemas/OriginalGiftMedia"}}, "observed_at": {"type": ["string", "null"], "format": "date-time"}, "credit": {"type": "string"}}, "required": ["gifts", "observed_at", "credit"]},
       "CollectionAttributes": {
         "type": "object",
         "additionalProperties": false,
@@ -1722,6 +1775,12 @@
         },
         "required": ["query", "results", "source", "observed_at"]
       },
+      "APIKey": {"type": "object", "additionalProperties": false, "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "prefix": {"type": "string"}, "created_at": {"type": "string", "format": "date-time"}}, "required": ["id", "name", "prefix", "created_at"]},
+      "AccountKeys": {"type": "object", "additionalProperties": false, "properties": {
+        "keys": {"type": "array", "items": {"$ref": "#/components/schemas/APIKey"}},
+        "limits": {"type": "object", "additionalProperties": false, "properties": {"per_second": {"type": "number"}, "burst": {"type": "integer"}, "per_day": {"type": "integer"}, "lookups_per_hour": {"type": "integer"}}, "required": ["per_second", "burst", "per_day", "lookups_per_hour"]},
+        "used_today": {"type": "integer"}
+      }, "required": ["keys", "limits", "used_today"]},
       "NameDetail": {
         "type": "object",
         "additionalProperties": false,

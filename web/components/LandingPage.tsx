@@ -115,7 +115,7 @@ export default function LandingPage() {
         <div className="panel">
           <h2>One API,<br /><em>three</em><br />markets.</h2>
           <div className="scene-low"><p>Look up Telegram gifts, collectible usernames and +888 numbers with the Falcn API.</p>
-          <Link className="button button-primary" href="/developers" prefetch={false}>Read the docs <Icon name="code" /></Link></div>
+          <Link className="button button-primary" href="/docs" prefetch={false}>Read the docs <Icon name="code" /></Link></div>
         </div>
       </section>
     </div>

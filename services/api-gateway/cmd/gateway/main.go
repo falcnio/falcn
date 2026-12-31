@@ -49,6 +49,7 @@ func main() {
 			options.APIKeys = append(options.APIKeys, key)
 		}
 	}
+	options.MediaDir = os.Getenv("LOCHIN_MEDIA_DIR")
 	options.AllowInsecureNoAuth = os.Getenv("LOCHIN_ALLOW_INSECURE_NO_AUTH") == "1"
 	switch {
 	case len(options.APIKeys) > 0:
@@ -95,6 +96,9 @@ func main() {
 				}
 				if os.Getenv("LOCHIN_FRAGMENT_SEARCH") != "off" {
 					options.Fragment = gateway.NewFragmentSearch()
+				}
+				if keys, sourceErr := gateway.NewDBKeyStore(db); sourceErr == nil {
+					options.Keys = keys
 				}
 				if nameSource, sourceErr := gateway.NewDBNameSource(db); sourceErr == nil {
 					options.Names = nameSource

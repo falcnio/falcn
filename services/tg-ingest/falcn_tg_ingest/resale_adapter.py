@@ -485,6 +485,16 @@ class TelethonResaleClient:
         request = functions.payments.GetStarGiftsRequest(hash=0)
         return await self._client(request)
 
+    async def fetch_upgrade_attributes(self, gift_id):
+        """One getStarGiftUpgradeAttributes call (catalog art, no owners)."""
+        from telethon import functions
+
+        return await self._client(functions.payments.GetStarGiftUpgradeAttributesRequest(gift_id=int(gift_id)))
+
+    async def download(self, document, thumb=None):
+        """One sticker file, or one of its thumbnails, into memory."""
+        return await asyncio.wait_for(self._client.download_media(document, file=bytes, thumb=thumb), 60)
+
     async def connect(self):
         """Connect the wrapped client (no login/auth attempt is made here)."""
         connect = getattr(self._client, "connect", None)
@@ -735,6 +745,12 @@ class ResalePageSource:
                 raise
             except Exception:
                 raise ResaleSourceError("Telegram client connect failed") from None
+
+    def media_mirror(self, directory):
+        """A catalog-art copier on this source's client and request budget."""
+        from .media_mirror import MediaMirror
+
+        return MediaMirror(directory, self._resolve_client(), self._bucket)
 
     async def aclose(self):
         """Disconnect the resolved client if it supports it (caller-owned

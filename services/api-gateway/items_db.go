@@ -480,45 +480,59 @@ func (s *DBItemSource) Item(ctx context.Context, slug string) (ItemDetail, error
 		return ItemDetail{}, err
 	}
 	listingRows, err := s.db.QueryContext(ctx, `
-		SELECT market, currency, price_native::text, listed_at, price_changed_at, confirmed_at, is_stale,
-			currency_2, price_native_2::text
-		FROM listings WHERE item_id=$1 AND status=1 ORDER BY market ASC, price_native ASC`, scanned.itemID)
+		SELECT `+listingDetailColumns+`
+		FROM listings l WHERE l.item_id=$1 AND l.status=1 ORDER BY l.market ASC, l.price_native ASC`, scanned.itemID)
 	if err != nil {
 		return ItemDetail{}, err
 	}
 	defer listingRows.Close()
 	for listingRows.Next() {
-		var market, currencyID int
-		var priceText string
-		var listedAt, changedAt, confirmedAt time.Time
-		var dbStale bool
-		var currency2ID sql.NullInt64
-		var price2Text sql.NullString
-		if err := listingRows.Scan(&market, &currencyID, &priceText, &listedAt, &changedAt, &confirmedAt, &dbStale, &currency2ID, &price2Text); err != nil {
-			return ItemDetail{}, err
-		}
-		amount, err := money.FromMinor(currencyName(currencyID), priceText)
+		listing, err := scanListingDetail(listingRows.Scan, now)
 		if err != nil {
 			return ItemDetail{}, err
 		}
-		var amount2 *money.Amount
-		if currency2ID.Valid && price2Text.Valid {
-			second, err := money.FromMinor(currencyName(int(currency2ID.Int64)), price2Text.String)
-			if err != nil {
-				return ItemDetail{}, err
-			}
-			amount2 = &second
-		}
-		fresh := assessFreshness(now, confirmedAt, listingFreshnessTarget)
-		detail.Listings = append(detail.Listings, ListingDetail{
-			Market: marketName(market), Price: amount, Price2: amount2, ListedAt: listedAt, PriceChangedAt: changedAt,
-			Freshness: fresh, IsStale: dbStale || fresh.State == freshness.Stale,
-		})
+		detail.Listings = append(detail.Listings, listing)
 	}
 	if err := listingRows.Err(); err != nil {
 		return ItemDetail{}, err
 	}
 	return detail, nil
+}
+
+// listingDetailColumns is what Item and BatchGet select from listings (as l)
+// for scanListingDetail, so both routes report a listing the same way.
+const listingDetailColumns = `l.market, l.currency, l.price_native::text, l.listed_at, l.price_changed_at,
+			l.confirmed_at, l.is_stale, l.currency_2, l.price_native_2::text`
+
+// scanListingDetail reads one listingDetailColumns row and labels its age at
+// now. lead receives any columns selected before them.
+func scanListingDetail(scan func(...any) error, now time.Time, lead ...any) (ListingDetail, error) {
+	var market, currencyID int
+	var priceText string
+	var listedAt, changedAt, confirmedAt time.Time
+	var dbStale bool
+	var currency2ID sql.NullInt64
+	var price2Text sql.NullString
+	if err := scan(append(lead, &market, &currencyID, &priceText, &listedAt, &changedAt, &confirmedAt, &dbStale, &currency2ID, &price2Text)...); err != nil {
+		return ListingDetail{}, err
+	}
+	amount, err := money.FromMinor(currencyName(currencyID), priceText)
+	if err != nil {
+		return ListingDetail{}, err
+	}
+	var amount2 *money.Amount
+	if currency2ID.Valid && price2Text.Valid {
+		second, err := money.FromMinor(currencyName(int(currency2ID.Int64)), price2Text.String)
+		if err != nil {
+			return ListingDetail{}, err
+		}
+		amount2 = &second
+	}
+	fresh := assessFreshness(now, confirmedAt, listingFreshnessTarget)
+	return ListingDetail{
+		Market: marketName(market), Price: amount, Price2: amount2, ListedAt: listedAt, PriceChangedAt: changedAt,
+		Freshness: fresh, IsStale: dbStale || fresh.State == freshness.Stale,
+	}, nil
 }
 
 func attributeDetail(name string, permille, tier, docID sql.NullInt64, backdropID *sql.NullInt64, colors []byte, empirical sql.NullFloat64) AttributeDetail {

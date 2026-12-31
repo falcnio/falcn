@@ -60,9 +60,8 @@ function Segmented({ name, label, value, options, onSelect }: {
 
 // Every choice applies at once and lives in the URL. Without JavaScript the
 // same form submits normally.
-export default function SearchFilters({ initial, attributes, collectionTitle }: {
+export default function SearchFilters({ initial, attributes }: {
   initial: FilterValues;
-  collectionTitle: string;
   attributes: CollectionAttributes["attributes"] | null;
 }) {
   const traits = attributes && traitOptions(attributes);
@@ -121,7 +120,7 @@ export default function SearchFilters({ initial, attributes, collectionTitle }: 
           options={[["", "All"], ["STARS", "Stars"], ["GRAM", "GRAM"]]} />
 
         {(["model", "pattern", "backdrop"] as const).map(kind => traits && sameCollection
-          ? <TraitPicker key={initial.collection + kind} kind={kind} collection={collectionTitle} options={traits[kind]} selected={values[kind]} onChange={next => set({ [kind]: next })} />
+          ? <TraitPicker key={initial.collection + kind} kind={kind} options={traits[kind]} selected={values[kind]} onChange={next => set({ [kind]: next })} />
           : values[kind].map(name => <input key={kind + name} type="hidden" name={kind} value={name} />))}
         {!traits && <p className="hint">{values.collection ? "Trait choices are unavailable right now." : "Choose a collection to filter by model, pattern and backdrop."}</p>}
 

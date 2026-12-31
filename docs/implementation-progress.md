@@ -3004,3 +3004,64 @@ See the [decision records](decisions/0001-foundation.md).
 - Go tests (parser also run on real saved pages), contract API tests, build,
   smoke and browser check passed. Not deployed; the server's access to
   fragment.com is untested.
+- Released 2026-12-31 as falcnio/falcn#62, deployed `7254bbb`. Live gateway:
+  `otabek` 192 available, `durov` taken, `durov123456x` unavailable, 0.05-0.2 s.
+
+## Public documentation page — 2026-12-31
+
+- New public `/docs` (content in `web/lib/docs.ts`): access status, data
+  available, limits, conventions, search language and 23 endpoints with trimmed
+  real examples. `/developers` redirects there. States that no public API key
+  exists and the gateway is reachable only inside the server.
+- Found, not fixed: `items:batchGet` listings always report `is_stale:false`,
+  without freshness or the second price (`items_extra_db.go`).
+- Typecheck, build, smoke and browser check (desktop, 375 px) passed. Not
+  deployed.
+- Rewritten in plain words (2026-12-31): three-step start, copy-paste tasks,
+  word list, per-endpoint field meanings, "Try it" links, endpoint filter, 26
+  endpoints. All 12 live links, the cheapest-gifts task and the search samples
+  returned 200 against the production gateway (run with the operator key, not
+  through a signed-in browser). Smoke and browser checks passed. Not deployed.
+- The "Known issue" note was removed; this fix releases with the docs page.
+
+## API keys and per-account limits — 2026-12-31
+
+- Reread FR-19, NFR-10 and §§2, 6.3 for the gift data request; review and
+  stages in `docs/gift-data-api-review.md`.
+- Migration `014_api_keys` (hash only, GitHub account id), account page, public
+  `/api/v1` that accepts only user keys, limits per account (2/s, burst 10,
+  5,000 units a day, 30 live lookups an hour) and 20 units/s across all user
+  keys. Account routes accept only the server key.
+- Go and contract API tests, typecheck, build and smoke passed. The database
+  key-store test runs in CI. Not deployed.
+
+## batchGet freshness and second price — 2026-12-31
+
+- `POST /v1/items:batchGet` now reports listing `is_stale`, `freshness` and
+  `price_2`, and item `freshness`, as `GET /v1/items/{slug}` does (plan §11.5,
+  §13.3, §13.5). Both routes share one listing query and row decoder; the
+  OpenAPI schema already described the fields.
+- `go vet`, `go test ./...`, `gofmt` and the contract suite passed. The new
+  `TestDBBatchGetMatchesItemFreshness` has not yet run against PostgreSQL:
+  check in CI that it passes rather than skips. Race detector not run locally.
+- The code is in local commit `8545b50` (carried on `feat/api-keys`), not
+  pushed or deployed. The compare and lookup pages still show stale prices
+  without a label.
+
+## Own copies of gift art — 2026-12-31
+
+- Owner decision: host plain-gift, model and pattern stickers, downloaded with
+  the connected account, and keep other services' art out of the product. This
+  is plan §10.9 "mirror mode" for these components only; the rights question in
+  §10.9 is still open. Item pictures remain Fragment hotlinks.
+- The refresh worker copies them when `LOCHIN_MEDIA_DIR` is set: one call at a
+  time at up to 1 a second, live requests first, lists rechecked every 6 hours,
+  stops below 2 GiB free. `blocked.txt` (one document id a line) is the takedown
+  list. The gateway serves them; files are open with their own limit, lists
+  need a key.
+- Offline tests pass. Nothing has been downloaded yet: the Telegram calls, file
+  counts, sizes and whether stickers carry still pictures are unmeasured. The
+  website's model, pattern and plain-gift pictures depend on the copies.
+- To turn on at release: create `/home/ubuntu/lochin-media` (0755), add
+  `LOCHIN_MEDIA_DIR=/home/ubuntu/lochin-media` to the server `.env`, deploy,
+  restart `falcn-telegram-refresh`. Release the website after the copy finishes.

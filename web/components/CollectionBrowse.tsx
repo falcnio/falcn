@@ -58,7 +58,7 @@ export function CollectionFilters({ base, title, result }: { base: string; title
         (["model", "pattern", "backdrop"] as const).map(kind => {
           const options = traitOptions(result.data.attributes)[kind];
           if (!options.length) return null;
-          return <TraitPicker key={kind} kind={kind} collection={title} options={options} selected={filters[kind]} onChange={next => choose(kind, next)} />;
+          return <TraitPicker key={kind} kind={kind} options={options} selected={filters[kind]} onChange={next => choose(kind, next)} />;
         })}
     </div>
   </>;

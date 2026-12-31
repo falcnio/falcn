@@ -34,7 +34,7 @@ async function CollectionHeader({ id, result }: { id: string; result: ReturnType
   return <header className="collection-hero fade-up">
     <div className="collection-title">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={`https://api.changes.tg/original/${encodeURIComponent(gift_id)}.png`} alt="" width={88} height={88} />
+      <img src={`/api/v1/media/gifts/${encodeURIComponent(gift_id)}/image`} alt="" width={88} height={88} />
       <div><h1>{title}</h1>{collection.data.slug_prefix ? <span className="chip mono">{collection.data.slug_prefix}</span> : null}</div>
     </div>
     <dl className="hero-stats">{stats.map(({ label, value, accent }) => <div key={label} data-accent={accent}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>

@@ -14,7 +14,9 @@
 - Do not persist original gift sender/recipient/message or bidder identities.
   Typed payloads, encryption and privacy checks must precede live personal data.
   No machine learning on Telegram-sourced data, unofficial venue tokens or HTML
-  bulk crawls. Media stays hotlink-only until rights are resolved.
+  bulk crawls. Media stays hotlink-only until rights are resolved, except the
+  plain-gift, model and pattern sticker copies the owner approved hosting on
+  2026-12-31.
 - The authorized test server is documented in `ops/server-testing.md`. Use its
   isolated Compose project for Docker testing. Keep service ports on loopback.
   Keep SSH keys, sessions, `.env` and other secrets outside source archives,

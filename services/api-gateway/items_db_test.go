@@ -761,7 +761,7 @@ func TestDBBatchGetMatchesItemFreshness(t *testing.T) {
 			if l.Price2 != nil {
 				t.Fatalf("%s price_2=%+v", l.Market, l.Price2)
 			}
-		} else if l.Price2 == nil || string(l.Price2.Currency()) != gram || l.Price2.Decimal() != "25" {
+		} else if l.Price2 == nil || string(l.Price2.Currency()) != gram || l.Price2.Decimal() != "25.000000000" {
 			t.Fatalf("telegram price_2=%+v", l.Price2)
 		}
 	}

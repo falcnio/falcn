@@ -51,8 +51,8 @@ missing data is never fabricated or labelled fresh.
 - `/usernames`, `/numbers` — state-filtered name tables with exact lookup;
   `/usernames/[username]`, `/numbers/[number]` — detail pages
 - `/coverage` — per-collection coverage table + totals (nulls stay null)
-- `/status` — gateway status/liveness/readiness, feature flags shown
-  honestly (disabled stays disabled), coverage totals, FX ticks table
+- `/status` — public footer link to API health, feature availability,
+  coverage and exchange rates
 - `/developers` — live OpenAPI catalog rendered from `GET /v1/schema`
   with try-it links into the pages above
 - Responsive top navigation and mobile menu, persistent light/dark workspace theme, keyboard `/` to search, and synthetic-preview labeling in the test harness
@@ -136,7 +136,7 @@ loads original gift records from Falcn in one request. The Telegram catalog
 identifies sticker documents without a public artwork URL. Collectible
 previews retain their existing upstream hotlinks.
 Data pages keep exact money and source freshness.
-Connection errors offer retry/status actions; missing source data remains
+Connection errors offer a retry action; missing source data remains
 unknown. The gallery searches all projected collections locally.
 
 References: [Auth.js GitHub configuration](https://authjs.dev/getting-started/providers/github),

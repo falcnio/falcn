@@ -34,6 +34,7 @@ let authenticatedRequests = 0;
 const userKeyRequests = [];
 const artRequests = [];
 const accountOwners = [];
+let degraded = false;
 
 function stop() { child?.kill(); fixture.close(); }
 const fixture = createServer(async (req, res) => {
@@ -113,7 +114,12 @@ const fixture = createServer(async (req, res) => {
     owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: null, flags: {}, media,
     listings: [{ market: "telegram", price: { currency: "GRAM", amount: "1234.123456789" }, listed_at: at, price_changed_at: at }],
     offer_min_stars: null, seq: 1, checked_at: at, updated_at: at });
-  if (url.pathname === "/v1/coverage") return send({ as_of: at, totals: { collections: 151, issued: null, known: null, coverage_ratio: null, gap_count: null }, collections: [] });
+  if (url.pathname === "/v1/coverage") {
+    const unknown = { issued: null, known: null, coverage_ratio: null, gap_count: null };
+    return send({ as_of: at, totals: { collections: collections.length, ...unknown }, collections: collections.map(({ id }) => ({ id, ...unknown, last_full_reconcile_at: null })) });
+  }
+  if (degraded && url.pathname === "/v1/fx") return send({ ticks: [], generated_at: at });
+  if (degraded && url.pathname === "/health/ready") return send({ detail: "Unavailable" }, 503);
   if (url.pathname === "/v1/fx") return send({ ticks: [{ currency: "GRAM", usd_micro_per_major_unit: "12000000", observed_at: at, source: "fixture", usd_stale: false }], generated_at: at });
   if (url.pathname === "/v1/status") return send({ status: "ok", mode: "foundation", version: "smoke", as_of: at, features: { coverage: true, live_ingestion: false, search: true, media_mirroring: false } });
   if (url.pathname === "/health/live") return send({ status: "ok" });
@@ -284,9 +290,15 @@ try {
   assert.equal((await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
   const searchPage = await (await authenticatedFetch(`${base}/search`)).text();
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
-  const statusPage = await (await authenticatedFetch(`${base}/status`)).text();
-  assert(statusPage.includes("original gift details") && statusPage.includes("copied from Telegram") && !statusPage.includes("GiftChanges"), "media sources on status");
+  const statusPage = await (await fetch(`${base}/status`)).text();
+  assert(statusPage.includes("Telegram’s catalog") && statusPage.includes("model and pattern stickers") && !statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$12"), "status page (status/fx/coverage)");
+  assert(statusPage.includes("API operational") && statusPage.includes("unknown issued supply"), "API health and incomplete coverage");
+  degraded = true;
+  const degradedPage = await (await fetch(`${base}/status`)).text();
+  degraded = false;
+  assert(degradedPage.includes("API degraded") && degradedPage.includes("Not ready"), "failed readiness changes the summary");
+  assert(degradedPage.includes("USD rates are unavailable") && !degradedPage.includes("$12"), "empty FX response replaces old rate");
   const developersPage = await (await fetch(`${base}/docs`)).text();
   assert(developersPage.includes("/v1/items:search") && developersPage.includes("Make a key") && developersPage.includes("Common tasks") && developersPage.includes("You get back"), "public documentation page");
   const lookupPage = await (await authenticatedFetch(`${base}/lookup?slugs=FixtureBloom-1,Nope-9`)).text();
@@ -297,6 +309,10 @@ try {
   assert(usernameDetail.includes("@fixtureuser"), "username detail page");
   assert(usernameDetail.includes("collectible username card"), "username card colours");
   const accountPage = await (await authenticatedFetch(`${base}/account`)).text();
+  for (const html of [home, login, developersPage, statusPage, catalog, accountPage]) {
+    assert.equal(html.match(/href="\/status"/g)?.length, 1, "one status link per page");
+    assert.match(html, /<footer[^>]*>(?:(?!<\/footer>)[\s\S])*?href="\/status"/, "status link belongs to footer");
+  }
   assert.equal(accountPage.match(/<img [^>]*src="https:\/\/avatars\.githubusercontent\.com\/u\/123\?v=4"/g)?.length, 2, "header and account avatars");
   assert(accountPage.includes("Fixture bot") && accountPage.includes("falcn_abcd") && accountPage.includes("Create key"), "account page");
   assert.deepEqual([...new Set(accountOwners)], ["github:123"], "the owner comes from the session");

@@ -3160,3 +3160,18 @@ stored) and with TonAPI.
   Typecheck, build, smoke, Go vet, Go tests and Linux race tests passed.
   The HTTP contract suite ran 312 tests with one POSIX-only permission check skipped on Windows.
   Local verification only. Production sign-in and key creation remain untested.
+
+## Status page and footer navigation — 2026-12-31
+
+- Reread FR-23 and §§11.3, 13.3, 17 and 19.5. The public and workspace
+  footers now provide the only links to the status page. The page separates
+  API health from feature flags, explains missing totals using the count of
+  collections with unknown supply and shows rate observations and freshness.
+  Refresh reads current health and FX responses. Coverage retains its
+  60-second cache and displays its own observation time.
+- The smoke suite checked footer placement, readiness failure and empty
+  rates. Headless Chromium checked refresh and layout at 320, 390, 768
+  and 1,417 px with synthetic data. No horizontal overflow was observed.
+  Typecheck, build, smoke, Go vet, Go tests and Linux race tests passed.
+  The HTTP contract suite passed 311 tests with one POSIX-only skip on
+  Windows. Local change only.

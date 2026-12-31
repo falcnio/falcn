@@ -3083,3 +3083,30 @@ See the [decision records](decisions/0001-foundation.md).
 - The home page models were still 404 after the web release because their
   collections are late in the queue. The worker now copies those five models
   (`FIRST_MODELS`, matching `web/components/GiftAnimation.tsx`) before the rest.
+
+## Owner wallets for on-chain gifts — 2026-12-31
+
+- Reread FR-02 and §§7.5, 7.7, 8 (ownership precedence). The sales sweep already
+  read every collection page, so `-owners` records holders from it with no extra
+  TonAPI calls. A gift on sale records the seller, never the sale contract.
+- A holder that differs from the stored wallet becomes a final
+  `item.owner_changed` with `basis: "state"`: no transaction is claimed and the
+  item's `checked_at` is left alone. Transfer history with transactions is still
+  to be built; its backfill must not let an older transfer replace a newer
+  holder.
+- Migration `015_owner_wallets`: `wallet_labels` (projected, cleared by a
+  rebuild) and `owner_sweeps` (last completed comparison per collection). t.me
+  names are not stored, so a wallet is not tied to a Telegram username.
+- API: `owner.label`, `owner.is_contract`, `owner.checked_at`, and
+  `GET /v1/items?owner_wallet=`.
+- Go, contract, typecheck, build and smoke checks passed. Database tests for
+  eventstore, projector, gateway and projector service passed on a throwaway
+  PostgreSQL container on the server, including the new holder test. A read-only
+  dry run on three live collections matched 607 gifts and built a valid event for
+  each. Not released; the live database holds 5 wallets for 232,640 on-chain
+  items.
+- To release: apply 015; replace `lochin-backfill/bin/projector` and restart
+  `lochin-projector` BEFORE any new event is written (the old one quarantines
+  it); deploy the gateway and web; replace `bin/ton-gifts-indexer` and add
+  `-owners` to `run-ton-gifts.sh`.
+

@@ -2921,4 +2921,6 @@ See the [decision records](decisions/0001-foundation.md).
   (display only, all 17 matched an outside name list). 25 have neither a title
   nor gifts and are hidden from the gallery and search filter.
 - The projector ignored a title arriving after a row already existed; fixed,
-  with a database test (runs in CI). Not deployed.
+  with a database test (passed in CI). Released as falcnio/falcn#57, deployed
+  `22b2cc5` 2026-12-31; signed-in gallery not checked visually. One other
+  entry has no gifts but has a name (Telegram Pin, total 1000); still shown.

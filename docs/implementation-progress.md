@@ -3116,3 +3116,20 @@ See the [decision records](decisions/0001-foundation.md).
   address, so some of these may really be held by Telegram accounts. Not
   checked.
 
+## Who really owns the on-chain gifts — 2026-12-31
+
+Checked with account 1's idle session (about 40 `getUniqueStarGift` reads; only
+which fields were filled and whether addresses matched; nothing about people
+stored) and with TonAPI.
+
+- Held by "Fragment Gift Minter" (9,249 of 24,972 recorded so far): all 14
+  checked have no `owner_address`, only an owner name. They are owned by Telegram
+  profiles, so `state: on_chain` and a `ton_wallet` owner are wrong for them.
+- Held by a contract (7,744): one gift per contract, the 8 checked share one
+  601-byte code, and Telegram GRAM listings cover 7,706. These are per-gift sale
+  contracts TonAPI does not recognise (inferred), so the recorded holder is not
+  the seller. `holderOf` only resolves sales TonAPI reports.
+- Held by a wallet (7,979): 7 of 7 agree with Telegram. `owner_address` can be a
+  .ton or .t.me name instead of an address.
+- Not fixed yet.
+

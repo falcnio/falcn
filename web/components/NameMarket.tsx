@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import AddressLine from "@/components/AddressLine";
-import NameArt from "@/components/NameArt";
+import NumberArt from "@/components/NumberArt";
+import UsernameCard from "@/components/UsernameCard";
 import { Icon } from "@/components/Icons";
 import { getName, getNames, type NameDetail } from "@/lib/api";
 import { formatMoney } from "@/lib/format";
@@ -19,7 +20,8 @@ function cleanQuery(kind: NameKind, raw: string): string {
 }
 
 function owner(item: NameDetail): string | null {
-  return friendlyAddress(item.owner_wallet, false) ?? item.owner_wallet ?? null;
+  // The bounceable "EQ" form, as Telegram shows the owner.
+  return friendlyAddress(item.owner_wallet) ?? item.owner_wallet ?? null;
 }
 
 export default async function NameMarket({ kind, searchParams }: { kind: NameKind; searchParams: SearchParams }) {
@@ -87,7 +89,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
               const wallet = owner(item);
               return (
                 <article key={item.value} className="name-card">
-                  <Link href={link} prefetch={false}><NameArt kind={kind} value={item.value} label={label} /></Link>
+                  <Link href={link} prefetch={false}>{kind === "username" ? <UsernameCard username={item.value} /> : <NumberArt value={item.value} label={label} />}</Link>
                   <div>
                     <Link href={link} prefetch={false}>{label}</Link>
                     <span>{item.price ? <span className="market-price">{formatMoney(item.price)}</span> : <span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span>}</span>
@@ -110,7 +112,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
                   <tr key={item.value}>
                     <td>
                       <div className="name-cell">
-                        <NameArt kind={kind} value={item.value} label={label} />
+                        {kind === "username" ? <UsernameCard username={item.value} bare /> : <NumberArt value={item.value} label={label} />}
                         <div>
                           <Link href={`${base}/${encodeURIComponent(item.value)}`} prefetch={false}>{label}</Link>
                           {kind === "username"

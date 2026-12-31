@@ -1,11 +1,24 @@
 import Link from "next/link";
 import AddressLine from "@/components/AddressLine";
-import NameArt from "@/components/NameArt";
+import CopyButton from "@/components/CopyButton";
+import NumberArt from "@/components/NumberArt";
+import UsernameCard from "@/components/UsernameCard";
 import type { NameDetail } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { nameDisplay } from "@/lib/name-display";
 import { friendlyAddress } from "@/lib/ton";
+
+// Four-character groups in a checkerboard of emphasis, as Telegram writes them.
+function AddressGroups({ address }: { address: string }) {
+  return (
+    <span className="tg-groups" aria-hidden="true">
+      {(address.match(/.{1,4}/g) ?? []).map((group, i) => (
+        <span key={i} data-dim={(Math.floor(i / 4) + (i % 4)) % 2 === 1}>{group}</span>
+      ))}
+    </span>
+  );
+}
 
 export default function NameDetailView({ item }: { item: NameDetail }) {
   const t = getDictionary("en");
@@ -13,7 +26,7 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
   const value = encodeURIComponent(item.value);
   const label = nameDisplay(kind, item.value);
   const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: t.auction, available: t.available, assigned: t.assigned };
-  const wallet = friendlyAddress(item.owner_wallet, false) ?? item.owner_wallet;
+  const wallet = friendlyAddress(item.owner_wallet) ?? item.owner_wallet;
   const nft = friendlyAddress(item.nft_address) ?? item.nft_address;
   const links: [string, string, string][] = kind === "username" ? [
     ["Telegram username", `@${item.value}`, `https://t.me/${value}`],
@@ -28,7 +41,21 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
         <span className={`status-badge status-${item.state}`}>{states[item.state] ?? item.state}</span>
       </div>
       <div className="name-layout">
-        <NameArt kind={kind} value={item.value} label={label} />
+        {kind === "username" ? (
+          <section className="tg-card">
+            <UsernameCard username={item.value} />
+            <div className="tg-card-body">
+              <dl className="tg-table">
+                <div>
+                  <dt>Owner</dt>
+                  <dd>{wallet ? <CopyButton text={wallet} className="tg-address" label={`Copy owner address ${wallet}`}><AddressGroups address={wallet} /></CopyButton> : "Not recorded"}</dd>
+                </div>
+              </dl>
+              <CopyButton text={`https://t.me/${item.value}`} className="button button-primary">Copy Link</CopyButton>
+              {wallet && <a className="text-link" href={"https://tonviewer.com/" + wallet} target="_blank" rel="noreferrer">View owner on Tonviewer ↗</a>}
+            </div>
+          </section>
+        ) : <NumberArt value={item.value} label={label} />}
         <div className="name-panels">
           {item.price && (
             <section className="name-panel">
@@ -36,10 +63,12 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
               <dl><div><dt className="price-value">{formatMoney(item.price)}</dt><dd><small>{`As checked ${formatDateTime(item.updated_at) ?? "—"}`}</small></dd></div></dl>
             </section>
           )}
-          <section className="name-panel">
-            <h2>Owner wallet</h2>
-            {wallet ? <AddressLine address={wallet} full /> : <p className="wallet-full">No owner recorded.</p>}
-          </section>
+          {kind === "number" && (
+            <section className="name-panel">
+              <h2>Owner wallet</h2>
+              {wallet ? <AddressLine address={wallet} full /> : <p className="wallet-full">No owner recorded.</p>}
+            </section>
+          )}
           <section className="name-panel">
             <h2>Details</h2>
             <dl>

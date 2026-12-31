@@ -1,10 +1,11 @@
-.workspace-topbar { position:sticky; top:0; z-index:50; background:var(--bg); border-bottom:1px solid var(--border); }
+.workspace-topbar { position:sticky; top:0; z-index:50; background:color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter:blur(10px); }
 .workspace-bar,.workspace-body { width:min(90%,1390px); margin:auto; }
 .workspace-bar,.topbar-actions,.workspace-bar nav,.workspace-notice,.workspace-footer { display:flex; align-items:center; }
 .workspace-bar { gap:clamp(24px,4vw,65px); height:72px; }
 .workspace-bar nav { gap:clamp(16px,2vw,32px); font-size:.87rem; font-weight:600; height:100%; }
-.workspace-bar nav a { display:flex; align-items:center; gap:10px; height:100%; border-bottom:2px solid transparent; }
-.workspace-bar nav a:hover,.workspace-bar nav a[aria-current] { color:var(--gold); border-color:currentColor; }
+.workspace-bar nav a { display:flex; align-items:center; gap:10px; height:100%; color:var(--muted); border-bottom:3px solid transparent; }
+.workspace-bar nav a:hover,.workspace-bar nav a[aria-current] { color:var(--text); }
+.workspace-bar nav a[aria-current] { border-bottom-color:var(--accent); }
 .workspace-bar nav svg,.mobile-menu,.nav-backdrop { display:none; }
 .topbar-actions { margin-left:auto; gap:10px; }
 .topbar-actions form { display:flex; }
@@ -120,10 +121,10 @@
 .item-info { display:grid; gap:18px; min-width:0; }
 .item-number { color:var(--muted); font-weight:600; }
 .item-tags { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; }
-.price-panel { display:grid; gap:14px; padding:20px 22px; border:1px solid var(--border-strong); border-radius:var(--radius); background:linear-gradient(135deg, color-mix(in srgb, var(--gold) 12%, var(--surface)), var(--surface) 60%); }
+.price-panel { display:grid; gap:14px; padding:20px 22px; border-radius:var(--radius); background:var(--surface); }
 .price-row { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:10px; }
 .price-label { font-size:.8rem; color:var(--muted); }
-.price-value { margin-top:4px; font-size:2rem; font-weight:800; letter-spacing:-.02em; color:var(--gold); font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.price-value { margin-top:4px; font-size:2rem; font-weight:800; letter-spacing:-.02em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .price-meta { display:flex; flex-direction:column; align-items:flex-end; gap:6px; font-size:.75rem; color:var(--muted); }
 .trait-cards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:0; }
 .trait-card { padding:14px; border:1px solid var(--border); border-radius:12px; background:var(--surface); }
@@ -146,13 +147,13 @@
 .hero-stats div { padding:13px 15px; border:1px solid var(--border); border-radius:12px; background:color-mix(in srgb, var(--bg) 55%, transparent); }
 .hero-stats dt { font-size:.72rem; color:var(--muted); }
 .hero-stats dd { margin:4px 0 0; font-size:1.2rem; font-weight:750; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
-.hero-stats [data-accent="true"] dd { color:var(--gold); }
+.hero-stats [data-accent="true"] dd { color:var(--accent); }
 .collection-layout { display:grid; grid-template-columns:264px minmax(0,1fr); gap:24px; align-items:start; margin-top:24px; }
 .segmented a { flex:1; padding:7px 4px; border-radius:7px; text-align:center; font-size:.74rem; white-space:nowrap; color:var(--muted); }
 .segmented a[aria-current] { background:var(--accent); color:var(--accent-contrast); font-weight:700; }
 /* Gift card price */
 .gift-offer { display:flex; flex-direction:column; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
-.gift-offer strong { color:var(--gold); font-size:.95rem; font-variant-numeric:tabular-nums; }
+.gift-offer strong { font-size:.95rem; font-variant-numeric:tabular-nums; }
 .gift-offer span { font-size:.72rem; }
 .gift-offer small { font-size:.66rem; color:var(--muted); }
 
@@ -166,3 +167,83 @@
   .price-meta { align-items:flex-start; }
 }
 @media (max-width:520px) { .trait-cards { grid-template-columns:minmax(0,1fr); } }
+
+/* Gift cards read centred under full-width art. */
+.gift-meta { align-items:center; text-align:center; }
+.gift-meta .gift-offer { align-self:stretch; align-items:center; }
+
+/* Username and number market */
+.market-hero { max-width:760px; margin:8px auto 30px; text-align:center; }
+.market-hero h1 { font-size:clamp(1.6rem,3.2vw,2.2rem); font-weight:800; }
+.market-hero p { margin:8px auto 20px; max-width:56ch; color:var(--muted); font-size:.9rem; }
+.market-search { display:flex; align-items:center; gap:10px; padding:6px 6px 6px 18px; border-radius:12px; background:var(--surface); border:1px solid transparent; }
+.market-search:focus-within { border-color:var(--accent); }
+.market-search svg { flex:none; color:var(--muted); }
+.market-search .prefix { color:var(--muted); font-weight:700; }
+.market-search input { flex:1; min-width:0; padding:10px 0; border:0; outline:none; background:transparent; color:var(--text); font-size:.95rem; text-align:left; }
+.market-note { margin-top:12px; color:var(--bad); font-size:.85rem; }
+.market { max-width:1060px; margin-inline:auto; }
+.market-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px; }
+.market-tools h2 { margin-right:auto; font-size:1.25rem; font-weight:800; }
+.market-tools .segmented a { min-width:74px; }
+.market-table { width:100%; border-collapse:collapse; overflow:hidden; border-radius:var(--radius); background:var(--surface); font-size:.82rem; text-align:left; }
+.market-table th { padding:11px 16px; background:var(--surface-hover); color:var(--muted); font-weight:700; white-space:nowrap; }
+.market-table td { padding:11px 16px; border-top:1px solid var(--border); vertical-align:middle; }
+.market-table tbody tr:hover { background:color-mix(in srgb, var(--surface-hover) 55%, transparent); }
+.name-cell { display:flex; align-items:center; gap:12px; }
+.name-cell a:first-child { display:block; font-weight:800; font-size:.9rem; overflow-wrap:anywhere; }
+.name-sub { color:var(--accent); font-size:.75rem; }
+.market-price { font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.market-table small,.name-card small { display:block; color:var(--muted); font-size:.72rem; }
+.status-for_sale,.status-auction,.status-available { color:var(--good); font-weight:700; }
+.status-owned,.status-assigned { color:var(--muted); font-weight:700; }
+.name-art { position:relative; display:block; flex:none; overflow:hidden; border-radius:10px; background:#1f2a35; aspect-ratio:1; }
+.name-art img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.name-art-fallback { display:grid; place-items:center; width:100%; height:100%; padding:6%; color:#fff; font-weight:800; overflow-wrap:anywhere; text-align:center; }
+.name-cell .name-art { width:52px; }
+.name-cell .name-art img { scale:1.18; transform-origin:50% 72%; }
+.name-cell .username-card-name,.name-cell .username-card-label { display:none; }
+.name-cell .username-card:after { content:"@"; position:relative; color:#fff; font-size:1.35rem; font-weight:800; }
+.name-cell .name-art-fallback { font-size:.55rem; }
+.name-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:12px; }
+.name-card { overflow:hidden; border-radius:var(--radius); background:var(--surface); text-align:center; }
+.name-card > a { display:block; }
+.name-card .name-art { border-radius:0; }
+.name-card > div { display:grid; justify-items:center; gap:5px; padding:11px 10px 13px; font-size:.8rem; }
+.name-card > div > a { font-weight:800; overflow-wrap:anywhere; }
+.username-card { container-type:inline-size; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4cqw; padding:6%; text-align:center; }
+.username-card:before { content:""; position:absolute; inset:0; background:var(--card-ornament) center / 22cqw; opacity:.5; -webkit-mask-image:radial-gradient(circle, transparent 28%, #000 78%); mask-image:radial-gradient(circle, transparent 28%, #000 78%); }
+.username-card-name { position:relative; max-width:100%; color:#fff; font-weight:800; font-size:min(14cqw, calc(150cqw / var(--card-chars))); line-height:1.15; white-space:nowrap; }
+.username-card-label { position:relative; color:var(--card-label); font-size:max(6cqw, .55rem); font-weight:700; }
+.name-head { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:14px 0 18px; }
+.name-head h1 { font-size:clamp(1.5rem,3.4vw,2.2rem); font-weight:800; overflow-wrap:anywhere; }
+.status-badge { padding:4px 10px; border-radius:6px; font-size:.76rem; background:var(--info-bg); }
+.status-badge.status-for_sale,.status-badge.status-auction,.status-badge.status-available { background:var(--good-bg); }
+.name-layout { display:grid; grid-template-columns:minmax(0,340px) minmax(0,1fr); gap:20px; align-items:start; }
+.name-layout > .name-art { width:100%; border-radius:14px; }
+.name-panels { display:grid; gap:14px; min-width:0; }
+.name-panel { overflow:hidden; border-radius:var(--radius); background:var(--surface); }
+.name-panel h2 { padding:11px 16px; background:var(--surface-hover); color:var(--muted); font-size:.82rem; font-weight:700; }
+.name-panel dl { margin:0; }
+.name-panel dl div { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 16px; padding:13px 16px; border-top:1px solid var(--border); font-size:.84rem; }
+.name-panel dl div:first-child { border-top:0; }
+.name-panel dt { font-weight:700; }
+.name-panel dd { margin:0; min-width:0; overflow-wrap:anywhere; text-align:right; }
+.name-panel dd a { color:var(--accent); }
+.name-panel .price-value { margin:0; font-size:1.6rem; }
+.wallet-full { padding:14px 16px; display:grid; gap:10px; }
+.wallet-full code { font-size:.84rem; overflow-wrap:anywhere; }
+.address-line code a { color:var(--accent); }
+.name-actions { display:flex; flex-wrap:wrap; gap:10px; }
+
+@media (max-width:760px) {
+  .name-layout { grid-template-columns:minmax(0,1fr); }
+  .name-layout > .name-art { max-width:340px; margin-inline:auto; }
+  .market-table thead { display:none; }
+  .market-table,.market-table tbody,.market-table tr,.market-table td { display:block; }
+  .market-table tr { padding:8px 0; border-top:1px solid var(--border); }
+  .market-table tr:first-child { border-top:0; }
+  .market-table td { padding:5px 14px; border:0; }
+  .market-table td[data-label]:before { content:attr(data-label); display:block; color:var(--muted); font-size:.68rem; }
+  .market-tools h2 { width:100%; }
+}

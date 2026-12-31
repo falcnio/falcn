@@ -2924,3 +2924,20 @@ See the [decision records](decisions/0001-foundation.md).
   with a database test (passed in CI). Released as falcnio/falcn#57, deployed
   `22b2cc5` 2026-12-31; signed-in gallery not checked visually. One other
   entry has no gifts but has a name (Telegram Pin, total 1000); still shown.
+
+## Name market pages and site palette — 2026-12-31
+
+- Owner asked for usernames and +888 numbers with owner wallets, Telegram's
+  username card colours, and Fragment's design. Adopted Fragment's layout
+  patterns (dark slate and blue, centred search, table/card views, detail
+  panels) under Falcn's own name and mark; no Fragment logo, font or code.
+- Owner wallets show in full `UQ…` form with copy and Tonviewer links (for
+  listed names the indexer already stores the seller, not the sale contract).
+- Username cards use the rule the owner supplied (Java hashCode of the
+  lower-cased name, mod 19) with colours observed on the same-named gift
+  backdrops. Not verified against a Telegram client. Fragment's NFT artwork
+  uses different colours. Numbers show that official artwork, hotlinked from
+  nft.fragment.com (rights unconfirmed).
+- Live data: 17,697 usernames and 260 numbers carry a sale price; no auction
+  records. Typecheck, build, smoke and a browser check with sample records
+  passed. Not deployed.

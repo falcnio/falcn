@@ -10,11 +10,7 @@ export async function generateMetadata({ params }: { params: Promise<{ username:
   return { title: `@${(await params).username}` };
 }
 
-export default async function UsernameDetailPage({
-  params,
-}: {
-  params: Promise<{ username: string }>;
-}) {
+export default async function UsernameDetailPage({ params }: { params: Promise<{ username: string }> }) {
   const t = getDictionary("en");
   const { username } = await params;
   const result = await getName("username", username);
@@ -28,15 +24,5 @@ export default async function UsernameDetailPage({
       </div>
     );
   }
-  return (
-    <div>
-      <Link href="/usernames" className="breadcrumb fade-up">← {t.usernames}</Link>
-      <h1 className="fade-up mt-2 text-3xl font-extrabold tracking-tight break-all" style={{ "--i": 1 } as React.CSSProperties}>
-        {`@${result.data.value}`}
-      </h1>
-      <div className="mt-5 max-w-2xl">
-        <NameDetailView item={result.data} />
-      </div>
-    </div>
-  );
+  return <NameDetailView item={result.data} />;
 }

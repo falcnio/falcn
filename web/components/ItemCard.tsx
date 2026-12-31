@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import type { ItemSummary, MediaHotlink } from "@/lib/api";
 import { readCompare, toggleCompare, COMPARE_EVENT, COMPARE_MAX } from "@/lib/compare";
 import { formatMoney } from "@/lib/format";
+import { collectionName } from "@/lib/names";
 
 type Props = {
   item: ItemSummary;
@@ -76,7 +77,7 @@ export default function ItemCard({ item, media, compareLabels, index = 0 }: Prop
           )}
         </div>
         <div className="gift-meta">
-          <span className="gift-slug">{item.slug}</span>
+          <span className="gift-slug">{collectionName({ id: item.slug, slug_prefix: item.slug.split("-")[0] })} #{item.num}</span>
           <span className="gift-attrs">{item.model}</span>
           <span className="gift-sub">
             {item.pattern} · {item.backdrop}

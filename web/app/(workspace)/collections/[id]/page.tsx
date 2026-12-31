@@ -43,7 +43,7 @@ async function CollectionHeader({ id, result }: { id: string; result: ReturnType
 
 async function Sidebar({base, result, collection}: {base: string; result: ReturnType<typeof getCollectionAttributes>; collection: ReturnType<typeof getCollection>}) {
   const found = await collection;
-  return <CollectionFilters base={base} title={found.ok ? found.data.title ?? "" : ""} result={await result} />;
+  return <CollectionFilters base={base} title={found.ok ? found.data.title || found.data.slug_prefix || "" : ""} result={await result} />;
 }
 
 async function Grid({id, query, result}: {id: string; query: string; result: ReturnType<typeof getItems>}) {

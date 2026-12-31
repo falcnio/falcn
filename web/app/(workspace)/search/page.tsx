@@ -83,7 +83,7 @@ async function Filters({ values }: { values: FilterValues }) {
     const [result, collection] = await Promise.all([getCollectionAttributes(values.collection), getCollection(values.collection)]);
     // traitOptions lives in a client module, so shape on the client.
     if (result.ok) traits = result.data.attributes;
-    if (collection.ok) title = collection.data.title ?? "";
+    if (collection.ok) title = collection.data.title || collection.data.slug_prefix || "";
   }
   return <SearchFilters initial={values} attributes={traits} collectionTitle={title} />;
 }

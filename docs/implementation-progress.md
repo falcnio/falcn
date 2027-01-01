@@ -3506,3 +3506,18 @@ stored) and with TonAPI.
   tests, 1 skipped), web typecheck, build and smoke, and a synthetic preview of
   the address styles at desktop and phone widths and of the gift page's
   ownership table on its own. No signed-in gift page was opened. Not deployed.
+
+## Chain-only gifts: counting first — 2027-01-01
+
+- Reread §§6.3.2, 6.3.4, 6.9 and 16. The chain walk drops every NFT whose
+  address is not already on an item.
+- Sampled 300 Chill Flame NFTs from TonAPI without a key: each carries the gift
+  number, a media address with the lower-case prefix and the model, backdrop and
+  symbol names. None carries rarity, sticker documents or backdrop colors, which
+  `item.minted` requires. Some also carry the original sender, recipient and
+  message; these are never decoded.
+- `ton-gifts-indexer -dry-run` now counts unknown NFTs per collection: unreadable
+  metadata, numbers already stored with or without an address, and new gifts
+  whose trait names are or are not stored. Nothing is recorded.
+- Not done: the counts themselves need the production database, and recording is
+  waiting for approval of the change to how `item.minted` is filled.

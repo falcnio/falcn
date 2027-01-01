@@ -55,6 +55,7 @@ type tonAPINFTItem struct {
 	Owner      *tonAPIAccount    `json:"owner"`
 	Collection *tonAPICollection `json:"collection"`
 	Sale       *tonAPISale       `json:"sale"`
+	Metadata   json.RawMessage   `json:"metadata"`
 }
 
 type tonAPIItemsResponse struct {
@@ -105,6 +106,8 @@ type runSummary struct {
 	SaleSellers       int    `json:"sale_sellers"`
 	Skipped           int    `json:"skipped"`
 	DryRun            bool   `json:"dry_run"`
+	// Unknown counts NFTs without a stored address; dry runs only.
+	Unknown []unknownCounts `json:"unknown,omitempty"`
 }
 
 func normalizeRawAddress(s string) *string {
@@ -435,6 +438,14 @@ func main() {
 				summary.Skipped++
 				continue
 			}
+			var stored collectionRecord
+			unknown := unknownCounts{GiftID: target.GiftID, Title: target.Title}
+			if *dryRun {
+				if stored, err = loadCollectionRecord(ctx, db, target.GiftID); err != nil {
+					summary.Skipped++
+					continue
+				}
+			}
 			summary.Collections++
 			offset := 0
 			started := time.Now().UTC().Truncate(time.Second)
@@ -480,6 +491,7 @@ func main() {
 				}
 				summary.Pages++
 				summary.Fetched += len(resp.NFTItems)
+				unknown.Fetched += len(resp.NFTItems)
 				now := time.Now().UTC().Truncate(time.Second)
 				for _, nft := range resp.NFTItems {
 					addr := normalizeRawAddress(nft.Address)
@@ -488,6 +500,9 @@ func main() {
 					}
 					it, ok := known[*addr]
 					if !ok {
+						if *dryRun {
+							unknown.add(stored, nft.Metadata)
+						}
 						continue
 					}
 					summary.Matched++
@@ -561,6 +576,9 @@ func main() {
 					}
 					record(c.item, holder, now)
 				}
+			}
+			if *dryRun {
+				summary.Unknown = append(summary.Unknown, unknown)
 			}
 			// A sweep counts only if every page arrived and every change was stored.
 			if *owners && !*dryRun && complete && !failed {

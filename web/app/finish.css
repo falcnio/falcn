@@ -53,7 +53,7 @@ a.card:hover,.gift-card:hover,.workspace .gift-card:hover { border-color:var(--p
 .market-table tbody tr { transition:background .15s; }
 .market-table tbody tr:hover { background:var(--surface-hover); }
 .market-table small,.name-card small { margin-top:3px; font-size:.76rem; }
-.market-table .address-line code { font-size:.86rem; }
+.market-table .address-link { font-size:.86rem; }
 .market-table .address-line .chip { padding:4px 10px; background:transparent; }
 .name-cell { gap:16px; }
 .name-cell a:first-child { font-size:1.02rem; }
@@ -113,11 +113,16 @@ html { scrollbar-color:var(--border-strong) var(--bg); }
 .history-table { width:100%; border-collapse:collapse; font-size:.82rem; }
 .history-table th,.history-table td { padding:11px 16px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
 .history-table th { color:var(--muted); font-size:.72rem; }
-.history-table td:first-child { white-space:nowrap; }
+.history-table td:first-child strong { white-space:nowrap; }
 .history-table tr:last-child td { border-bottom:0; }
 .history-more { margin:0; padding:11px 16px; color:var(--muted); font-size:.8rem; }
-.wallet-link { display:flex; flex-direction:column; gap:2px; min-width:0; text-align:left; }
-.wallet-link code { overflow-wrap:anywhere; word-break:break-all; }
+.wallet-link { display:inline-flex; flex-direction:column; gap:2px; }
+/* The columns take set shares, so an address never widens its table. */
+@media (min-width:621px) {
+  .history-table td:nth-child(-n+2) { width:28%; }
+  .history-table td:last-child { width:44%; max-width:0; }
+}
+@media (min-width:761px) { .market-table td:nth-child(3) { width:32%; max-width:0; } }
 @media (max-width:620px) {
   .history-table thead { display:none; }
   .history-table tr { display:block; padding:11px 16px; border-bottom:1px solid var(--border); }

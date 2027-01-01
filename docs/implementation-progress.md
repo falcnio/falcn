@@ -3441,6 +3441,19 @@ stored) and with TonAPI.
   test need PostgreSQL, which this machine has not; `ops/check-foundation.sh`
   runs all three in CI. Race detector is CI only. No gift listed for sale or
   auction on Fragment and no priced history row was seen. Not merged or deployed.
+- Live 2027-01-01 (PR #82, tag 20270101-dd4bbd4, worker restarted 10:16 UTC):
+  the first full sweep turn let two collections past the guard, removed 518
+  listings that had an earlier miss, and left 24,348 listings missed once. No
+  flood wait ended a turn. Not yet seen: the second sweep of those collections.
+
+## Gift history live — 2027-01-01
+
+- Deployed PR #83 (tag 20270101-86b16c3) with gateway, web and the FX step,
+  which applied migration 019. Public pages answered after the switch.
+- One live read through the API (`ChillFlame-250691`) returned the owner wallet
+  and five changes with more on Fragment, and they were stored. Three gifts had
+  been read within a minute of the deploy; no more in the following half minute.
+- Not checked: how the panel looks, because gift pages need a sign-in.
 
 ## Chain ownership history, measurement — 2027-01-01
 
@@ -3479,3 +3492,17 @@ stored) and with TonAPI.
   the old binary first); then gateway and web.
   `LOCHIN_TONCENTER_API_KEY` in the server `.env` is optional. Not merged or
   deployed.
+
+## Address links and in-place name search — 2027-01-01
+
+- Wallet and NFT addresses on name pages, name lists and gift pages are blue
+  Tonviewer links that drop the middle when they do not fit, as Fragment writes
+  them. Owner wallets on name pages and lists now use the "UQ" form, like the
+  history tables. The username card shows the same link and a Copy button in
+  place of the four-character groups and "View owner on Tonviewer".
+- The search box no longer opens an exact match by itself (usernames and
+  numbers): it is listed with the other results and opens when clicked.
+- Verified on Windows: `go vet ./...`, `go test ./...`, the contract suite (328
+  tests, 1 skipped), web typecheck, build and smoke, and a synthetic preview of
+  the address styles at desktop and phone widths and of the gift page's
+  ownership table on its own. No signed-in gift page was opened. Not deployed.

@@ -1,6 +1,5 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { redirect } from "next/navigation";
 import AddressLine from "@/components/AddressLine";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
@@ -25,8 +24,8 @@ function cleanQuery(kind: NameKind, raw: string): string {
 }
 
 function owner(item: NameDetail): string | null {
-  // The bounceable "EQ" form, as Telegram shows the owner.
-  return friendlyAddress(item.owner_wallet) ?? item.owner_wallet ?? null;
+  // The non-bounceable "UQ" form, as a name page and its history show it.
+  return friendlyAddress(item.owner_wallet, false) ?? item.owner_wallet ?? null;
 }
 
 export default async function NameMarket({ kind, searchParams }: { kind: NameKind; searchParams: SearchParams }) {
@@ -46,9 +45,8 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
   const whole = kind === "username" ? q.length >= 4 : /^888(\d{4}|\d{8})$/.test(exact);
   const searchable = q.length >= (kind === "username" ? 4 : 3);
   const found = q && !unowned && !fragmentTab ? await getName(kind, exact) : null;
-  // Only the search box opens an exact match. A tab keeps the search and shows
-  // the match in its own list, so the chosen category never changes by itself.
-  if (found?.ok && searchParams.lookup === "1") redirect(`${base}/${encodeURIComponent(found.data.value)}`);
+  // A search never opens a name by itself: an exact match is listed with the
+  // other results, under the chosen tab.
   // Fragment knows every state of a name: it answers its own tabs, and a
   // search under All.
   const everyState = !state && whole;
@@ -89,7 +87,6 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         <form action={base} className="market-search" role="search">
           <Icon name="search" width="19" />
           {kind === "number" && <span className="prefix" aria-hidden="true">+888</span>}
-          <input type="hidden" name="lookup" value="1" />
           {state && <input type="hidden" name="state" value={state} />}
           {grid && <input type="hidden" name="view" value="grid" />}
           <input key={q} type="search" name="q" data-search-input aria-label={t.search} defaultValue={q}

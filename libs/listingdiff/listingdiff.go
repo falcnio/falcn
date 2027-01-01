@@ -142,6 +142,17 @@ func MassMissGuardTripped(previous, next []sources.Listing) bool {
 // of previous listings are unseen the sweep is suspect: nothing is
 // deactivated or miss-incremented (seen listings still diff normally).
 func DiffSweepComplete(previous, next []sources.Listing, now time.Time) ([]events.Event, error) {
+	return diffSweep(previous, next, now, true)
+}
+
+// DiffSweepCompleteUnguarded is DiffSweepComplete without the mass-miss guard,
+// for a time-limited clean-up of removals that piled up (owner direction
+// 2027-01-01). Removal still takes two consecutive misses.
+func DiffSweepCompleteUnguarded(previous, next []sources.Listing, now time.Time) ([]events.Event, error) {
+	return diffSweep(previous, next, now, false)
+}
+
+func diffSweep(previous, next []sources.Listing, now time.Time, guarded bool) ([]events.Event, error) {
 	prev, err := indexListings(previous, now)
 	if err != nil {
 		return nil, ErrInvalid
@@ -154,7 +165,7 @@ func DiffSweepComplete(previous, next []sources.Listing, now time.Time) ([]event
 	// unseen, the sweep itself is suspect (visibility/filter change) —
 	// deactivate nothing. Seen listings still diff normally; unseen
 	// listings produce no refresh and no removal this round.
-	guardMassMiss := MassMissGuardTripped(previous, next)
+	guardMassMiss := guarded && MassMissGuardTripped(previous, next)
 	var out []events.Event
 	keys := make([]key, 0, len(prev)+len(current))
 	for k := range prev {

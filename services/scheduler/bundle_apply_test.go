@@ -127,3 +127,49 @@ func TestApplyBackfillBundleWritesNothingForABadBundle(t *testing.T) {
 		t.Fatalf("wrote %d events", len(sink.events))
 	}
 }
+
+// The switch lets a complete sweep record misses past the 20% guard; removal
+// still takes a second miss, and a partial sweep still changes nothing.
+func TestApplyBackfillBundleGuardSwitch(t *testing.T) {
+	for _, c := range []struct {
+		name                          string
+		off                           bool
+		missed                        int
+		refreshed, removed, held, let int
+	}{
+		{"guard on", false, 0, 0, 0, 1, 0},
+		{"guard on, missed before", false, 1, 0, 0, 1, 0},
+		{"guard off, first miss", true, 0, 3, 0, 0, 1},
+		{"guard off, second miss", true, 1, 0, 3, 0, 1},
+	} {
+		bundle, state := twoCollections()
+		bundle.GuardOff = c.off
+		swept := bundle.Collections[1].GiftID
+		// The sweep misses 7, 8 and 10 of its ten listings: 30%.
+		bundle.Listings = slices.DeleteFunc(bundle.Listings, func(l sources.Listing) bool {
+			return l.GiftID == swept && (l.Num == 7 || l.Num == 8)
+		})
+		for _, i := range []int{6, 7, 9} {
+			state.active[swept][i].MissedCount = c.missed
+		}
+		report, _, err := ApplyBackfillBundle(context.Background(), &recordingSink{}, bundle, state, bundleNow)
+		if err != nil {
+			t.Fatal(c.name, err)
+		}
+		if report.EventsByType["listing.price_changed"] != c.refreshed || report.EventsByType["listing.removed"] != c.removed ||
+			report.MassMissGuardCollections != c.held || report.MassMissGuardOffCollections != c.let {
+			t.Fatalf("%s: %+v", c.name, report)
+		}
+	}
+}
+
+func TestMassMissGuardOffRunsOut(t *testing.T) {
+	for until, want := range map[string]bool{"": false, "2027-01-08T12:00:00Z": true, "2027-01-01T11:59:59Z": false} {
+		if off, err := MassMissGuardOff(until, time.Date(2027, 1, 1, 12, 0, 0, 0, time.UTC)); err != nil || off != want {
+			t.Fatalf("%q: off=%v err=%v", until, off, err)
+		}
+	}
+	if _, err := MassMissGuardOff("next week", time.Now()); err == nil {
+		t.Fatal("accepted a date that does not parse")
+	}
+}

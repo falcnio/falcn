@@ -3530,6 +3530,26 @@ stored) and with TonAPI.
 - Deploy: migration `021_gram_price_indexes`. On the live catalog build its two
   indexes `CONCURRENTLY` first. Not merged or deployed.
 
+## Search filter fixes deployed — 2027-01-01
+
+- Merged falcnio/falcn#87 (`e6431b0`; all CI jobs passed, including the
+  database tests). Built both GRAM indexes `CONCURRENTLY` on production (about 5 s
+  each, 37 MB each, valid; an ordered GRAM page reads in 2 ms).
+- The first deploy run (53174643791) failed at the FX probe before migrating or
+  switching anything. By hand the probe returned GRAM in 4 of 8 runs: a fresh
+  process often ends with quotes older than the 2 s limit. The second run
+  (53175056018) deployed gateway, web and FX and recorded migration 021.
+- Gateway, same searches before and after (first read): GRAM filter 1.6 s to
+  2.7–3.4 s and 365,903 to 939,235 results; cheapest GRAM 1.5 s to 2.7–3.1 s;
+  Stars filter 1.9 s to 2.5–4.0 s. The time is the exact count (2.3–2.7 s in
+  `EXPLAIN`); repeats take about 10 ms unless the projector has moved the
+  checkpoint. NFR-01's 60 ms is still not met.
+- "Getgems + Stars" went from 29 results to 0, correctly: Getgems has 864 active
+  listings, all in GRAM. Fragment has no active gift listings, so its market box
+  returns nothing.
+- `telegram_listed_count` is served on live collection attributes. Public pages
+  answered 200. The signed-in filter pages were not opened on the live site.
+
 ## FX deploy probe reliability — 2027-01-01
 
 - Reread §§6.7, 6.11 and 13.1. The `deploy_fx` probe failed at random with "FX

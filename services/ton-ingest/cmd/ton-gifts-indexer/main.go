@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -12,14 +11,12 @@ import (
 	"net/url"
 	"os"
 	"regexp"
-	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	_ "github.com/lib/pq"
 
-	"github.com/falcnio/falcn/libs/events"
 	"github.com/falcnio/falcn/libs/eventstore"
 	"github.com/falcnio/falcn/libs/normalize"
 	"github.com/falcnio/falcn/libs/sources"
@@ -27,9 +24,8 @@ import (
 )
 
 var (
-	rawAddrRe  = regexp.MustCompile(`^-?[0-9]+:[0-9a-f]{64}$`)
-	posIntRe   = regexp.MustCompile(`^[1-9][0-9]*$`)
-	lowerHex64 = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	rawAddrRe = regexp.MustCompile(`^-?[0-9]+:[0-9a-f]{64}$`)
+	posIntRe  = regexp.MustCompile(`^[1-9][0-9]*$`)
 )
 
 type tonAPIAccount struct {
@@ -63,30 +59,6 @@ type tonAPINFTItem struct {
 
 type tonAPIItemsResponse struct {
 	NFTItems []tonAPINFTItem `json:"nft_items"`
-}
-
-type tonAPIHistoryResponse struct {
-	Events []tonAPIHistoryEvent `json:"events"`
-}
-
-type tonAPIHistoryEvent struct {
-	EventID   string             `json:"event_id"`
-	Timestamp int64              `json:"timestamp"`
-	LT        uint64             `json:"lt"`
-	Actions   []tonAPIHistoryAct `json:"actions"`
-	InProg    bool               `json:"in_progress"`
-}
-
-type tonAPIHistoryAct struct {
-	Type            string                `json:"type"`
-	Status          string                `json:"status"`
-	NFTItemTransfer *tonAPINFTTransferAct `json:"NftItemTransfer"`
-}
-
-type tonAPINFTTransferAct struct {
-	Sender    *tonAPIAccount `json:"sender"`
-	Recipient *tonAPIAccount `json:"recipient"`
-	NFT       string         `json:"nft"`
 }
 
 type knownItem struct {
@@ -188,10 +160,8 @@ func saleToListing(item knownItem, sale *tonAPISale, observedAt time.Time) (sour
 	}, true
 }
 
-// telegramMinter is the address TonAPI names "Fragment Gift Minter". A gift NFT
-// held by it belongs to a Telegram profile (verified 2026-12-31: Telegram gives
-// an owner name and no wallet for such gifts).
-const telegramMinter = "0:158136239adb15dd59df90c641f9efd312cfeb8664f218f4c3e5fce9d95e6c07"
+// telegramMinter is the address TonAPI names "Fragment Gift Minter".
+const telegramMinter = toncenter.TelegramCustodyAddress
 
 const itemInTelegram = 1
 
@@ -275,62 +245,6 @@ func publicLabel(name string) *string {
 	return &name
 }
 
-func historyToTransfers(nftAddr, collAddr string, hist []tonAPIHistoryEvent, observedAt time.Time) []sources.Transfer {
-	var out []sources.Transfer
-	nftNorm := normalizeRawAddress(nftAddr)
-	collNorm := normalizeRawAddress(collAddr)
-	if nftNorm == nil || collNorm == nil {
-		return nil
-	}
-	for _, ev := range hist {
-		if ev.InProg || ev.LT == 0 || ev.Timestamp <= 0 {
-			continue
-		}
-		txHash := strings.ToLower(strings.TrimSpace(ev.EventID))
-		if !lowerHex64.MatchString(txHash) {
-			continue
-		}
-		evTime := time.Unix(ev.Timestamp, 0).UTC()
-		if evTime.After(observedAt) {
-			evTime = observedAt
-		}
-		for idx, act := range ev.Actions {
-			if act.Type != "NftItemTransfer" || act.Status != "ok" || act.NFTItemTransfer == nil {
-				continue
-			}
-			tr := act.NFTItemTransfer
-			var fromW, toW *string
-			if tr.Sender != nil {
-				fromW = normalizeRawAddress(tr.Sender.Address)
-			}
-			if tr.Recipient != nil {
-				toW = normalizeRawAddress(tr.Recipient.Address)
-			}
-			if fromW == nil && toW == nil {
-				continue
-			}
-			out = append(out, sources.Transfer{
-				Meta: sources.Meta{
-					SchemaVersion: 1,
-					Source:        "ton",
-					Provider:      "tonapi",
-					ObservedAt:    observedAt,
-				},
-				NFTAddress:        *nftNorm,
-				CollectionAddress: *collNorm,
-				FromWallet:        fromW,
-				ToWallet:          toW,
-				TxHash:            txHash,
-				LT:                strconv.FormatUint(ev.LT, 10),
-				MsgIndex:          uint32(idx),
-				EventTime:         evTime,
-				Finality:          events.Final,
-			})
-		}
-	}
-	return out
-}
-
 func httpGetJSON(ctx context.Context, client *http.Client, endpoint, apiKey string, dst any) error {
 	var lastErr error
 	for attempt := 0; attempt < 5; attempt++ {
@@ -371,31 +285,6 @@ func httpGetJSON(ctx context.Context, client *http.Client, endpoint, apiKey stri
 		return json.Unmarshal(body, dst)
 	}
 	return lastErr
-}
-
-func appendTransferPair(ctx context.Context, store *eventstore.Store, tr sources.Transfer, now time.Time) (appended int, deduped int, err error) {
-	pendingTr := tr
-	pendingTr.Finality = events.Pending
-	pendingEvt, err := normalize.OwnerChanged(pendingTr, now)
-	if err != nil {
-		return 0, 0, err
-	}
-	finalEvt, err := normalize.OwnerChanged(tr, now)
-	if err != nil {
-		return 0, 0, err
-	}
-	_, d1, err := store.Append(ctx, pendingEvt, now)
-	if err != nil {
-		return 0, 0, err
-	}
-	_, d2, err := store.Append(ctx, finalEvt, now)
-	if err != nil {
-		return 0, 0, err
-	}
-	if d1 && d2 {
-		return 0, 1, nil
-	}
-	return 1, 0, nil
 }
 
 func loadCollectionTargets(ctx context.Context, db *sql.DB, filterTitle string, maxColls int) ([]collectionTarget, error) {
@@ -446,35 +335,6 @@ func loadKnownItemsByNFT(ctx context.Context, db *sql.DB, giftID string) (map[st
 	return out, rows.Err()
 }
 
-func loadHistoryTargets(ctx context.Context, db *sql.DB, slugFilter, collFilter string, limit int) ([]knownItem, error) {
-	q := `
-		SELECT i.gift_id::text, i.slug, i.num, i.nft_address
-		FROM items i
-		JOIN collections c ON c.gift_id = i.gift_id
-		WHERE i.nft_address IS NOT NULL
-		  AND ($1 = '' OR i.slug = $1)
-		  AND ($2 = '' OR LOWER(COALESCE(c.title, '')) = LOWER($2) OR c.gift_id::text = $2)
-		ORDER BY i.gift_id, i.num
-		LIMIT $3`
-	if limit <= 0 {
-		limit = 100
-	}
-	rows, err := db.QueryContext(ctx, q, slugFilter, collFilter, limit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var out []knownItem
-	for rows.Next() {
-		var it knownItem
-		if err := rows.Scan(&it.GiftID, &it.Slug, &it.Num, &it.NFTAddress); err != nil {
-			return nil, err
-		}
-		out = append(out, it)
-	}
-	return out, rows.Err()
-}
-
 func paceWait(ctx context.Context, pace time.Duration) error {
 	if pace <= 0 {
 		return nil
@@ -489,13 +349,12 @@ func paceWait(ctx context.Context, pace time.Duration) error {
 
 func main() {
 	var (
-		mode         = flag.String("mode", "sales", "indexer mode: sales (bulk Getgems/Fragment listings) or history (on-chain transfer history + owner_wallet)")
+		mode         = flag.String("mode", "sales", "indexer mode: sales (bulk Getgems/Fragment listings)")
 		collection   = flag.String("collection", "", "optional collection title or gift_id filter")
-		slug         = flag.String("slug", "", "optional exact item slug filter (history mode)")
 		baseURL      = flag.String("base-url", "https://tonapi.io", "TonAPI base URL")
 		apiKey       = flag.String("api-key", "", "TonAPI bearer key (defaults to LOCHIN_TONAPI_KEY)")
 		dbDSN        = flag.String("db-dsn", "", "Postgres DSN (defaults to LOCHIN_DATABASE_URL)")
-		pageSize     = flag.Int("limit", 1000, "NFTs per page in sales mode (1..1000) or max items in history mode")
+		pageSize     = flag.Int("limit", 1000, "NFTs per page (1..1000)")
 		maxColls     = flag.Int("max-collections", 0, "max collections in sales mode (0 = all)")
 		maxPages     = flag.Int("max-pages", 0, "max pages per collection in sales mode (0 = until exhausted)")
 		rps          = flag.Float64("rps", 1.0, "max TonAPI requests per second")
@@ -713,52 +572,8 @@ func main() {
 			}
 		}
 
-	case "history":
-		items, err := loadHistoryTargets(ctx, db, strings.TrimSpace(*slug), strings.TrimSpace(*collection), *pageSize)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "load history targets: %v\n", err)
-			os.Exit(1)
-		}
-		for _, it := range items {
-			if err := paceWait(ctx, pace); err != nil {
-				break
-			}
-			var nft tonAPINFTItem
-			if err := httpGetJSON(ctx, client, fmt.Sprintf("%s/v2/nfts/%s", base, url.PathEscape(it.NFTAddress)), key, &nft); err != nil || nft.Collection == nil {
-				summary.Skipped++
-				continue
-			}
-			if err := paceWait(ctx, pace); err != nil {
-				break
-			}
-			var hist tonAPIHistoryResponse
-			if err := httpGetJSON(ctx, client, fmt.Sprintf("%s/v2/nfts/%s/history?limit=100", base, url.PathEscape(it.NFTAddress)), key, &hist); err != nil {
-				summary.Skipped++
-				continue
-			}
-			summary.Fetched++
-			now := time.Now().UTC().Truncate(time.Second)
-			transfers := historyToTransfers(it.NFTAddress, nft.Collection.Address, hist.Events, now)
-			// Append oldest first so final owner_wallet is the newest transfer.
-			for i := len(transfers) - 1; i >= 0; i-- {
-				if *dryRun {
-					summary.TransfersAppended++
-					continue
-				}
-				app, ded, err := appendTransferPair(ctx, store, transfers[i], now)
-				if err != nil {
-					if !errors.Is(err, context.Canceled) {
-						summary.Skipped++
-					}
-					continue
-				}
-				summary.TransfersAppended += app
-				summary.TransfersDeduped += ded
-			}
-		}
-
 	default:
-		fmt.Fprintf(os.Stderr, "invalid -mode %q (want sales or history)\n", *mode)
+		fmt.Fprintf(os.Stderr, "invalid -mode %q (want sales)\n", *mode)
 		os.Exit(2)
 	}
 

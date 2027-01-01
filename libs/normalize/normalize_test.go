@@ -215,3 +215,53 @@ func TestHolderObserved(t *testing.T) {
 		t.Fatalf("returning holder deduplicated: %v", err)
 	}
 }
+
+func TestHistory(t *testing.T) {
+	address := func(c string) string { return "0:" + strings.Repeat(c, 64) }
+	transfer := PastTransfer{
+		Slug: "FixtureBloom-1", NFTAddress: address("1"), CollectionAddress: address("c"),
+		From: address("2"), To: address("3"), TxHash: strings.Repeat("a", 64), LT: "105",
+		TraceID: strings.Repeat("b", 64), At: testNow.Add(-24 * time.Hour),
+	}
+	event, err := History(transfer, testNow)
+	if err != nil || event.EventType != "item.owner_changed" || event.Finality != events.Final || event.Supersedes != "" || !event.EventTime.Equal(transfer.At) {
+		t.Fatalf("event=%+v err=%v", event, err)
+	}
+	// The transaction's own identity, as any other observation of it would have.
+	want, _ := sources.TONObservationID(transfer.TxHash, transfer.LT, 0, events.Final)
+	if event.EventID != want {
+		t.Fatalf("id=%s want %s", event.EventID, want)
+	}
+	payload := decode[events.OwnerChangedPayload](t, event.Payload)
+	if payload.Validate() != nil || payload.Basis != events.BasisHistory || *payload.FromWallet != transfer.From || payload.TraceID != transfer.TraceID {
+		t.Fatalf("payload=%+v", payload)
+	}
+	// Reading it again later is the same event with the same facts.
+	again, err := History(transfer, testNow.Add(time.Hour))
+	if err != nil || again.EventID != event.EventID || string(again.Payload) != string(event.Payload) {
+		t.Fatalf("redelivery differs: %v", err)
+	}
+	mint := transfer
+	mint.From = ""
+	minted, err := History(mint, testNow)
+	if err != nil || decode[events.OwnerChangedPayload](t, minted.Payload).FromWallet != nil {
+		t.Fatalf("mint=%+v err=%v", minted, err)
+	}
+	// A clock slightly ahead of ours is not a future event.
+	ahead := transfer
+	ahead.At = testNow.Add(3 * time.Second)
+	if clamped, err := History(ahead, testNow); err != nil || !clamped.EventTime.Equal(testNow) {
+		t.Fatalf("clamped=%+v err=%v", clamped, err)
+	}
+	for name, broken := range map[string]func(*PastTransfer){
+		"no slug": func(p *PastTransfer) { p.Slug = "" }, "no recipient": func(p *PastTransfer) { p.To = "" },
+		"no trace": func(p *PastTransfer) { p.TraceID = "" }, "no time": func(p *PastTransfer) { p.At = time.Time{} },
+		"bad hash": func(p *PastTransfer) { p.TxHash = "x" },
+	} {
+		bad := transfer
+		broken(&bad)
+		if _, err := History(bad, testNow); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+}

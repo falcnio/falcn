@@ -3451,4 +3451,31 @@ stored) and with TonAPI.
 - Found: `ton-gifts-indexer -mode history` would record other gifts' transfers
   from the same trace. It is not what the timer runs.
 - Proposed in [ADR 0046](decisions/0046-chain-gift-history.md): read on demand,
-  store in the event log, new `/ownership` route. **Not agreed and not built.**
+  store in the event log, new `/ownership` route.
+
+## Chain ownership history, built — 2027-01-01
+
+- The owner approved ADR 0046. Reread §§6.3, 6.6, 7.7, 8 and 16.
+- Built: `GET /v1/items/{slug}/ownership` with its OpenAPI contract; the gift
+  page's ownership table now comes from the chain, with Fragment adding its sale
+  price and standing in when the chain cannot be read. The mint and each transfer
+  are `item.owner_changed` events with basis `history`, which the projector never
+  applies to the current owner. Migration 020. `ton-gifts-indexer -mode history`
+  is removed.
+- Verified on Windows: `go vet ./...`, `go test ./...`, the contract suite, web
+  typecheck, build, smoke and a synthetic-preview look at desktop and phone
+  widths. The reader's tests are synthetic.
+- The built reader was run by hand against live Toncenter, without a key, on the
+  six measured gifts, with an in-memory store: all six histories complete,
+  listings answered as one change, the mint's first owner as measured, 1.7-3 s a
+  gift.
+- Not verified here: migration 020, its constraint checks and the database store
+  test need PostgreSQL; `ops/check-foundation.sh` runs them in CI. A keyed limit
+  was not measured, and no auction, Fragment-listed or burned gift was seen.
+- To deploy, in this order: migration 020 (the deploy workflow runs migrations
+  only with the FX option); rebuild and restart the projector, which in its
+  present version would quarantine basis `history` (`ops/projector-host.sh`
+  rebuilds by itself only when `services/projector/replay.go` changes, so remove
+  the old binary first); then gateway and web.
+  `LOCHIN_TONCENTER_API_KEY` in the server `.env` is optional. Not merged or
+  deployed.

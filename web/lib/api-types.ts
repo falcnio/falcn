@@ -574,6 +574,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items/{slug}/ownership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An on-chain gift's full ownership history from the TON blockchain: the mint and every change of holder.
+         * @description Requires an API key. Read from Toncenter only when asked for, and only for a gift seen on the TON blockchain (otherwise 404 GIFT_NOT_ON_CHAIN). The mint and every transfer are kept as events, and the chain is asked for newer ones at most every ten minutes. A history read from the chain never changes the owner in the item itself. complete is false when the history does not start at the mint or has a gap. Transfers that happened together are one change, so a listing is one change and not two owners. A price is shown only where a stored Fragment page had one for the same second and wallet. When the chain cannot be read, what was stored is returned with stored set.
+         */
+        get: operations["getItemOwnership"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{slug}/media": {
         parameters: {
             query?: never;
@@ -1341,6 +1361,57 @@ export interface components {
             source: string;
             /** Format: date-time */
             observed_at: string;
+        };
+        ChainAccount: {
+            /** @description Raw TON address, workchain:hex. */
+            address: string;
+            /**
+             * @description sale and auction are a marketplace's contracts. telegram holds the NFTs of gifts kept in Telegram. Absent when not known.
+             * @enum {string}
+             */
+            kind?: "wallet" | "sale" | "auction" | "telegram";
+            /** @description A .ton domain, when the address has one. */
+            name?: string;
+        };
+        ChainChange: {
+            /**
+             * @description listed: moved to a marketplace's contract. unlisted: back to the wallet that listed it. sold: left the contract for another wallet.
+             * @enum {string}
+             */
+            kind: "mint" | "transfer" | "listed" | "unlisted" | "sold";
+            /** Format: date-time */
+            at: string;
+            /** @description Absent for the mint. */
+            from?: components["schemas"]["ChainAccount"];
+            to: components["schemas"]["ChainAccount"];
+            /** @description Addresses the gift passed through on the way, such as a marketplace's router. */
+            via?: string[];
+            /** @description The NFT's transaction that ended the change. */
+            tx_hash: string;
+            trace_id: string;
+            price?: components["schemas"]["Money"];
+        };
+        ChainOwnership: {
+            slug: string;
+            nft_address: string;
+            /** @description Who holds the NFT after the last change read. Absent when the history is cut off. */
+            holder?: components["schemas"]["ChainAccount"];
+            /** @description The wallet that listed the gift, while a marketplace's contract holds it. */
+            seller?: components["schemas"]["ChainAccount"];
+            /**
+             * Format: date-time
+             * @description When the NFT was created.
+             */
+            minted_at?: string;
+            /** @description Newest first. */
+            changes: components["schemas"]["ChainChange"][];
+            /** @description Every change from the mint to the last read is here. */
+            complete: boolean;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            /** @description The chain could not be read; this is what was read at observed_at. */
+            stored?: boolean;
         };
         FragmentUsername: {
             username: string;
@@ -2573,6 +2644,64 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FragmentGift"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getItemOwnership: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gift's history. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChainOwnership"];
                 };
             };
             /** @description RFC 9457 problem. */

@@ -35,6 +35,7 @@ type CoverageSource interface {
 type Options struct {
 	TelegramRefresh *TelegramRefresh
 	Fragment        *FragmentSearch
+	Chain           *ChainHistory
 	Coverage        CoverageSource
 	EnableCoverage  bool
 	Items           ItemSource
@@ -132,6 +133,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
 	s.mux.HandleFunc("GET /v1/items/{slug}/fragment", s.itemFragment)
+	s.mux.HandleFunc("GET /v1/items/{slug}/ownership", s.itemOwnership)
 	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
 	if options.Keys != nil {
 		s.users = newUserKeys(options.Keys, options.Now())
@@ -187,7 +189,7 @@ func isKnownPath(path string) bool {
 	}
 	if strings.HasPrefix(path, "/v1/items/") {
 		rest := strings.TrimPrefix(path, "/v1/items/")
-		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history") || strings.HasSuffix(rest, "/media") || strings.HasSuffix(rest, "/fragment")
+		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history") || strings.HasSuffix(rest, "/media") || strings.HasSuffix(rest, "/fragment") || strings.HasSuffix(rest, "/ownership")
 	}
 	return false
 }

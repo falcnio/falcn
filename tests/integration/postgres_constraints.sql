@@ -215,4 +215,19 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 END $$;
+DO $$
+BEGIN
+  INSERT INTO gift_chain_reads (slug, nft_address, last_lt, more, accounts, read_at)
+    VALUES ('ConstraintGift-1', '0:' || repeat('a', 64), 1, false, '{}', now());
+  BEGIN
+    UPDATE gift_chain_reads SET nft_address = 'EQnotraw' WHERE slug = 'ConstraintGift-1';
+    RAISE EXCEPTION 'gift chain read accepted a non-raw address';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    UPDATE gift_chain_reads SET last_lt = 0 WHERE slug = 'ConstraintGift-1';
+    RAISE EXCEPTION 'gift chain read accepted no position';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
 ROLLBACK;

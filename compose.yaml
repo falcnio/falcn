@@ -20,6 +20,9 @@ services:
       # "off" stops the background reads of Fragment (ADR 0043). They need
       # LOCHIN_DATABASE_URL and migration 018.
       LOCHIN_FRAGMENT_COLLECT: "${LOCHIN_FRAGMENT_COLLECT:-}"
+      # A free Toncenter key raises the limit for gift chain history (ADR 0046)
+      # from about one request a second to ten. It works without one.
+      LOCHIN_TONCENTER_API_KEY: "${LOCHIN_TONCENTER_API_KEY:-}"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

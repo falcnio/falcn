@@ -249,6 +249,50 @@ func HolderObserved(h Holder, now time.Time) (events.Event, error) {
 	return build(envelope, payload)
 }
 
+// PastTransfer is a transfer of a gift's NFT, or its mint, read from the chain
+// after the fact. The mint has no From.
+type PastTransfer struct {
+	Slug              string
+	NFTAddress        string
+	CollectionAddress string
+	From              string
+	To                string
+	TxHash            string
+	LT                string
+	TraceID           string
+	At                time.Time
+}
+
+// History builds item.owner_changed for a past transfer. It has the identity of
+// that transaction, and holds only facts that cannot change, so that reading it
+// again is a redelivery of the same event.
+func History(t PastTransfer, now time.Time) (events.Event, error) {
+	id, err := sources.TONObservationID(t.TxHash, t.LT, 0, events.Final)
+	if err != nil || t.At.IsZero() {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	at := t.At
+	if at.After(now) { // a block clock slightly ahead of ours
+		at = now
+	}
+	envelope := events.Envelope{
+		EventID: id, EventType: "item.owner_changed", AssetType: events.Gift,
+		EventTime: at, IngestedAt: now,
+		Source: "ton", Finality: events.Final, SchemaVersion: 1,
+	}
+	payload := events.OwnerChangedPayload{
+		Slug: &t.Slug, NFTAddress: t.NFTAddress, CollectionAddress: t.CollectionAddress,
+		ToWallet: &t.To, TxHash: t.TxHash, LT: t.LT, TraceID: t.TraceID, Basis: events.BasisHistory,
+	}
+	if t.From != "" {
+		payload.FromWallet = &t.From
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}
+
 // OwnerChanged builds item.owner_changed from one chain transfer observation.
 // The event_id is the provider-independent transfer observation id, so a
 // TonAPI/Toncenter failover redelivery deduplicates and the pending/final pair

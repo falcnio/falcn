@@ -3441,3 +3441,14 @@ stored) and with TonAPI.
   test need PostgreSQL, which this machine has not; `ops/check-foundation.sh`
   runs all three in CI. Race detector is CI only. No gift listed for sale or
   auction on Fragment and no priced history row was seen. Not merged or deployed.
+
+## Chain ownership history, measurement — 2027-01-01
+
+- Reread §§6.3, 7.7 and 8. Measured TonAPI and Toncenter v3 on six gifts without
+  API keys: [verification](verification/2027-01-01-ton-gift-history.md).
+  Toncenter gives every transfer and the deployment; Fragment's rows on three
+  gifts are the same transfers.
+- Found: `ton-gifts-indexer -mode history` would record other gifts' transfers
+  from the same trace. It is not what the timer runs.
+- Proposed in [ADR 0046](decisions/0046-chain-gift-history.md): read on demand,
+  store in the event log, new `/ownership` route. **Not agreed and not built.**

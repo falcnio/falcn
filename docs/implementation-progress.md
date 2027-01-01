@@ -3359,3 +3359,15 @@ stored) and with TonAPI.
   tab. Numbers had the same fault.
 - Verified on Windows: web typecheck, build, smoke and a synthetic-preview
   click-through of both. Not deployed.
+
+## Every gift number — 2027-01-01
+
+- Reread §§6.2.2 and 6.9. The backfill had been stopped since 2026-12-30 17:28:
+  the strict decoder rejected the catalog's `original` field (fixed, PR #79).
+- Measured on the server with account 1: no Telegram account id on 560 gifts, so
+  reading owners' profiles is impossible. Plan §6.9.1 and ADR 0044 updated.
+- The worker can now alternate listing sweeps with bounded gap batches
+  (`BACKFILL_GAPS=1`), with batches marked stored only after the database write.
+- Verified: contract tests (backfill 30, coverage measurement 8) and a
+  simulation of the worker script on the server in `/tmp`. Not deployed; the
+  worker is still stopped.

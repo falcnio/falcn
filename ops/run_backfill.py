@@ -134,6 +134,7 @@ class CollectionJournal:
     Records: page {gifts,listings,next_offset,has_more}, probe_found
     {gift,listing}, probe_invalid {gift_id,num,observed_at},
     sweep_done {}, done {issued,total,slug_prefix,blocked},
+    emitted {gifts,invalid} (the first so many of each are stored),
     error {kind} (static kind only; does not mark the collection done).
     Replay stops at the first corrupt/partial line (a crash mid-write)
     and truncates it, so a torn tail never poisons the resume.
@@ -147,6 +148,8 @@ class CollectionJournal:
         self.sweep_complete = False
         self.next_offset = ""
         self.done = None
+        self.emitted_gifts = 0
+        self.emitted_invalid = 0
         self.pages = 0
         self.skipped_gifts = 0
         self.last_count = None
@@ -199,6 +202,12 @@ class CollectionJournal:
                     "gift_id": record["gift_id"], "num": record["num"],
                     "observed_at": record["observed_at"],
                 })
+        elif kind == "emitted":
+            gifts, invalid = record["gifts"], record["invalid"]
+            if not (type(gifts) is int and type(invalid) is int
+                    and 0 <= gifts <= len(self.gifts) and 0 <= invalid <= len(self.invalid)):
+                raise ValueError("journal marker outside the journal")
+            self.emitted_gifts, self.emitted_invalid = gifts, invalid
         elif kind == "sweep_done":
             self.sweep_complete = True
         elif kind == "done":
@@ -257,6 +266,9 @@ class CollectionJournal:
     def record_probe_invalid(self, gift_id, num, observed_at):
         self.append({"type": "probe_invalid", "gift_id": gift_id,
                      "num": num, "observed_at": observed_at})
+
+    def record_emitted(self, gifts, invalid):
+        self.append({"type": "emitted", "gifts": gifts, "invalid": invalid})
 
     def record_done(self, issued, total, prefix, blocked):
         self.append({"type": "done", "issued": issued, "total": total,
@@ -413,7 +425,8 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                        max_collections=None, shard_index=0, shard_count=1,
                        journal_dir=None, park_out=None, wall_now=None,
                        listing_only=False, floor_only=False, stats_out=None,
-                       replay_done=True, priority_collections=None):
+                       replay_done=True, priority_collections=None,
+                       delta=False, emitted_out=None):
     """Run steps 1-3 over this shard's catalog slice; return the bundle dict.
 
     catalog_collections: normalized catalog rows ({gift_id, title, ...}).
@@ -697,9 +710,21 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
             "floor_pass": bool(floor_only),
             "floor_order_ok": bool(order_ok),
         })
-        gifts_out.extend(gifts_c)
-        listings_out.extend(listings_c)
-        invalid_out.extend(invalid_c)
+        if delta and journal is not None:
+            # Only facts not yet stored. The collection's supply above still
+            # comes from everything ever seen.
+            fresh = journal.gifts[journal.emitted_gifts:]
+            fresh_slugs = {g["slug"] for g in fresh}
+            gifts_out.extend(fresh)
+            listings_out.extend(l for l in listings_c if l["slug"] in fresh_slugs)
+            invalid_out.extend(journal.invalid[journal.emitted_invalid:])
+            if emitted_out is not None:
+                emitted_out.append({"journal": str(journal.path), "gifts": len(journal.gifts),
+                                    "invalid": len(journal.invalid)})
+        else:
+            gifts_out.extend(gifts_c)
+            listings_out.extend(listings_c)
+            invalid_out.extend(invalid_c)
         if journal:
             journal.close()
         if aborted:
@@ -725,6 +750,23 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
         "listings": listings_out,
         "invalid_nums": invalid_out,
     }
+
+
+def mark_applied(sidecar):
+    """Record that a delta bundle reached the database, then drop its sidecar."""
+    entries = json.loads(Path(sidecar).read_text(encoding="utf-8"))
+    for entry in entries:
+        journal = CollectionJournal(entry["journal"])
+        try:
+            journal.record_emitted(entry["gifts"], entry["invalid"])
+        finally:
+            journal.close()
+    Path(sidecar).unlink()
+    return len(entries)
+
+
+def _sidecar(output):
+    return output.with_name(output.name + ".emitted.json")
 
 
 # --- CLI -----------------------------------------------------------------------
@@ -757,6 +799,10 @@ def build_parser():
     parser.add_argument("--new-only", action="store_true",
                         help="Do not replay journal-done collections into the output bundle "
                              "(emits only newly processed collections to avoid repeated conflict replay)")
+    parser.add_argument("--delta", action="store_true",
+                        help="Emit only journal facts not yet marked as stored")
+    parser.add_argument("--mark-applied", type=Path, default=None,
+                        help="Mark a stored delta bundle from its .emitted.json sidecar; no network")
     parser.add_argument("--priority-collections", default=None,
                         help="Comma-separated collection titles or gift_ids to process first within this shard")
     parser.add_argument("--broker-url", default="http://127.0.0.1:8091")
@@ -860,6 +906,7 @@ async def _live_main(args, environ):
     source = _build_source(args, environ)
     park_out = {}
     stats_out = {}
+    emitted = []
     bundle = None
     try:
         await source.connect()
@@ -880,7 +927,10 @@ async def _live_main(args, environ):
             stats_out=stats_out,
             replay_done=not bool(args.new_only),
             priority_collections=priority_list or None,
+            delta=bool(args.delta),
+            emitted_out=emitted,
         )
+        stats_out["emitted"] = emitted
         # Preserve the full catalog even when the resale sweep is sharded
         # or skipped. Its observation time precedes the sweep watermark.
         bundle["catalog"] = catalog
@@ -892,6 +942,9 @@ async def _live_main(args, environ):
 def main(argv=None, environ=None):
     environ = os.environ if environ is None else environ
     args = build_parser().parse_args(argv)
+    if args.mark_applied is not None:
+        print(json.dumps({"mode": "mark-applied", "collections": mark_applied(args.mark_applied)}))
+        return 0
     if not args.live:
         print(json.dumps({
             "mode": "dry-run",
@@ -923,6 +976,8 @@ def main(argv=None, environ=None):
         print(json.dumps({"mode": "failed", "error_kind": "source_error"}, indent=2))
         return 1
     args.output.write_text(json.dumps(bundle), encoding="utf-8")
+    if args.delta:
+        _sidecar(args.output).write_text(json.dumps(stats_out.get("emitted") or []), encoding="utf-8")
     parked = park_seconds is not None
     if parked and args.park_file is not None:
         args.park_file.write_text(json.dumps({

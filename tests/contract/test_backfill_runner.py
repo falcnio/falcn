@@ -162,6 +162,42 @@ class RunnerLogicTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(bundle["complete"])
         self.assertEqual(len(source.page_calls), 1)
 
+    async def test_delta_repeats_facts_until_they_are_marked_stored(self):
+        def source():
+            return FakeBackfillSource(
+                pages=[{"listings": [listing_fact(2)], "gifts": [gift_fact(2)],
+                        "next_offset": "", "has_more": False, "count": 1}],
+                details={("TestBloom-%d" % n): {"gift": gift_fact(n), "listing": None}
+                         for n in (1, 4, 5)},
+                detail_errors={"TestBloom-3": ResaleSlugInvalidError()},
+            )
+
+        async def batch(probes, directory):
+            emitted = []
+            bundle = await run_backfill.run_backfill(
+                source(), CATALOG, max_probes=probes, journal_dir=directory,
+                replay_done=False, delta=True, emitted_out=emitted)
+            return bundle, emitted
+
+        def nums(bundle):
+            return ([g["num"] for g in bundle["gifts"]], [l["num"] for l in bundle["listings"]],
+                    [i["num"] for i in bundle["invalid_nums"]], bundle["collections"][0]["issued"])
+
+        with tempfile.TemporaryDirectory() as directory:
+            first, _ = await batch(1, directory)
+            self.assertEqual(nums(first), ([2, 1], [2], [], 5))
+            # Not marked: the database never confirmed it, so it all goes again.
+            again, emitted = await batch(1, directory)
+            self.assertEqual(nums(again), ([2, 1], [2], [3], 5))
+            sidecar = Path(directory) / "batch.json.emitted.json"
+            sidecar.write_text(json.dumps(emitted), encoding="utf-8")
+            self.assertEqual(run_backfill.mark_applied(sidecar), 1)
+            self.assertFalse(sidecar.exists())
+            # Marked: only what is new, with the collection's supply intact.
+            rest, _ = await batch(10, directory)
+            self.assertEqual(nums(rest), ([4, 5], [], [], 5))
+            self.assertEqual(_journal_records(directory, GIFT_ID)[-1]["type"], "done")
+
     async def test_probe_bound_marks_incomplete(self):
         source = FakeBackfillSource(
             pages=[{"listings": [], "gifts": [gift_fact(2)],

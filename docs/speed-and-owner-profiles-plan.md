@@ -168,6 +168,11 @@ default behind a setting, tried with allow-listed users first.
 
 Publish real coverage per collection. Show missing data as unavailable.
 
+Update 2027-01-01: step D was measured. Telegram gave no account id for any of
+560 gifts, so the owner and profile pages in E and F cannot start from a gift.
+See [project plan §6.9.1](../lochin-project-plan.md) and
+[ADR 0044](decisions/0044-gift-ownership-and-profiles.md).
+
 ## Not in this plan
 
 Searching people by name, history of a person's gifts, "who gifted whom",

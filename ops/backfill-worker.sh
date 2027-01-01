@@ -74,8 +74,12 @@ build_if_stale() {
 build_if_stale "$BIN/scheduler" services/scheduler/backfill_bundle.go ./services/scheduler/cmd/scheduler
 build_if_stale "$BIN/projector" services/projector/replay.go ./services/projector/cmd/projector
 
+# Gap probing (plan 6.9.1) keeps its own journals: the listing rotation
+# archives its journals, and probed numbers must not be probed again.
+GAP_JOURNAL="$BACKFILL_HOME/journal-gaps$SHARD"
+
 journal_bytes() {
-  find "$JOURNAL" -type f -name '*.jsonl' -exec stat -c%s {} + 2>/dev/null \
+  find "$JOURNAL" "$GAP_JOURNAL" -type f -name '*.jsonl' -exec stat -c%s {} + 2>/dev/null \
     | awk '{s+=$1} END {print s+0}'
 }
 
@@ -87,13 +91,17 @@ last_bytes="$(journal_bytes)"
 # Event-append is idempotent (deterministic ids), so re-applying an
 # interrupted bundle completes it without duplicating effects.
 apply_bundle_file() {
-  if "$BIN/scheduler" -mode bundle -bundle "$1" -db-snapshot -db-sink \
+  if ! "$BIN/scheduler" -mode bundle -bundle "$1" -db-snapshot -db-sink \
       >> "$RESULTS/apply.log" 2>&1; then
-    return 0
+    echo "apply with snapshot failed; retrying first-observation mode"
+    "$BIN/scheduler" -mode bundle -bundle "$1" -db-sink \
+      >> "$RESULTS/apply.log" 2>&1 || return 1
   fi
-  echo "apply with snapshot failed; retrying first-observation mode"
-  "$BIN/scheduler" -mode bundle -bundle "$1" -db-sink \
-    >> "$RESULTS/apply.log" 2>&1
+  # A delta bundle is marked stored only now, so a failed write repeats it.
+  if [ -f "$1.emitted.json" ]; then
+    .venv/bin/python ops/run_backfill.py --mark-applied "$1.emitted.json" \
+      >> "$RESULTS/apply.log" 2>&1 || return 1
+  fi
 }
 
 while true; do
@@ -148,15 +156,30 @@ while true; do
   echo "run start shard=$SHARD at $(date -u +%FT%TZ)"
   listing_flag=""
   if [ "${BACKFILL_LISTING_ONLY:-0}" = "1" ] && [ -z "$floor_flag" ]; then listing_flag="--listing-only"; fi
+  # BACKFILL_GAPS=1: every other invocation reads missing numbers one by one,
+  # a bounded batch at a time. BACKFILL_GAP_SHARD_COUNT=1 lets one account
+  # cover every collection while the other is busy.
+  run_journal="$JOURNAL"; shard_count=2; max_probes=200000; gap_args=()
+  if [ "${BACKFILL_GAPS:-0}" = "1" ] && [ -z "$floor_flag" ]; then
+    if [ "$(cat "$RESULTS/gap-turn" 2>/dev/null)" = "1" ]; then
+      echo 0 > "$RESULTS/gap-turn"
+      mkdir -p "$GAP_JOURNAL"
+      run_journal="$GAP_JOURNAL"; listing_flag=""; gap_args=(--delta)
+      shard_count="${BACKFILL_GAP_SHARD_COUNT:-2}"
+      max_probes="${BACKFILL_MAX_PROBES:-3000}"
+    else
+      echo 1 > "$RESULTS/gap-turn"
+    fi
+  fi
   prio_args=()
   if [ -n "${BACKFILL_PRIORITY_COLLECTIONS:-}" ]; then
     prio_args=(--priority-collections "$BACKFILL_PRIORITY_COLLECTIONS")
   fi
   .venv/bin/python ops/run_backfill.py --live --session broker \
     --envelope-path "$ENVELOPE" --broker-url http://127.0.0.1:8091 \
-    --journal-dir "$JOURNAL" --shard-index "$SHARD" --shard-count 2 \
-    --max-collections 3 --max-pages 100000 --max-probes 200000 --new-only \
-    $listing_flag $floor_flag "${prio_args[@]}" \
+    --journal-dir "$run_journal" --shard-index "$SHARD" --shard-count "$shard_count" \
+    --max-collections 3 --max-pages 100000 --max-probes "$max_probes" --new-only \
+    $listing_flag $floor_flag "${gap_args[@]}" "${prio_args[@]}" \
     --park-file "$PARK" --results-dir "$RESULTS" --output "$bundle" \
     > "$RESULTS/last-run.json" 2> "$RESULTS/last-run.err" &
   child=$!
@@ -201,7 +224,7 @@ while true; do
   complete="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('complete', False))" "$RESULTS/last-run.json" 2>/dev/null || echo False)"
   campaign_complete="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1])).get('campaign_complete', False))" "$RESULTS/last-run.json" 2>/dev/null || echo False)"
   echo "run end shard=$SHARD rc=$rc complete=$complete campaign_complete=$campaign_complete apply_fail=$apply_fail"
-  if [ "$complete" = "True" ]; then
+  if [ "$complete" = "True" ] && [ "${#gap_args[@]}" -eq 0 ]; then
     echo "worker shard $SHARD COMPLETE"
     exit 0
   fi

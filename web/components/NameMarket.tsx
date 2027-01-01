@@ -5,8 +5,8 @@ import AddressLine from "@/components/AddressLine";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
 import { Icon } from "@/components/Icons";
-import { UnownedList } from "@/components/UnownedNames";
-import { getName, getNames, getUnownedUsernames, type NameDetail } from "@/lib/api";
+import { FragmentList, fragmentStatus } from "@/components/FragmentNames";
+import { getName, getNames, getUnownedUsernames, searchUsernames, type NameDetail } from "@/lib/api";
 import { LivePrice } from "./LivePrice";
 import { getDictionary } from "@/lib/i18n";
 import { formatDay, nameDisplay, type NameKind } from "@/lib/name-display";
@@ -14,6 +14,9 @@ import { friendlyAddress } from "@/lib/ton";
 
 type SearchParams = Record<string, string | string[] | undefined>;
 const STATES = ["for_sale", "owned", "auction", "available", "assigned"];
+// These username tabs are Fragment's own lists, not our NFT records.
+const FRAGMENT_TABS = ["auction", "for_sale", "sold"] as const;
+const SHOWN = 100;
 
 function cleanQuery(kind: NameKind, raw: string): string {
   if (kind === "username") return raw.trim().replace(/^@|^https?:\/\/t\.me\/|^t\.me\/|\.t\.me$/g, "").toLowerCase();
@@ -31,19 +34,27 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
   const base = kind === "username" ? "/usernames" : "/numbers";
   const q = typeof searchParams.q === "string" ? cleanQuery(kind, searchParams.q) : "";
   const unowned = kind === "username" && searchParams.state === "unowned";
-  const state = unowned ? "unowned" : typeof searchParams.state === "string" && STATES.includes(searchParams.state) ? searchParams.state : "";
+  const requested = typeof searchParams.state === "string" ? searchParams.state : "";
+  const fragmentTab = kind === "username" ? FRAGMENT_TABS.find((tab) => tab === requested) : undefined;
+  const state = unowned ? "unowned" : fragmentTab ?? (STATES.includes(requested) ? requested : "");
   const grid = searchParams.view === "grid";
   const cursor = typeof searchParams.cursor === "string" ? searchParams.cursor : undefined;
-  const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: t.auction, available: t.available, assigned: t.assigned };
+  const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: kind === "username" ? fragmentStatus.auction.label : t.auction, sold: fragmentStatus.sold.label, available: t.available, assigned: t.assigned };
 
-  const found = q && !unowned ? await getName(kind, q) : null;
+  const searchable = q.length >= 4;
+  const found = q && !unowned && !fragmentTab ? await getName(kind, q) : null;
   // Only the search box opens an exact match. A tab keeps the search and shows
   // the match in its own list, so the chosen category never changes by itself.
   if (found?.ok && searchParams.lookup === "1") redirect(`${base}/${encodeURIComponent(found.data.value)}`);
-  // A username with no NFT record may still have a status on Fragment.
-  const unrecorded = !state && kind === "username" && q.length >= 4 && found?.ok === false && found.status === 404;
-  const search = (unowned && q.length >= 4) || unrecorded ? await getUnownedUsernames(q) : null;
-  const list = unowned || unrecorded ? null
+  // Fragment knows every state of a username: it answers its own tabs, and a
+  // search under All.
+  const everyState = kind === "username" && !state && searchable;
+  const market = fragmentTab && (!q || searchable) ? await searchUsernames(q, fragmentTab)
+    : everyState ? await searchUsernames(q) : null;
+  // If Fragment cannot be read, an NFT record of ours still answers the search.
+  const fromFragment = !!fragmentTab || (everyState && (!!market?.ok || !found?.ok));
+  const search = unowned && searchable ? await getUnownedUsernames(q) : null;
+  const list = unowned || fromFragment ? null
     : !found ? await getNames(kind, { state: state || undefined, limit: 48, cursor })
     : found.ok ? { ok: true as const, data: { names: !state || found.data.state === state ? [found.data] : [], next_cursor: null } }
     : found.status === 404 ? { ok: true as const, data: { names: [], next_cursor: null } }
@@ -51,6 +62,8 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
   const empty = !found ? t.noNames
     : found.ok ? `${nameDisplay(kind, q)} is not under “${states[state]}”.`
     : `${nameDisplay(kind, q)}: ${t.nameNotFound}`;
+  const failed = (status: number) => status === 429 ? "Username search is busy. Try again shortly."
+    : status === 400 ? "Usernames have 4 to 32 letters, digits or underscores." : t.unavailable;
 
   function href(next: { state?: string; view?: string; cursor?: string }) {
     const params = new URLSearchParams();
@@ -58,7 +71,9 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
     for (const [key, value] of Object.entries(merged)) if (value) params.set(key, value);
     return params.size ? `${base}?${params}` : base;
   }
-  const tabs = [["", t.all], ["for_sale", t.forSale], ["owned", t.owned], ...(kind === "username" ? [["unowned", "Not owned"]] : [])];
+  const tabs = kind === "username"
+    ? [["", t.all], ["auction", states.auction], ["for_sale", t.forSale], ["sold", states.sold], ["owned", t.owned], ["unowned", "Not owned"]]
+    : [["", t.all], ["for_sale", t.forSale], ["owned", t.owned]];
 
   return (
     <div className="market">
@@ -92,19 +107,27 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         </nav>
       </div>
 
-      {!list ? (
+      {fromFragment ? (
+        !market ? <p className="card">Type at least 4 letters.</p>
+          : !market.ok ? <p className="card">{failed(market.status)}</p>
+          : !market.data.results.length ? <p className="card">{q
+            ? `Fragment shows no ${fragmentTab ? `“${states[fragmentTab]}” ` : ""}name for “${q}”.`
+            : `Fragment lists nothing under “${states[state]}” right now.`}</p>
+          : <>
+              <p className="hint mb-3" role="status">{`${market.data.results.length > SHOWN ? `First ${SHOWN} of ${market.data.results.length}` : market.data.results.length} ${q ? `for “${q}”, ` : ""}as read from Fragment`}</p>
+              <FragmentList names={market.data.results.slice(0, SHOWN)} grid={grid} />
+            </>
+      ) : !list ? (
         !search ? (
           <div className="card unowned-intro">
             <p>{q ? "Type at least 4 letters." : "Search a name to see it and similar names that nobody holds as an NFT: available, taken or unavailable."}</p>
             {!q && <p className="unowned-examples">Try {["otabek", "crypto", "durov"].map((name) => <Link key={name} className="chip" prefetch={false} href={href({ state: "unowned" }) + `&q=${name}`}>{name}</Link>)}</p>}
           </div>
-        ) : !search.ok ? <p className="card">{search.status === 429 ? "Username search is busy. Try again shortly." : t.unavailable}</p>
-          : !search.data.results.length ? <p className="card">{unrecorded
-            ? `No record of @${q} here, and Fragment shows no unowned name like it.`
-            : `Every name Fragment shows for “${q}” is already an NFT.`}</p>
+        ) : !search.ok ? <p className="card">{failed(search.status)}</p>
+          : !search.data.results.length ? <p className="card">{`Every name Fragment shows for “${q}” is already an NFT.`}</p>
           : <>
-              <p className="hint mb-3" role="status">{`${unrecorded ? `No NFT record of @${q} here. ` : ""}${search.data.results.length} not owned for “${q}”, as read from Fragment`}</p>
-              <UnownedList names={search.data.results} grid={grid} />
+              <p className="hint mb-3" role="status">{`${search.data.results.length} not owned for “${q}”, as read from Fragment`}</p>
+              <FragmentList names={search.data.results.map(({ username, status, minimum_bid }) => ({ username, status, price: minimum_bid }))} grid={grid} />
             </>
       ) : !list.ok ? <p className="card">{t.unavailable}</p>
         : !list.data.names.length ? <p className="card">{empty}</p>

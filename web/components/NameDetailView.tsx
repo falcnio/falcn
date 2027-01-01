@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import AddressLine from "@/components/AddressLine";
 import CopyButton from "@/components/CopyButton";
 import { RememberedLink } from "@/components/ListMemory";
@@ -23,7 +23,7 @@ function AddressGroups({ address }: { address: string }) {
   );
 }
 
-export default function NameDetailView({ item }: { item: NameDetail }) {
+export default function NameDetailView({ item, fragment }: { item: NameDetail; fragment?: ReactNode }) {
   const t = getDictionary("en");
   const kind = item.kind;
   const value = encodeURIComponent(item.value);
@@ -62,6 +62,7 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
           </section>
         ) : <NumberArt value={item.value} label={label} />}
         <div className="name-panels">
+          {fragment}
           {item.price && (
             <section className="name-panel">
               <h2>Sale price</h2>

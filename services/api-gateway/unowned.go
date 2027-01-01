@@ -16,10 +16,11 @@ import (
 	"github.com/falcnio/falcn/libs/money"
 )
 
-// Usernames that are not NFTs have no on-chain record, and no official API
-// lists them. Fragment's public search page shows them for a typed name, so
-// the gateway reads that one page on demand: one request per search, never a
-// crawl, no private interface or token, cached and limited. Nothing is stored.
+// Fragment has no official API, and a username that is not an NFT has no
+// on-chain record. Its public pages show every state of a name, so the gateway
+// reads one page on demand: one request per search or per market list, the
+// first page only, never a crawl, no private interface or token, cached and
+// limited. Nothing is stored.
 
 // UnownedName is a searched username nobody holds as an NFT.
 type UnownedName struct {
@@ -35,9 +36,30 @@ type UnownedResult struct {
 	ObservedAt time.Time     `json:"observed_at"`
 }
 
+// MarketName is a username as Fragment shows it, in any state.
+type MarketName struct {
+	Username string `json:"username"`
+	Status   string `json:"status"` // available, auction, for_sale, sold, taken or unavailable
+	// The minimum bid of an available or auctioned name, the asking price of
+	// one for sale, or what a sold one went for.
+	Price  *money.Amount `json:"price,omitempty"`
+	EndsAt *time.Time    `json:"ends_at,omitempty"`
+	SoldAt *time.Time    `json:"sold_at,omitempty"`
+	Resale bool          `json:"resale,omitempty"`
+}
+
+type MarketResult struct {
+	Query      string       `json:"query"`
+	Results    []MarketName `json:"results"`
+	Source     string       `json:"source"`
+	ObservedAt time.Time    `json:"observed_at"`
+}
+
 const (
 	fragmentPerMinute = 20
 	fragmentCacheTTL  = 10 * time.Minute
+	// Bids and sales move, so market states are read again much sooner.
+	fragmentMarketTTL = time.Minute
 	fragmentCacheSize = 500
 	fragmentPageLimit = 2 << 20
 )
@@ -47,7 +69,7 @@ type FragmentSearch struct {
 	client *http.Client
 
 	mu      sync.Mutex
-	cache   map[string]UnownedResult
+	cache   map[string]MarketResult
 	fetches []time.Time
 }
 
@@ -61,9 +83,21 @@ func NewFragmentSearch() *FragmentSearch {
 
 var errLookupBusy = errors.New("lookup limit reached")
 
+// search keeps the names that are not NFTs.
 func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time) (UnownedResult, error) {
+	page, err := f.read(ctx, query, "", fragmentCacheTTL, now)
+	if err != nil {
+		return UnownedResult{}, err
+	}
+	return UnownedResult{Query: query, Results: unownedNames(page.Results), Source: page.Source, ObservedAt: page.ObservedAt}, nil
+}
+
+// read returns one Fragment page: a search for query, or a market list when
+// query is empty. filter is Fragment's own: "", auction, sale or sold.
+func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl time.Duration, now time.Time) (MarketResult, error) {
+	key := query + "\x00" + filter
 	f.mu.Lock()
-	if cached, ok := f.cache[query]; ok && now.Sub(cached.ObservedAt) < fragmentCacheTTL {
+	if cached, ok := f.cache[key]; ok && now.Sub(cached.ObservedAt) < ttl {
 		f.mu.Unlock()
 		return cached, nil
 	}
@@ -76,39 +110,53 @@ func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time
 	f.fetches = recent
 	if len(f.fetches) >= fragmentPerMinute {
 		f.mu.Unlock()
-		return UnownedResult{}, errLookupBusy
+		return MarketResult{}, errLookupBusy
 	}
 	f.fetches = append(f.fetches, now)
 	f.mu.Unlock()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.base+"?"+url.Values{"query": {query}}.Encode(), nil)
+	values := url.Values{}
+	marker := "Search Results"
+	if query != "" {
+		values.Set("query", query)
+	} else {
+		marker = ">Username</th>"
+		// Auctions ending soonest and the latest sales come first.
+		if filter == "auction" || filter == "sold" {
+			values.Set("sort", "ending")
+		}
+	}
+	if filter != "" {
+		values.Set("filter", filter)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.base+"?"+values.Encode(), nil)
 	if err != nil {
-		return UnownedResult{}, err
+		return MarketResult{}, err
 	}
 	req.Header.Set("User-Agent", "Falcn/1.0")
 	response, err := f.client.Do(req)
 	if err != nil {
-		return UnownedResult{}, err
+		return MarketResult{}, err
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return UnownedResult{}, errors.New("search page unavailable")
+		return MarketResult{}, errors.New("search page unavailable")
 	}
 	page, err := io.ReadAll(io.LimitReader(response.Body, fragmentPageLimit))
 	if err != nil {
-		return UnownedResult{}, err
+		return MarketResult{}, err
 	}
-	names, err := parseFragmentSearch(string(page))
+	names, err := parseFragmentRows(string(page), marker)
 	if err != nil {
-		return UnownedResult{}, err
+		return MarketResult{}, err
 	}
-	result := UnownedResult{Query: query, Results: names, Source: "fragment.com", ObservedAt: now.UTC()}
+	result := MarketResult{Query: query, Results: names, Source: "fragment.com", ObservedAt: now.UTC()}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.cache == nil || len(f.cache) >= fragmentCacheSize {
-		f.cache = map[string]UnownedResult{}
+		f.cache = map[string]MarketResult{}
 	}
-	f.cache[query] = result
+	f.cache[key] = result
 	return result, nil
 }
 
@@ -116,47 +164,91 @@ var (
 	fragmentRow    = regexp.MustCompile(`(?s)<tr class="tm-row-selectable[^"]*"[^>]*>(.*?)</tr>`)
 	fragmentName   = regexp.MustCompile(`table-cell-value tm-value">@([A-Za-z0-9_]{1,32})<`)
 	fragmentStatus = regexp.MustCompile(`tm-value tm-status-[a-z]+">([^<]{1,40})<`)
-	fragmentBid    = regexp.MustCompile(`icon-ton">([0-9][0-9,]{0,20})<`)
+	fragmentPrice  = regexp.MustCompile(`icon-ton">([0-9][0-9,]{0,20}(?:\.[0-9]{1,9})?)<`)
+	fragmentTime   = regexp.MustCompile(`<time datetime="([^"]{1,40})"`)
+	fragmentResale = regexp.MustCompile(`table-cell-status-thin[^"]*">\s*Resale\s*<`)
 )
 
-// parseFragmentSearch keeps the rows that are not NFTs. A page without its
-// results heading, or with rows none of which can be read, is an error: a
-// changed layout must never read as "nothing found".
-func parseFragmentSearch(page string) ([]UnownedName, error) {
-	if !strings.Contains(page, "Search Results") {
+var fragmentStates = map[string]string{
+	"available": "available", "on auction": "auction", "for sale": "for_sale",
+	"sold": "sold", "taken": "taken", "unavailable": "unavailable",
+}
+
+// parseFragmentRows reads every name on a page. A page without its expected
+// marker, or with rows none of which can be read, is an error: a changed layout
+// must never read as "nothing found".
+func parseFragmentRows(page, marker string) ([]MarketName, error) {
+	if !strings.Contains(page, marker) {
 		return nil, errors.New("unrecognised search page")
 	}
-	names := []UnownedName{}
-	rows, read := fragmentRow.FindAllStringSubmatch(page, 400), 0
-	for _, row := range rows {
-		name := fragmentName.FindStringSubmatch(row[1])
-		status := fragmentStatus.FindStringSubmatch(row[1])
-		if name == nil || status == nil {
+	// The auction table has no status column: every name in it is on auction.
+	auctions := strings.Contains(page, ">Auction ends in</th>")
+	names, rows := []MarketName{}, 0
+	for _, row := range fragmentRow.FindAllStringSubmatch(page, 600) {
+		// The scroll footer is on every page, however few the names.
+		if strings.Contains(row[1], "js-load-more") {
 			continue
 		}
-		read++
-		entry := UnownedName{Username: strings.ToLower(name[1])}
-		switch strings.ToLower(strings.TrimSpace(html.UnescapeString(status[1]))) {
-		case "available":
-			entry.Status = "available"
-			if bid := fragmentBid.FindStringSubmatch(row[1]); bid != nil {
-				if amount, err := money.FromMinor("GRAM", strings.ReplaceAll(bid[1], ",", "")+"000000000"); err == nil {
-					entry.MinimumBid = &amount
+		rows++
+		name := fragmentName.FindStringSubmatch(row[1])
+		if name == nil {
+			continue
+		}
+		entry := MarketName{Username: strings.ToLower(name[1])}
+		if status := fragmentStatus.FindStringSubmatch(row[1]); status != nil {
+			entry.Status = fragmentStates[strings.ToLower(strings.TrimSpace(html.UnescapeString(status[1])))]
+		} else if auctions {
+			entry.Status = "auction"
+		}
+		if entry.Status == "" {
+			continue
+		}
+		if price := fragmentPrice.FindStringSubmatch(row[1]); price != nil {
+			if amount, err := money.Parse("GRAM", strings.ReplaceAll(price[1], ",", "")); err == nil {
+				entry.Price = &amount
+			}
+		}
+		if found := fragmentTime.FindStringSubmatch(row[1]); found != nil {
+			if at, err := time.Parse(time.RFC3339, found[1]); err == nil {
+				at = at.UTC()
+				switch entry.Status {
+				case "auction", "for_sale":
+					entry.EndsAt = &at
+				case "sold":
+					entry.SoldAt = &at
 				}
 			}
-		case "taken":
-			entry.Status = "taken"
-		case "unavailable":
-			entry.Status = "unavailable"
-		default:
-			continue // on auction, for sale or sold: an NFT
 		}
+		entry.Resale = fragmentResale.MatchString(row[1])
 		names = append(names, entry)
 	}
-	if len(rows) > 0 && read == 0 {
+	if rows > 0 && len(names) == 0 {
 		return nil, errors.New("unrecognised search results")
 	}
 	return names, nil
+}
+
+// unownedNames keeps the names nobody holds as an NFT. The others are on
+// auction, for sale or sold.
+func unownedNames(all []MarketName) []UnownedName {
+	names := []UnownedName{}
+	for _, name := range all {
+		switch name.Status {
+		case "available":
+			names = append(names, UnownedName{Username: name.Username, Status: name.Status, MinimumBid: name.Price})
+		case "taken", "unavailable":
+			names = append(names, UnownedName{Username: name.Username, Status: name.Status})
+		}
+	}
+	return names
+}
+
+func parseFragmentSearch(page string) ([]UnownedName, error) {
+	names, err := parseFragmentRows(page, "Search Results")
+	if err != nil {
+		return nil, err
+	}
+	return unownedNames(names), nil
 }
 
 func (s *Server) unownedUsernames(w http.ResponseWriter, r *http.Request) {
@@ -165,19 +257,74 @@ func (s *Server) unownedUsernames(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 400, "VALIDATION_FAILED", "Search needs a username of 4 to 32 letters, digits or underscores.")
 		return
 	}
-	if s.options.Fragment == nil || len(s.keyDigests) == 0 {
-		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Username search is unavailable.")
+	if !s.fragmentReady(w) {
 		return
 	}
 	result, err := s.options.Fragment.search(r.Context(), query, time.Now())
+	if err != nil {
+		s.fragmentProblem(w, err)
+		return
+	}
+	s.json(w, 200, result)
+}
+
+// marketUsernames answers a search with names in every state, or, without one,
+// lists the names on auction, for sale or sold.
+func (s *Server) marketUsernames(w http.ResponseWriter, r *http.Request) {
+	status := r.URL.Query().Get("status")
+	filter := map[string]string{"auction": "auction", "for_sale": "sale", "sold": "sold"}[status]
+	switch status {
+	case "", "available", "auction", "for_sale", "sold", "taken", "unavailable":
+	default:
+		s.problem(w, 400, "VALIDATION_FAILED", "Unknown status.")
+		return
+	}
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	if query != "" {
+		normalized, err := ids.Username(query)
+		if err != nil || len(normalized) < 4 {
+			s.problem(w, 400, "VALIDATION_FAILED", "Search needs a username of 4 to 32 letters, digits or underscores.")
+			return
+		}
+		query = normalized
+	} else if filter == "" {
+		s.problem(w, 400, "VALIDATION_FAILED", "Give q, or a status of auction, for_sale or sold.")
+		return
+	}
+	if !s.fragmentReady(w) {
+		return
+	}
+	result, err := s.options.Fragment.read(r.Context(), query, filter, fragmentMarketTTL, time.Now())
+	if err != nil {
+		s.fragmentProblem(w, err)
+		return
+	}
+	if status != "" {
+		// The cached page is shared: filter into a new slice.
+		matches := []MarketName{}
+		for _, name := range result.Results {
+			if name.Status == status {
+				matches = append(matches, name)
+			}
+		}
+		result.Results = matches
+	}
+	s.json(w, 200, result)
+}
+
+func (s *Server) fragmentReady(w http.ResponseWriter) bool {
+	if s.options.Fragment == nil || len(s.keyDigests) == 0 {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Username search is unavailable.")
+		return false
+	}
+	return true
+}
+
+func (s *Server) fragmentProblem(w http.ResponseWriter, err error) {
 	if errors.Is(err, errLookupBusy) {
 		w.Header().Set("Retry-After", "30")
 		s.problem(w, 429, "RATE_LIMITED", "Username search is busy.")
 		return
 	}
-	if err != nil {
-		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Could not read this search.")
-		return
-	}
-	s.json(w, 200, result)
+	s.problem(w, 503, "SOURCE_UNAVAILABLE", "Could not read this search.")
 }

@@ -231,6 +231,17 @@ const fixture = createServer(async (req, res) => {
   const fixtureName = (kind, value) => ({ kind, value, state: "for_sale", nft_address: null, owner_wallet: "EQfixturewallet", price: { currency: "GRAM", amount: "100" }, auction_ends_at: null, seq: 1, updated_at: at });
   if (url.pathname === "/v1/usernames") return send({ names: [fixtureName("username", "fixtureuser")], next_cursor: null });
   if (url.pathname === "/v1/usernames/fixtureuser/purchase") return send({ kind: "username", value: "fixtureuser", purchased_at: "2026-01-18T00:00:00Z", price: { currency: "GRAM", amount: "10.000000000" }, fiat: { currency: "USD", amount: "7.040000" }, observed_at: at });
+  if (url.pathname === "/v1/usernames:search") {
+    const gram = (amount) => ({ currency: "GRAM", amount });
+    const status = url.searchParams.get("status");
+    const names = [
+      { username: "voidx0", status: "auction", price: gram("11.000000000"), ends_at: "2027-01-07T15:47:32Z" },
+      { username: "fixtureuser", status: "for_sale", price: gram("4000.000000000"), ends_at: "2027-01-02T10:08:54Z" },
+      { username: "soldsample", status: "sold", price: gram("7.010473778"), sold_at: "2023-02-18T01:20:15Z" },
+      { username: "freesample", status: "available", price: gram("228.000000000") },
+    ];
+    return send({ query: url.searchParams.get("q") ?? "", source: "fragment.com", observed_at: at, results: status ? names.filter((name) => name.status === status) : names });
+  }
   if (url.pathname === "/v1/usernames:unowned") return send({ query: url.searchParams.get("q"), source: "fragment.com", observed_at: at, results: [
     { username: url.searchParams.get("q"), status: "available", minimum_bid: { currency: "GRAM", amount: "228.000000000" } },
     { username: "heldsample", status: "taken" }, { username: "lockedsample", status: "unavailable" },
@@ -445,15 +456,23 @@ try {
   const unowned = await (await authenticatedFetch(`${base}/usernames?state=unowned&q=freesample`)).text();
   assert(unowned.includes("@freesample") && unowned.includes("228 GRAM") && unowned.includes("Taken") && unowned.includes("Unavailable"), "not owned search");
   const unrecorded = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=voidx0`)).text();
-  assert(unrecorded.includes("No NFT record of @voidx0 here") && /aria-current="true"[^>]*>All</.test(unrecorded) && unrecorded.includes('value="voidx0"'), "a search stays on its tab and keeps its text");
-  assert(unrecorded.includes("q=voidx0&amp;state=unowned") && unrecorded.includes("q=voidx0&amp;state=for_sale"), "tabs keep the search");
+  assert(unrecorded.includes("On auction") && unrecorded.includes("@voidx0") && /aria-current="true"[^>]*>All</.test(unrecorded) && unrecorded.includes('value="voidx0"'), "a search shows Fragment's state and stays on its tab");
+  assert(["auction", "sold", "unowned"].every((state) => unrecorded.includes(`q=voidx0&amp;state=${state}`)), "tabs keep the search");
+  const auctions = await (await authenticatedFetch(`${base}/usernames?state=auction`)).text();
+  assert(auctions.includes("@voidx0") && !auctions.includes("@soldsample"), "auction list");
+  const sold = await (await authenticatedFetch(`${base}/usernames?state=sold`)).text();
+  assert(sold.includes("@soldsample") && sold.includes("7.010473778 GRAM"), "sold list keeps the exact price");
+  const lot = await (await authenticatedFetch(`${base}/usernames/voidx0`)).text();
+  assert(lot.includes("Auction ends"), "an auctioned name we hold no record of has a page");
+  const indexed = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
+  assert(indexed.includes("On Fragment now"), "an NFT page shows what Fragment says");
   // The page streams behind a loading state, so its redirect travels in the body.
   const opened = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=fixtureuser`)).text();
   assert(opened.includes("NEXT_REDIRECT;replace;/usernames/fixtureuser"), "the search box opens an exact match");
   const kept = await (await authenticatedFetch(`${base}/usernames?q=fixtureuser`)).text();
   assert(kept.includes("Results for @fixtureuser"), "a tab lists an exact match in place");
   const unownedDetail = await (await authenticatedFetch(`${base}/usernames/freesample`)).text();
-  assert(unownedDetail.includes("this name is not an NFT") && unownedDetail.includes("228 GRAM"), "not owned detail");
+  assert(unownedDetail.includes("Can be auctioned on Fragment") && unownedDetail.includes("228 GRAM"), "not owned detail");
   assert(usernameDetail.includes("Bought for") && usernameDetail.includes("10 GRAM") && usernameDetail.includes("$7.04") && usernameDetail.includes("18 Jan 2026"), "purchase rows");
   const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");

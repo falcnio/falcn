@@ -819,6 +819,24 @@
         }
       }
     },
+    "/v1/usernames:search": {
+      "get": {
+        "operationId": "searchUsernames",
+        "summary": "Usernames in every state: a search by name, or the names on auction, for sale or sold.",
+        "description": "Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, limited with the unowned search to 20 reads a minute and not stored. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.",
+        "parameters": [
+          {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "minLength": 4, "maxLength": 33}},
+          {"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]}}
+        ],
+        "responses": {
+          "200": {"description": "Names with their state.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UsernameSearch"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/usernames:unowned": {
       "get": {
         "operationId": "searchUnownedUsernames",
@@ -1789,6 +1807,24 @@
           "observed_at": {"type": "string", "format": "date-time"}
         },
         "required": ["kind", "value", "purchased_at", "price", "observed_at"]
+      },
+      "UsernameSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {"type": "string", "description": "Empty for a list."},
+          "source": {"type": "string"},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "results": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
+            "username": {"type": "string"},
+            "status": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]},
+            "price": {"$ref": "#/components/schemas/Money", "description": "Minimum bid when available or on auction, asking price when for sale, sale price when sold."},
+            "ends_at": {"type": "string", "format": "date-time", "description": "When an auction or sale offer ends."},
+            "sold_at": {"type": "string", "format": "date-time"},
+            "resale": {"type": "boolean", "description": "An auction by an owner, not a first sale."}
+          }, "required": ["username", "status"]}}
+        },
+        "required": ["query", "results", "source", "observed_at"]
       },
       "UnownedUsernames": {
         "type": "object",

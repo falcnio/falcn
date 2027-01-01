@@ -304,6 +304,24 @@ export const groups: Group[] = [
         summary: "Date and price, from Telegram.",
       },
       {
+        method: "GET", path: "/v1/usernames:search", access: "key", title: "Auctions, sales and any name's state",
+        summary: "Search a name, or list what is on auction, for sale or sold.",
+        params: [["q", "4–32 letters, numbers or _. Leave it out to list."], ["status", "available, auction, for_sale, sold, taken or unavailable. A list needs auction, for_sale or sold."]],
+        returns: [["results[].username", "The name."], ["results[].status", "Its state on Fragment."], ["results[].price", "Minimum bid, asking price or sale price."], ["results[].ends_at", "When an auction or sale offer ends."], ["results[].sold_at", "When it sold."], ["source", "fragment.com."]],
+        notes: ["A list holds Fragment's first page only, at most 500 names.", "20 reads a minute. Saved for 1 minute."],
+        response: `{
+  "query": "voidx0",
+  "results": [{
+    "username": "voidx0",
+    "status": "auction",
+    "price": { "currency": "GRAM", "amount": "11.000000000" },
+    "ends_at": "2027-01-07T15:47:32Z"
+  }],
+  "source": "fragment.com",
+  "observed_at": "2027-01-01T05:30:00Z"
+}`,
+      },
+      {
         method: "GET", path: "/v1/usernames:unowned", access: "key", title: "Is a username free?",
         summary: "For a name you type: it and similar names that are not NFTs.",
         params: [["q", "Required. 4–32 letters, numbers or _."]],

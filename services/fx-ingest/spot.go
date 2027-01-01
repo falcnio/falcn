@@ -46,9 +46,35 @@ func NewSpotSource(cfg HTTPFeedConfig) (*SpotSource, error) {
 	return &SpotSource{binance: spotEndpoint{feed: binance}, kraken: spotEndpoint{feed: kraken}}, nil
 }
 
-func (e *spotEndpoint) fetch(ctx context.Context) ([]byte, error) {
+// Use the older of the HTTP Date and the cache age estimate. Never stamp
+// a cached response with the request time or count its age twice.
+func observedAt(header http.Header, now time.Time) (time.Time, error) {
+	date, err := http.ParseTime(header.Get("Date"))
+	if err != nil || date.After(now.Add(2*time.Second)) {
+		return time.Time{}, ErrFeedInvalid
+	}
+	at := now.UTC()
+	if raw := header.Get("Age"); raw != "" {
+		age, err := strconv.ParseUint(raw, 10, 32)
+		if err != nil || age > 1 {
+			return time.Time{}, ErrFeedInvalid
+		}
+		if age > 0 {
+			at = at.Truncate(time.Second).Add(-time.Duration(age) * time.Second)
+		}
+	}
+	if date.Before(at) {
+		at = date
+	}
+	if now.Sub(at) > 2*time.Second {
+		return time.Time{}, ErrFeedInvalid
+	}
+	return at, nil
+}
+
+func (e *spotEndpoint) fetch(ctx context.Context) ([]byte, time.Time, error) {
 	if time.Now().Before(e.retryAt) {
-		return nil, ErrFeedStatus
+		return nil, time.Time{}, ErrFeedStatus
 	}
 	body, header, err := e.feed.read(ctx)
 	now := time.Now()
@@ -61,17 +87,10 @@ func (e *spotEndpoint) fetch(ctx context.Context) ([]byte, error) {
 				e.retryAt = until
 			}
 		}
-		return nil, err
+		return nil, time.Time{}, err
 	}
-	// REST snapshots lack trade timestamps. Reject cached or delayed responses.
-	date, err := http.ParseTime(header.Get("Date"))
-	if err != nil || now.Sub(date) > 5*time.Second || date.Sub(now) > 2*time.Second {
-		return nil, ErrFeedInvalid
-	}
-	if age := header.Get("Age"); age != "" && age != "0" {
-		return nil, ErrFeedInvalid
-	}
-	return body, nil
+	at, err := observedAt(header, now)
+	return body, at, err
 }
 
 var decimalQuote = regexp.MustCompile(`^[0-9]{1,12}(\.[0-9]{1,18})?$`)
@@ -115,18 +134,20 @@ func binanceMidpoint(data []byte) *big.Rat {
 // Fetch records a bounded observation, not a trade time. Kraken supplies both
 // USD books together. An absent cross never promotes a lone GRAM quote.
 func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
-	start := time.Now()
-	binance := make(chan *big.Rat, 1)
+	type observation struct {
+		value *big.Rat
+		at    time.Time
+	}
+	binance := make(chan observation, 1)
 	go func() {
-		data, err := s.binance.fetch(ctx)
+		data, at, err := s.binance.fetch(ctx)
 		if err != nil {
-			binance <- nil
+			binance <- observation{}
 			return
 		}
-		binance <- binanceMidpoint(data)
+		binance <- observation{binanceMidpoint(data), at}
 	}()
-	data, err := s.kraken.fetch(ctx)
-	krakenAt := time.Now()
+	data, krakenAt, err := s.kraken.fetch(ctx)
 	cross := <-binance
 	if err != nil {
 		return nil, err
@@ -148,15 +169,21 @@ func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
 	}
 	ticks := []Tick{usd}
 	direct := response.Books["TONUSD"].midpoint()
-	if cross == nil || direct == nil || time.Since(start) > 2*time.Second {
+	// The older leg bounds the cross. A repeated timestamp is deduplicated
+	// by the existing (currency, observed_at) key in fx_ticks.
+	gramAt := krakenAt
+	if cross.at.Before(gramAt) {
+		gramAt = cross.at
+	}
+	if cross.value == nil || direct == nil || time.Since(gramAt) > 2*time.Second {
 		return ticks, nil
 	}
 	// Round once, after multiplying. Both GRAM paths use the same Kraken book.
 	for _, quote := range []struct {
 		value  *big.Rat
 		source string
-	}{{direct, krakenGram}, {new(big.Rat).Mul(cross, usdt), crossGram}} {
-		tick, err := money.NewFxRate("GRAM", money.MicroDollars(quote.value), krakenAt, quote.source)
+	}{{direct, krakenGram}, {new(big.Rat).Mul(cross.value, usdt), crossGram}} {
+		tick, err := money.NewFxRate("GRAM", money.MicroDollars(quote.value), gramAt, quote.source)
 		if err != nil {
 			return ticks, nil
 		}

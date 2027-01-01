@@ -3229,3 +3229,18 @@ stored) and with TonAPI.
   contract suite (312 tests OK, 1 POSIX-only skip on Windows). Linux race
   testing runs in GitHub Actions CI; live production deployment is not part of
   this change.
+
+## FX deployment and cache age — 2027-01-01
+
+- PR #70 deployed as `7c5f7c7` in GitHub run 53014260764. The checksummed
+  migration was skipped on replay. The gateway and web switched and the
+  spot worker started. The authenticated FX endpoint returned 200 with
+  GRAM and USDT. The Status page showed both and timestamps advanced.
+- Reread §§6.7, 6.11 and 13.1. On 2027-01-01, 25 of 50 worker cycles
+  reported `feed_invalid`, alternating with successful writes. Server probes
+  observed Kraken cache hits with HTTP Age 0 and 1. The worker now accepts
+  one-second cache hits, using the earlier of HTTP Date and the age-adjusted
+  receipt time. The GRAM cross uses the older leg. Responses over two seconds
+  old are rejected, and duplicate timestamps retain the first stored quote.
+  These times describe HTTP observations, not trades. The two-second target
+  remains unverified.

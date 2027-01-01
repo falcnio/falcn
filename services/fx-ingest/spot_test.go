@@ -59,7 +59,27 @@ func TestSpotQuotes(t *testing.T) {
 	}
 }
 
-func TestSpotRejectsCachedAndHonorsRetryAfter(t *testing.T) {
+func TestSpotCacheAge(t *testing.T) {
+	now := aggT0.Add(500 * time.Millisecond)
+	header := http.Header{"Date": {aggT0.Format(http.TimeFormat)}, "Age": {"1"}}
+	at, err := observedAt(header, now)
+	if err != nil || !at.Equal(aggT0.Add(-time.Second)) {
+		t.Fatalf("age one: %v %v", at, err)
+	}
+	header.Set("Date", aggT0.Add(-time.Second).Format(http.TimeFormat))
+	at, err = observedAt(header, now)
+	if err != nil || !at.Equal(aggT0.Add(-time.Second)) {
+		t.Fatalf("old Date and age one: %v %v", at, err)
+	}
+	for _, age := range []string{"2", "-1", "bad"} {
+		header.Set("Age", age)
+		if _, err := observedAt(header, now); err != ErrFeedInvalid {
+			t.Fatalf("age %s: %v", age, err)
+		}
+	}
+}
+
+func TestSpotRejectsDelayedAndHonorsRetryAfter(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/old" {
 			w.Header().Set("Date", time.Now().Add(-time.Minute).UTC().Format(http.TimeFormat))
@@ -74,11 +94,11 @@ func TestSpotRejectsCachedAndHonorsRetryAfter(t *testing.T) {
 		t.Fatal(err)
 	}
 	endpoint := spotEndpoint{feed: feed}
-	if _, err := endpoint.fetch(t.Context()); err != ErrFeedInvalid {
+	if _, _, err := endpoint.fetch(t.Context()); err != ErrFeedInvalid {
 		t.Fatalf("cached quote: %v", err)
 	}
 	feed.url = server.URL
-	_, err = endpoint.fetch(t.Context())
+	_, _, err = endpoint.fetch(t.Context())
 	if err == nil || time.Until(endpoint.retryAt) < 119*time.Second {
 		t.Fatal("missing backoff")
 	}

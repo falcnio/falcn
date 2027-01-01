@@ -3294,3 +3294,23 @@ stored) and with TonAPI.
 - Verified locally on Windows: `npm --prefix web run typecheck`, `build`,
   `smoke` (new checks for these cases) and a synthetic-preview click-through.
   Go checks were not run (web-only change); not deployed.
+
+## Usernames in every Fragment state — 2027-01-01
+
+- Reread §§3.1 and 6.6. An auctioned name such as `voidx0` was dropped:
+  `:unowned` keeps only names that are not NFTs. New
+  `GET /v1/usernames:search?q=&status=` returns available, auction, for sale,
+  sold, taken and unavailable names with price and end or sale time. Without
+  `q` it lists auction, for sale or sold. `:unowned` keeps its contract and now
+  reads decimal TON prices.
+- Each read is one public Fragment page on demand, first page only (at most 500
+  names), cached one minute, sharing the 20-a-minute limit. This extends the
+  2026-12-31 search-only reads to the three market lists; no paging or crawl.
+- Web: All, On auction, For sale, Sold, Owned and Not owned tabs. For sale is
+  now Fragment's list, not our NFT records. Username pages show Fragment's
+  current state, including names with no record here. Lists show 100 rows.
+- Verified on Windows: `go vet`, `go test ./...`, HTTP contract suite (313,
+  1 skipped), web typecheck, build and smoke, a synthetic-preview check at
+  desktop and 375px, and a temporary test reading real fragment.com through
+  the route, with responses matching the contract. Linux race test not run.
+  Not deployed; needs both gateway and web.

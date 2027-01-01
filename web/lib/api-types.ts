@@ -645,6 +645,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/usernames:search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Usernames in every state: a search by name, or the names on auction, for sale or sold.
+         * @description Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, limited with the unowned search to 20 reads a minute and not stored. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.
+         */
+        get: operations["searchUsernames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/usernames:unowned": {
         parameters: {
             query?: never;
@@ -1138,6 +1158,29 @@ export interface components {
             fiat?: components["schemas"]["Money"];
             /** Format: date-time */
             observed_at: string;
+        };
+        UsernameSearch: {
+            /** @description Empty for a list. */
+            query: string;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            results: {
+                username: string;
+                /** @enum {string} */
+                status: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+                /** @description Minimum bid when available or on auction, asking price when for sale, sale price when sold. */
+                price?: components["schemas"]["Money"];
+                /**
+                 * Format: date-time
+                 * @description When an auction or sale offer ends.
+                 */
+                ends_at?: string;
+                /** Format: date-time */
+                sold_at?: string;
+                /** @description An auction by an owner, not a first sale. */
+                resale?: boolean;
+            }[];
         };
         UnownedUsernames: {
             query: string;
@@ -2485,6 +2528,65 @@ export interface operations {
             };
             /** @description RFC 9457 problem. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchUsernames: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names with their state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsernameSearch"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

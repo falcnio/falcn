@@ -118,6 +118,13 @@ class APIContract(unittest.TestCase):
             self.assertEqual(status, expected)
             self.validate_response("/v1/usernames:unowned", status, headers, body)
 
+    def test_username_search_validation_and_unavailable_source(self):
+        for query, expected in [("q=fixtureuser", 503), ("status=auction", 503), ("q=ab", 400), ("", 400),
+                                ("status=taken", 400), ("q=fixtureuser&status=owned", 400)]:
+            status, headers, body = self.fetch("/v1/usernames:search?" + query)
+            self.assertEqual(status, expected)
+            self.validate_response("/v1/usernames:search", status, headers, body)
+
     def test_unimplemented_and_disallowed_requests_are_problems(self):
         for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:
             status, headers, body = self.fetch(path, method)

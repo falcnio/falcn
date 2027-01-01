@@ -24,6 +24,8 @@ export type NamePage = components["schemas"]["NamePage"];
 export type NamePurchase = components["schemas"]["NamePurchase"];
 export type UnownedUsernames = components["schemas"]["UnownedUsernames"];
 export type UnownedName = UnownedUsernames["results"][number];
+export type UsernameSearch = components["schemas"]["UsernameSearch"];
+export type FragmentName = UsernameSearch["results"][number];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -69,7 +71,7 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
       // a primary data read; expensive search remains independently streamed.
       signal: AbortSignal.timeout(path.includes("media") ? 4_000 : path === "/v1/items:search" ? 22_000 : path.startsWith("/v1/collections?") || path.startsWith("/v1/items?") ? 16_000 : 7_000),
       redirect: "error",
-      ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && path !== "/v1/status" && path !== "/v1/fx" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
+      ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && !path.startsWith("/v1/usernames:search") && path !== "/v1/status" && path !== "/v1/fx" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });
     if (res.status === 404) return { ok: false, status: 404 };
     if (!res.ok) return { ok: false, status: res.status };
@@ -214,6 +216,15 @@ export function getNamePurchase(kind: "username" | "number", value: string): Pro
 // Names that are not NFTs exist only as answers to a search.
 export function getUnownedUsernames(q: string): Promise<ApiResult<UnownedUsernames>> {
   return getJSON<UnownedUsernames>(`/v1/usernames:unowned?q=${encodeURIComponent(q)}`, [`unowned:${q}`]);
+}
+
+// Names in any state, as Fragment shows them: a search, or without q the names
+// on auction, for sale or sold.
+export function searchUsernames(q: string, status?: string): Promise<ApiResult<UsernameSearch>> {
+  const params = new URLSearchParams();
+  if (q) params.set("q", q);
+  if (status) params.set("status", status);
+  return getJSON<UsernameSearch>(`/v1/usernames:search?${params}`, []);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

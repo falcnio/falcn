@@ -26,6 +26,9 @@ export type UnownedUsernames = components["schemas"]["UnownedUsernames"];
 export type UnownedName = UnownedUsernames["results"][number];
 export type UsernameSearch = components["schemas"]["UsernameSearch"];
 export type FragmentName = UsernameSearch["results"][number];
+export type FragmentPage = components["schemas"]["FragmentUsername"];
+export type FragmentEntry = components["schemas"]["FragmentEntry"];
+export type FragmentWallet = components["schemas"]["FragmentWallet"];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -71,7 +74,7 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
       // a primary data read; expensive search remains independently streamed.
       signal: AbortSignal.timeout(path.includes("media") ? 4_000 : path === "/v1/items:search" ? 22_000 : path.startsWith("/v1/collections?") || path.startsWith("/v1/items?") ? 16_000 : 7_000),
       redirect: "error",
-      ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && !path.startsWith("/v1/usernames:search") && path !== "/v1/status" && path !== "/v1/fx" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
+      ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && !path.startsWith("/v1/usernames:search") && !path.endsWith("/fragment") && path !== "/v1/status" && path !== "/v1/fx" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });
     if (res.status === 404) return { ok: false, status: 404 };
     if (!res.ok) return { ok: false, status: res.status };
@@ -225,6 +228,11 @@ export function searchUsernames(q: string, status?: string): Promise<ApiResult<U
   if (q) params.set("q", q);
   if (status) params.set("status", status);
   return getJSON<UsernameSearch>(`/v1/usernames:search?${params}`, []);
+}
+
+// One name's Fragment page: prices, bids, owners and offers with wallets.
+export function getUsernamePage(name: string): Promise<ApiResult<FragmentPage>> {
+  return getJSON<FragmentPage>(`/v1/usernames/${encodeURIComponent(name)}/fragment`, []);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

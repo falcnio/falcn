@@ -1,10 +1,11 @@
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import { cache, type CSSProperties } from "react";
 import CopyButton from "@/components/CopyButton";
 import { RememberedLink } from "@/components/ListMemory";
 import UsernameCard from "@/components/UsernameCard";
-import { searchUsernames, type FragmentName } from "@/lib/api";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { getUsernamePage, searchUsernames, type FragmentName, type FragmentPage } from "@/lib/api";
+import { formatDateTime, formatMoney, type Money } from "@/lib/format";
+import FragmentHistory, { Wallet } from "./FragmentHistory";
 import { LivePrice } from "./LivePrice";
 
 export const fragmentStatus: Record<FragmentName["status"], { label: string; note: string; price: string }> = {
@@ -83,70 +84,111 @@ export function FragmentList({ names, grid }: { names: FragmentName[]; grid: boo
   );
 }
 
-function Facts({ item }: { item: FragmentName }) {
+// One read serves both places a page shows it.
+const readPage = cache(getUsernamePage);
+
+// The search knows a name's state and price even when its page cannot be read.
+function fromSearch(item: FragmentName, observedAt: string): FragmentPage {
+  return {
+    username: item.username, status: item.status, ends_at: item.ends_at, source: "fragment.com", observed_at: observedAt,
+    minimum_bid: item.status === "available" || item.status === "auction" ? item.price : undefined,
+    asking_price: item.status === "for_sale" ? item.price : undefined,
+    sale_price: item.status === "sold" ? item.price : undefined,
+    bids: [], more_bids: false, ownership: [], more_ownership: false, offers: [], more_offers: false,
+  };
+}
+
+// Fragment's answer for a name: its page, or failing that its search row.
+export async function readFragment(username: string): Promise<{ ok: true; page: FragmentPage; partial: boolean } | { ok: false; status: number }> {
+  const page = await readPage(username);
+  if (page.ok) return { ok: true, page: page.data, partial: false };
+  const search = await searchUsernames(username);
+  if (!search.ok) return { ok: false, status: search.status };
+  const item = search.data.results.find((entry) => entry.username === username);
+  return item ? { ok: true, page: fromSearch(item, search.data.observed_at), partial: true } : { ok: false, status: 404 };
+}
+
+function Facts({ page }: { page: FragmentPage }) {
+  const current = (label: string, price: Money | undefined) => price && <div><dt>{label}</dt><dd><strong><LivePrice price={price} /></strong></dd></div>;
   return (
     <>
-      {item.price && <div><dt>{fragmentStatus[item.status].price}</dt><dd><strong><Price item={item} /></strong></dd></div>}
-      {item.sold_at && <div><dt>Sold on</dt><dd>{formatDateTime(item.sold_at)}</dd></div>}
-      {item.ends_at && <div><dt>{item.status === "auction" ? "Auction ends" : "Offer ends"}</dt><dd>{formatDateTime(item.ends_at)}</dd></div>}
+      {current("Highest bid", page.highest_bid)}
+      {current("Bid step", page.bid_step)}
+      {current("Minimum bid", page.minimum_bid)}
+      {current("Asking price", page.asking_price)}
+      {page.sale_price && <div><dt>Sale price</dt><dd><strong>{formatMoney(page.sale_price)}</strong></dd></div>}
+      {page.owner && <div><dt>Owner</dt><dd><Wallet wallet={page.owner} /></dd></div>}
+      {page.purchased_at && <div><dt>Purchased on</dt><dd>{formatDateTime(page.purchased_at)}</dd></div>}
+      {page.ends_at && <div><dt>{page.status === "auction" ? "Auction ends" : "Offer ends"}</dt><dd>{formatDateTime(page.ends_at)}</dd></div>}
     </>
   );
+}
+
+// Said when Fragment could not be read and our stored copy answers.
+function StoredNotice({ page }: { page: FragmentPage }) {
+  return page.stored ? <p className="card">Fragment cannot be read right now. This is what it showed on {formatDateTime(page.observed_at)}.</p> : null;
 }
 
 // Our record of an NFT can trail Fragment, so its page also shows what
 // Fragment says now. It stays out of the way when Fragment cannot be read.
 export async function FragmentState({ username }: { username: string }) {
-  const search = await searchUsernames(username);
-  const item = search.ok ? search.data.results.find((entry) => entry.username === username) : undefined;
-  if (!search.ok || !item) return null;
+  const found = await readFragment(username);
+  if (!found.ok) return null;
+  const { page } = found;
   return (
     <section className="name-panel">
-      <h2>On Fragment now</h2>
+      <h2>{page.stored ? "On Fragment when last read" : "On Fragment now"}</h2>
       <dl>
-        <div><dt>Status</dt><dd><span className={`status-${item.status}`}>{fragmentStatus[item.status].label}</span></dd></div>
-        <Facts item={item} />
-        <div><dt>Status read</dt><dd>{formatDateTime(search.data.observed_at)}</dd></div>
+        <div><dt>Status</dt><dd><span className={`status-${page.status}`}>{fragmentStatus[page.status].label}</span></dd></div>
+        <Facts page={page} />
+        <div><dt>Status read</dt><dd>{formatDateTime(page.observed_at)}</dd></div>
       </dl>
     </section>
   );
 }
 
+export async function FragmentRecords({ username }: { username: string }) {
+  const found = await readFragment(username);
+  return found.ok && !found.partial ? <FragmentHistory page={found.page} /> : null;
+}
+
 // A name we hold no NFT record for, as Fragment shows it.
-export function FragmentDetail({ item, observedAt }: { item: FragmentName; observedAt: string }) {
-  const value = encodeURIComponent(item.username);
-  const status = fragmentStatus[item.status];
+export function FragmentDetail({ page, partial }: { page: FragmentPage; partial: boolean }) {
+  const value = encodeURIComponent(page.username);
+  const status = fragmentStatus[page.status];
   return (
     <div>
       <RememberedLink href="/usernames" className="breadcrumb">← Usernames</RememberedLink>
       <div className="name-head">
-        <h1>{`${item.username}.t.me`}</h1>
-        <span className={`status-badge status-${item.status}`}>{status.label}</span>
+        <h1>{`${page.username}.t.me`}</h1>
+        <span className={`status-badge status-${page.status}`}>{status.label}</span>
       </div>
       <div className="name-layout">
         <section className="tg-card">
-          <UsernameCard username={item.username} />
+          <UsernameCard username={page.username} />
           <div className="tg-card-body">
             <dl className="tg-table">
               <div><dt>Status</dt><dd>{status.note}</dd></div>
-              <Facts item={item} />
+              <Facts page={page} />
             </dl>
-            <CopyButton text={`https://t.me/${item.username}`} className="button button-primary">Copy Link</CopyButton>
+            <CopyButton text={`https://t.me/${page.username}`} className="button button-primary">Copy Link</CopyButton>
           </div>
         </section>
         <div className="name-panels">
+          <StoredNotice page={page} />
+          {partial ? <p className="card">Bid and owner history cannot be read right now.</p> : <FragmentHistory page={page} />}
           <section className="name-panel">
             <h2>Details</h2>
             <dl>
-              <div><dt>Telegram username</dt><dd><a href={`https://t.me/${value}`} target="_blank" rel="noreferrer">{`@${item.username}`}</a></dd></div>
-              <div><dt>Web address</dt><dd><a href={`https://t.me/${value}`} target="_blank" rel="noreferrer">{`t.me/${item.username}`}</a></dd></div>
-              <div><dt>Owner wallet</dt><dd>Not recorded here</dd></div>
-              <div><dt>Status read</dt><dd>{formatDateTime(observedAt)}</dd></div>
+              <div><dt>Telegram username</dt><dd><a href={`https://t.me/${value}`} target="_blank" rel="noreferrer">{`@${page.username}`}</a></dd></div>
+              <div><dt>Web address</dt><dd><a href={`https://t.me/${value}`} target="_blank" rel="noreferrer">{`t.me/${page.username}`}</a></dd></div>
+              <div><dt>Status read</dt><dd>{formatDateTime(page.observed_at)}</dd></div>
             </dl>
           </section>
           <div className="name-actions">
             <a className="button button-primary" href={`https://fragment.com/username/${value}`} target="_blank" rel="noreferrer">Open on Fragment ↗</a>
           </div>
-          <p className="hint">Status and prices come from Fragment.</p>
+          <p className="hint">Status, prices and wallets come from Fragment.</p>
         </div>
       </div>
     </div>

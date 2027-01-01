@@ -96,6 +96,15 @@ func main() {
 				}
 				if os.Getenv("LOCHIN_FRAGMENT_SEARCH") != "off" {
 					options.Fragment = gateway.NewFragmentSearch()
+					options.Fragment.Logger = logger
+					storeCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+					store, storeErr := gateway.NewDBFragmentStore(storeCtx, db)
+					cancel()
+					if storeErr != nil {
+						logger.Warn("Fragment data is not stored", "error", storeErr)
+					} else {
+						options.Fragment.Store = store
+					}
 				}
 				if keys, sourceErr := gateway.NewDBKeyStore(db); sourceErr == nil {
 					options.Keys = keys
@@ -165,6 +174,9 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	logger.Info("gateway starting", "addr", addr, "mode", "foundation")
+	if options.Fragment != nil && options.Fragment.Store != nil && os.Getenv("LOCHIN_FRAGMENT_COLLECT") != "off" {
+		go options.Fragment.Collect(ctx)
+	}
 	serverError := make(chan error, 1)
 	go func() { serverError <- server.ListenAndServe() }()
 	select {

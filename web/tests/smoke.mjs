@@ -231,6 +231,15 @@ const fixture = createServer(async (req, res) => {
   const fixtureName = (kind, value) => ({ kind, value, state: "for_sale", nft_address: null, owner_wallet: "EQfixturewallet", price: { currency: "GRAM", amount: "100" }, auction_ends_at: null, seq: 1, updated_at: at });
   if (url.pathname === "/v1/usernames") return send({ names: [fixtureName("username", "fixtureuser")], next_cursor: null });
   if (url.pathname === "/v1/usernames/fixtureuser/purchase") return send({ kind: "username", value: "fixtureuser", purchased_at: "2026-01-18T00:00:00Z", price: { currency: "GRAM", amount: "10.000000000" }, fiat: { currency: "USD", amount: "7.040000" }, observed_at: at });
+  if (url.pathname === "/v1/usernames/voidx0/fragment" || url.pathname === "/v1/usernames/fixtureuser/fragment") {
+    const gram = (amount) => ({ currency: "GRAM", amount });
+    const wallet = { address: "EQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNtxl" };
+    return send({ username: url.pathname.split("/")[3], status: "auction", highest_bid: gram("10.000000000"), bid_step: gram("1.000000000"), minimum_bid: gram("11.000000000"),
+      ends_at: "2027-01-07T15:47:32Z", bids: [{ price: gram("10.000000000"), at: "2026-12-31T15:47:32Z", wallet }], more_bids: true,
+      ownership: [{ transferred: true, at: "2026-12-03T14:49:32Z", wallet: { ...wallet, name: "dope.ton" } }], more_ownership: false, offers: [], more_offers: false,
+      source: "fragment.com", observed_at: at });
+  }
+  if (url.pathname.startsWith("/v1/usernames/") && url.pathname.endsWith("/fragment")) return send({}, 404);
   if (url.pathname === "/v1/usernames:search") {
     const gram = (amount) => ({ currency: "GRAM", amount });
     const status = url.searchParams.get("status");
@@ -466,6 +475,7 @@ try {
   assert(lot.includes("Auction ends"), "an auctioned name we hold no record of has a page");
   const indexed = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(indexed.includes("On Fragment now"), "an NFT page shows what Fragment says");
+  assert(lot.includes("Bid history") && lot.includes("Ownership history") && lot.includes("dope.ton") && lot.includes("UQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNoGg"), "bids and owners with their wallets, as Fragment writes them");
   // The page streams behind a loading state, so its redirect travels in the body.
   const opened = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=fixtureuser`)).text();
   assert(opened.includes("NEXT_REDIRECT;replace;/usernames/fixtureuser"), "the search box opens an exact match");

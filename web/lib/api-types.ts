@@ -654,9 +654,49 @@ export interface paths {
         };
         /**
          * Usernames in every state: a search by name, or the names on auction, for sale or sold.
-         * @description Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, limited with the unowned search to 20 reads a minute and not stored. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.
+         * @description Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, stored, and limited with the unowned search to 20 reads a minute. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.
          */
         get: operations["searchUsernames"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usernames/{username}/fragment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One username as Fragment shows it: prices, bids, owners and offers with their TON wallets.
+         * @description Requires an API key. Read on demand from Fragment's public page for the name, stored and held for one minute in memory, limited with the username searches to 20 reads a minute. Histories hold every entry seen so far; a page carries only the newest ten, and more_* says Fragment has older ones, which may not be held. When Fragment cannot be read, the last stored page is returned with stored set.
+         */
+        get: operations["getUsernameOnFragment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/usernames:stored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every username read from Fragment and kept, in username order.
+         * @description Requires an API key. Served from our own database, without reading Fragment. Each entry is as last seen, at seen_at: an auction may have ended since. Pass next as after for the following page.
+         */
+        get: operations["listStoredUsernames"];
         put?: never;
         post?: never;
         delete?: never;
@@ -674,7 +714,7 @@ export interface paths {
         };
         /**
          * Usernames that are not NFTs, for a searched name: the name and similar ones.
-         * @description Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute and not stored. There is no list of every unowned username; results exist only for a search.
+         * @description Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute. There is no list of every unowned username; results exist only for a search.
          */
         get: operations["searchUnownedUsernames"];
         put?: never;
@@ -1180,6 +1220,62 @@ export interface components {
                 sold_at?: string;
                 /** @description An auction by an owner, not a first sale. */
                 resale?: boolean;
+            }[];
+        };
+        FragmentWallet: {
+            /** @description TON address as Fragment links it. */
+            address: string;
+            /** @description The domain Fragment shows for it. */
+            name?: string;
+        };
+        FragmentEntry: {
+            price?: components["schemas"]["Money"];
+            /** @description Passed on without a sale. */
+            transferred?: boolean;
+            /** Format: date-time */
+            at: string;
+            wallet?: components["schemas"]["FragmentWallet"];
+        };
+        FragmentUsername: {
+            username: string;
+            /** @enum {string} */
+            status: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+            highest_bid?: components["schemas"]["Money"];
+            bid_step?: components["schemas"]["Money"];
+            minimum_bid?: components["schemas"]["Money"];
+            asking_price?: components["schemas"]["Money"];
+            sale_price?: components["schemas"]["Money"];
+            owner?: components["schemas"]["FragmentWallet"];
+            /** Format: date-time */
+            ends_at?: string;
+            /** Format: date-time */
+            purchased_at?: string;
+            bids: components["schemas"]["FragmentEntry"][];
+            more_bids: boolean;
+            ownership: components["schemas"]["FragmentEntry"][];
+            more_ownership: boolean;
+            offers: components["schemas"]["FragmentEntry"][];
+            more_offers: boolean;
+            /** @description Fragment could not be read; this is what was read at observed_at. */
+            stored?: boolean;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+        };
+        StoredUsernames: {
+            next?: string;
+            results: {
+                username: string;
+                /** @enum {string} */
+                status: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+                price?: components["schemas"]["Money"];
+                /** Format: date-time */
+                ends_at?: string;
+                /** Format: date-time */
+                sold_at?: string;
+                resale?: boolean;
+                /** Format: date-time */
+                seen_at: string;
             }[];
         };
         UnownedUsernames: {
@@ -2574,6 +2670,133 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsernameSearch"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getUsernameOnFragment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                username: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name's page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FragmentUsername"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listStoredUsernames: {
+        parameters: {
+            query?: {
+                status?: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredUsernames"];
                 };
             };
             /** @description RFC 9457 problem. */

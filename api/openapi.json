@@ -823,7 +823,7 @@
       "get": {
         "operationId": "searchUsernames",
         "summary": "Usernames in every state: a search by name, or the names on auction, for sale or sold.",
-        "description": "Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, limited with the unowned search to 20 reads a minute and not stored. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.",
+        "description": "Requires an API key. Read on demand from Fragment's public pages (one page per search or list, never a crawl), cached for one minute, stored, and limited with the unowned search to 20 reads a minute. Only Fragment's first page is read, at most 500 names. Without q, status must be auction (ending soonest first), for_sale (Fragment's order) or sold (latest first). Taken, unavailable and available names exist only for a search.",
         "parameters": [
           {"name": "q", "in": "query", "required": false, "schema": {"type": "string", "minLength": 4, "maxLength": 33}},
           {"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]}}
@@ -837,11 +837,46 @@
         }
       }
     },
+    "/v1/usernames/{username}/fragment": {
+      "get": {
+        "operationId": "getUsernameOnFragment",
+        "summary": "One username as Fragment shows it: prices, bids, owners and offers with their TON wallets.",
+        "description": "Requires an API key. Read on demand from Fragment's public page for the name, stored and held for one minute in memory, limited with the username searches to 20 reads a minute. Histories hold every entry seen so far; a page carries only the newest ten, and more_* says Fragment has older ones, which may not be held. When Fragment cannot be read, the last stored page is returned with stored set.",
+        "parameters": [{"name": "username", "in": "path", "required": true, "schema": {"type": "string", "minLength": 4, "maxLength": 33}}],
+        "responses": {
+          "200": {"description": "The name's page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FragmentUsername"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
+    "/v1/usernames:stored": {
+      "get": {
+        "operationId": "listStoredUsernames",
+        "summary": "Every username read from Fragment and kept, in username order.",
+        "description": "Requires an API key. Served from our own database, without reading Fragment. Each entry is as last seen, at seen_at: an auction may have ended since. Pass next as after for the following page.",
+        "parameters": [
+          {"name": "status", "in": "query", "required": false, "schema": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]}},
+          {"name": "after", "in": "query", "required": false, "schema": {"type": "string", "maxLength": 32}},
+          {"name": "limit", "in": "query", "required": false, "schema": {"type": "integer", "minimum": 1, "maximum": 500}}
+        ],
+        "responses": {
+          "200": {"description": "Stored names.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/StoredUsernames"}}}},
+          "400": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/usernames:unowned": {
       "get": {
         "operationId": "searchUnownedUsernames",
         "summary": "Usernames that are not NFTs, for a searched name: the name and similar ones.",
-        "description": "Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute and not stored. There is no list of every unowned username; results exist only for a search.",
+        "description": "Requires an API key. Read on demand from Fragment's public search page (one request per search, never a crawl), cached for ten minutes, limited to 20 reads a minute. There is no list of every unowned username; results exist only for a search.",
         "parameters": [{"name": "q", "in": "query", "required": true, "schema": {"type": "string", "minLength": 4, "maxLength": 33}}],
         "responses": {
           "200": {"description": "Names that are not NFTs.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/UnownedUsernames"}}}},
@@ -1825,6 +1860,61 @@
           }, "required": ["username", "status"]}}
         },
         "required": ["query", "results", "source", "observed_at"]
+      },
+      "FragmentWallet": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"address": {"type": "string", "description": "TON address as Fragment links it."}, "name": {"type": "string", "description": "The domain Fragment shows for it."}},
+        "required": ["address"]
+      },
+      "FragmentEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {"price": {"$ref": "#/components/schemas/Money"}, "transferred": {"type": "boolean", "description": "Passed on without a sale."}, "at": {"type": "string", "format": "date-time"}, "wallet": {"$ref": "#/components/schemas/FragmentWallet"}},
+        "required": ["at"]
+      },
+      "FragmentUsername": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "username": {"type": "string"},
+          "status": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]},
+          "highest_bid": {"$ref": "#/components/schemas/Money"},
+          "bid_step": {"$ref": "#/components/schemas/Money"},
+          "minimum_bid": {"$ref": "#/components/schemas/Money"},
+          "asking_price": {"$ref": "#/components/schemas/Money"},
+          "sale_price": {"$ref": "#/components/schemas/Money"},
+          "owner": {"$ref": "#/components/schemas/FragmentWallet"},
+          "ends_at": {"type": "string", "format": "date-time"},
+          "purchased_at": {"type": "string", "format": "date-time"},
+          "bids": {"type": "array", "items": {"$ref": "#/components/schemas/FragmentEntry"}},
+          "more_bids": {"type": "boolean"},
+          "ownership": {"type": "array", "items": {"$ref": "#/components/schemas/FragmentEntry"}},
+          "more_ownership": {"type": "boolean"},
+          "offers": {"type": "array", "items": {"$ref": "#/components/schemas/FragmentEntry"}},
+          "more_offers": {"type": "boolean"},
+          "stored": {"type": "boolean", "description": "Fragment could not be read; this is what was read at observed_at."},
+          "source": {"type": "string"},
+          "observed_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["username", "status", "bids", "more_bids", "ownership", "more_ownership", "offers", "more_offers", "source", "observed_at"]
+      },
+      "StoredUsernames": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "next": {"type": "string"},
+          "results": {"type": "array", "items": {"type": "object", "additionalProperties": false, "properties": {
+            "username": {"type": "string"},
+            "status": {"type": "string", "enum": ["available", "auction", "for_sale", "sold", "taken", "unavailable"]},
+            "price": {"$ref": "#/components/schemas/Money"},
+            "ends_at": {"type": "string", "format": "date-time"},
+            "sold_at": {"type": "string", "format": "date-time"},
+            "resale": {"type": "boolean"},
+            "seen_at": {"type": "string", "format": "date-time"}
+          }, "required": ["username", "status", "seen_at"]}}
+        },
+        "required": ["results"]
       },
       "UnownedUsernames": {
         "type": "object",

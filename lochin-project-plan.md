@@ -418,6 +418,7 @@ Priority key: **P0** = in the MVP, **P1** = in v1, **P2** = after v1.
 | **Fragment** | Username and number auctions and sales; gift listings | Primary via chain data | No official public API known ⚠️ |
 | **Partner ingest** | Listings, sales, offers from custodial or off-chain venues | Primary for those venues | Signed push under an agreement |
 | **Public pages and CDN** (`t.me/nft/<slug>`, `nft.fragment.com/gift/<slug>.*`) | Owner display, attributes, media | Verification, media origin, emergency fallback | Rate-limited; **not** a crawl path |
+| **Fragment public pages** (username and number pages and market lists) | State, prices, bids, owners, offers and their TON wallets | Primary for Fragment's view of a name (§6.6) | Owner-approved 2027-01-01 (ADR 0043). Rate-limited reads, stored and served by our API; no private interface or token |
 | **FX feeds** | Gram/USD, Stars/USD | Normalization | At least two independent feeds |
 
 ### 6.2 Telegram MTProto ingestion (`tg-ingest`)
@@ -509,7 +510,7 @@ Events are published as `pending` immediately and upgraded to `final` after conf
 |---|---|---|---|
 | **Telegram market** | listings, offers, sales | MTProto (listings) plus on-chain contracts (sales and offers since 2026-11-26) | Official |
 | **Getgems** | listings, sales, auctions | Public API with key plus on-chain sale and auction contracts | 2% fee on gifts ✅ |
-| **Fragment** | username and number auctions and sales; gift listings | On-chain telemint contracts; `getUniqueStarGiftValueInfo` exposes Fragment listed counts ✅ | No official public API known ⚠️ |
+| **Fragment** | username and number auctions and sales; gift listings | On-chain telemint contracts; Fragment's public username and number pages (§6.6); `getUniqueStarGiftValueInfo` exposes Fragment listed counts ✅ | No official public API known ⚠️ |
 | **MRKT** | listings, sales, offers | Partner ingest (preferred) or an official partner API | Largest venue (44.1% of 30-day volume) |
 | **Portals** | listings, sales, offers | Same | 34.1% |
 | **Tonnel and others** | listings, sales, offers | Same | TBD |
@@ -530,6 +531,7 @@ New collectible gifts are released through multi-round Stars auctions ✅. Lochi
 - **Derived (usernames).** Length, character classes, word-list membership (versioned lists), digit and underscore pattern, "premium" category by length.
 - **Derived (numbers).** Prefix, digit groups, repeated digits, sequences, palindromes, digit sum, length.
 - **Privacy.** Number owners are shown only as on-chain wallets, never linked to Telegram accounts.
+- **Fragment collection** (owner decision 2027-01-01, ADR 0043). Everything Fragment's public username and number pages show is stored and served by our API: state, prices, auction end, bid history, ownership history, offers, and the TON wallet and domain shown with each. Stored entries accumulate, so history grows past the newest ten a page carries. Reads are rate-limited and use no private interface, token or login. Wallets are never linked to Telegram accounts. Stored facts keep the time they were read and are never labelled fresh when Fragment cannot be read.
 
 ### 6.7 FX and price normalization
 
@@ -1676,9 +1678,9 @@ Add capacity when CPU stays above 60%, p95 reaches 80% of its budget, memory exc
 | Rule or constraint | Source | Design consequence |
 |---|---|---|
 | Telegram's API Terms prohibit using data obtained from the Telegram platform to train, fine-tune or develop AI or machine-learning models | Telegram API Terms ✅ | **No ML on Telegram-sourced data.** Valuation and scoring are deterministic or statistical (§7.4). If ML is ever wanted: train only on blockchain-sourced data and obtain legal sign-off. |
-| Telegram restricts scraping under its content-licensing and AI-scraping terms | Telegram terms ✅ | Official methods and chain data first. Public pages only for sampled verification and media fallback, rate-limited. No bulk HTML crawling. |
+| Telegram restricts scraping under its content-licensing and AI-scraping terms | Telegram terms ✅ | Official methods and chain data first. Public pages only for sampled verification and media fallback, rate-limited. No bulk HTML crawling, except the rate-limited Fragment username and number pages (§6.6, ADR 0043), which risk being blocked. |
 | The app name must not contain "Telegram" unless prefixed "Unofficial"; no Telegram logo as the app icon | Telegram API Terms ✅ (re-check wording before launch) | Brand rule (§22). Present Lochin as an independent service. |
-| In April 2025 Telegram blocked bots that exposed who gifted what to whom | SecurityLab report ✅ | Original sender, recipient and message are **never stored in the public schema**; bidder identities are never exposed; owners are shown only where Telegram or the chain makes them public. |
+| In April 2025 Telegram blocked bots that exposed who gifted what to whom | SecurityLab report ✅ | Original sender, recipient and message are **never stored in the public schema**; identities of Telegram bidders are never exposed (the public TON wallets on Fragment's pages are the one exception, §6.6); owners are shown only where Telegram or the chain makes them public. |
 | User-session hygiene | API norms | Dedicated accounts, stable IPs, no spam, respect flood waits, no mass account creation, quarantine on ban signals (§6.2.2). |
 | Venue terms and unofficial APIs | Venue terms | No extracted tokens or unofficial endpoints in production; partner agreements only (§6.4). |
 | Artwork intellectual property | Telegram and issuers | Hotlink or mirror modes, takedown process, `media.credit` (§10.9). |

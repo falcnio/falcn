@@ -1,0 +1,309 @@
+package gateway
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/falcnio/falcn/libs/money"
+)
+
+// What is read from Fragment is kept and served by our own API (ADR 0043).
+
+// StoredName is a username as last seen on Fragment.
+type StoredName struct {
+	Username string        `json:"username"`
+	Status   string        `json:"status"`
+	Price    *money.Amount `json:"price,omitempty"`
+	EndsAt   *time.Time    `json:"ends_at,omitempty"`
+	SoldAt   *time.Time    `json:"sold_at,omitempty"`
+	Resale   bool          `json:"resale,omitempty"`
+	SeenAt   time.Time     `json:"seen_at"`
+}
+
+type StoredNames struct {
+	Results []StoredName `json:"results"`
+	Next    string       `json:"next,omitempty"`
+}
+
+type FragmentStore interface {
+	// SaveNames keeps the rows of a search or market list.
+	SaveNames(ctx context.Context, names []MarketName, seen time.Time) error
+	// SavePage keeps a username page and adds its entries to the history.
+	SavePage(ctx context.Context, page UsernamePage) error
+	// Page returns the last stored page with every entry seen, or ErrNotFound.
+	Page(ctx context.Context, username string) (UsernamePage, error)
+	// Stored lists names in username order, after the given one.
+	Stored(ctx context.Context, status, after string, limit int) ([]StoredName, error)
+	// NextDue is the name whose page most needs reading, or ErrNotFound.
+	NextDue(ctx context.Context, now time.Time) (string, error)
+	// Tried records a failed read, so that one name cannot hold up the rest.
+	Tried(ctx context.Context, username string, at time.Time) error
+}
+
+type DBFragmentStore struct{ db *sql.DB }
+
+// NewDBFragmentStore fails until migration 018 is applied.
+func NewDBFragmentStore(ctx context.Context, db *sql.DB) (*DBFragmentStore, error) {
+	var ready bool
+	if err := db.QueryRowContext(ctx, `SELECT to_regclass('fragment_entries') IS NOT NULL`).Scan(&ready); err != nil {
+		return nil, err
+	}
+	if !ready {
+		return nil, errors.New("fragment tables are missing; apply migration 018")
+	}
+	return &DBFragmentStore{db: db}, nil
+}
+
+func minorUnits(amount *money.Amount) *string {
+	if amount == nil {
+		return nil
+	}
+	units := amount.MinorUnits()
+	return &units
+}
+
+func gramAmount(units sql.NullString) *money.Amount {
+	if !units.Valid {
+		return nil
+	}
+	amount, err := money.FromMinor("GRAM", units.String)
+	if err != nil {
+		return nil
+	}
+	return &amount
+}
+
+func (s *DBFragmentStore) SaveNames(ctx context.Context, names []MarketName, seen time.Time) error {
+	type row struct {
+		Value  string     `json:"value"`
+		Status string     `json:"status"`
+		Price  *string    `json:"price"`
+		EndsAt *time.Time `json:"ends_at"`
+		SoldAt *time.Time `json:"sold_at"`
+		Resale bool       `json:"resale"`
+	}
+	// One statement cannot change a row twice.
+	rows, taken := []row{}, map[string]bool{}
+	for _, name := range names {
+		if !taken[name.Username] {
+			taken[name.Username] = true
+			rows = append(rows, row{name.Username, name.Status, minorUnits(name.Price), name.EndsAt, name.SoldAt, name.Resale})
+		}
+	}
+	encoded, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO fragment_names (kind, value, status, price, ends_at, sold_at, resale, seen_at)
+		SELECT 1, r.value, r.status, r.price, r.ends_at, r.sold_at, r.resale, $2::timestamptz
+		FROM jsonb_to_recordset($1::jsonb) AS r(value text, status text, price numeric, ends_at timestamptz, sold_at timestamptz, resale boolean)
+		ON CONFLICT (kind, value) DO UPDATE SET status = excluded.status, price = excluded.price, ends_at = excluded.ends_at,
+			sold_at = excluded.sold_at, resale = excluded.resale, seen_at = excluded.seen_at
+		WHERE fragment_names.seen_at <= excluded.seen_at`, string(encoded), seen)
+	return err
+}
+
+func (s *DBFragmentStore) SavePage(ctx context.Context, page UsernamePage) error {
+	page.Stored = false
+	encoded, err := json.Marshal(page)
+	if err != nil {
+		return err
+	}
+	price := page.MinimumBid
+	if page.AskingPrice != nil {
+		price = page.AskingPrice
+	}
+	if page.SalePrice != nil {
+		price = page.SalePrice
+	}
+	type row struct {
+		History     int       `json:"history"`
+		At          time.Time `json:"at"`
+		Wallet      string    `json:"wallet"`
+		Price       *string   `json:"price"`
+		Transferred bool      `json:"transferred"`
+		WalletName  *string   `json:"wallet_name"`
+	}
+	rows := []row{}
+	for history, entries := range [][]FragmentEntry{page.Bids, page.Ownership, page.Offers} {
+		for _, entry := range entries {
+			next := row{History: history + 1, At: entry.At, Price: minorUnits(entry.Price), Transferred: entry.Transferred}
+			if entry.Wallet != nil {
+				next.Wallet = entry.Wallet.Address
+				if entry.Wallet.Name != "" {
+					name := entry.Wallet.Name
+					next.WalletName = &name
+				}
+			}
+			rows = append(rows, next)
+		}
+	}
+	entries, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fragment_names (kind, value, status, price, ends_at, sold_at, seen_at, page, page_read_at)
+		VALUES (1, $1, $2, $3, $4, $5, $6, $7, $6)
+		ON CONFLICT (kind, value) DO UPDATE SET status = excluded.status, price = excluded.price, ends_at = excluded.ends_at,
+			sold_at = coalesce(excluded.sold_at, fragment_names.sold_at), seen_at = excluded.seen_at,
+			page = excluded.page, page_read_at = excluded.page_read_at
+		WHERE fragment_names.seen_at <= excluded.seen_at`,
+		page.Username, page.Status, minorUnits(price), page.EndsAt, page.PurchasedAt, page.ObservedAt, string(encoded)); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fragment_entries (kind, value, history, at, wallet, price, transferred, wallet_name, first_seen_at)
+		SELECT 1, $1::text, r.history, r.at, r.wallet, r.price, r.transferred, r.wallet_name, $3::timestamptz
+		FROM jsonb_to_recordset($2::jsonb) AS r(history smallint, at timestamptz, wallet text, price numeric, transferred boolean, wallet_name text)
+		ON CONFLICT DO NOTHING`, page.Username, string(entries), page.ObservedAt); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *DBFragmentStore) Page(ctx context.Context, username string) (UsernamePage, error) {
+	var encoded []byte
+	err := s.db.QueryRowContext(ctx, `SELECT page FROM fragment_names WHERE kind = 1 AND value = $1 AND page IS NOT NULL`, username).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return UsernamePage{}, ErrNotFound
+	}
+	if err != nil {
+		return UsernamePage{}, err
+	}
+	var page UsernamePage
+	if err := json.Unmarshal(encoded, &page); err != nil {
+		return UsernamePage{}, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT history, at, wallet, price::text, transferred, wallet_name
+		FROM fragment_entries WHERE kind = 1 AND value = $1 ORDER BY at DESC, price DESC NULLS LAST LIMIT 1000`, username)
+	if err != nil {
+		return UsernamePage{}, err
+	}
+	defer rows.Close()
+	page.Bids, page.Ownership, page.Offers = []FragmentEntry{}, []FragmentEntry{}, []FragmentEntry{}
+	for rows.Next() {
+		var history int
+		var entry FragmentEntry
+		var wallet string
+		var price, name sql.NullString
+		if err := rows.Scan(&history, &entry.At, &wallet, &price, &entry.Transferred, &name); err != nil {
+			return UsernamePage{}, err
+		}
+		entry.At, entry.Price = entry.At.UTC(), gramAmount(price)
+		if wallet != "" {
+			entry.Wallet = &FragmentWallet{Address: wallet, Name: name.String}
+		}
+		switch history {
+		case 1:
+			page.Bids = append(page.Bids, entry)
+		case 2:
+			page.Ownership = append(page.Ownership, entry)
+		default:
+			page.Offers = append(page.Offers, entry)
+		}
+	}
+	return page, rows.Err()
+}
+
+func (s *DBFragmentStore) Stored(ctx context.Context, status, after string, limit int) ([]StoredName, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT value, status, price::text, ends_at, sold_at, resale, seen_at FROM fragment_names
+		WHERE kind = 1 AND ($1 = '' OR status = $1) AND value > $2 ORDER BY value LIMIT $3`, status, after, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	names := []StoredName{}
+	for rows.Next() {
+		var name StoredName
+		var price sql.NullString
+		var ends, sold sql.NullTime
+		if err := rows.Scan(&name.Username, &name.Status, &price, &ends, &sold, &name.Resale, &name.SeenAt); err != nil {
+			return nil, err
+		}
+		name.Price, name.SeenAt = gramAmount(price), name.SeenAt.UTC()
+		if ends.Valid {
+			at := ends.Time.UTC()
+			name.EndsAt = &at
+		}
+		if sold.Valid {
+			at := sold.Time.UTC()
+			name.SoldAt = &at
+		}
+		names = append(names, name)
+	}
+	return names, rows.Err()
+}
+
+// NextDue puts auctions about to end first, then other auctions not read for
+// half an hour, then sales and offers never read.
+func (s *DBFragmentStore) NextDue(ctx context.Context, now time.Time) (string, error) {
+	var value string
+	err := s.db.QueryRowContext(ctx, `SELECT value FROM fragment_names
+		WHERE kind = 1 AND status IN ('auction','for_sale','sold') AND (
+			page_read_at IS NULL
+			OR (status = 'auction' AND page_read_at < $1::timestamptz - interval '30 minutes')
+			OR (status = 'auction' AND ends_at < $1::timestamptz + interval '1 hour' AND page_read_at < $1::timestamptz - interval '5 minutes')
+			OR (status = 'sold' AND page_read_at < sold_at))
+		ORDER BY coalesce(status = 'auction' AND ends_at < $1::timestamptz + interval '1 hour', false) DESC,
+			(status = 'auction') DESC, page_read_at NULLS FIRST, seen_at DESC
+		LIMIT 1`, now).Scan(&value)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", ErrNotFound
+	}
+	return value, err
+}
+
+func (s *DBFragmentStore) Tried(ctx context.Context, username string, at time.Time) error {
+	_, err := s.db.ExecContext(ctx, `UPDATE fragment_names SET page_read_at = $2 WHERE kind = 1 AND value = $1`, username, at)
+	return err
+}
+
+func (s *Server) storedUsernames(w http.ResponseWriter, r *http.Request) {
+	values := r.URL.Query()
+	status := values.Get("status")
+	switch status {
+	case "", "available", "auction", "for_sale", "sold", "taken", "unavailable":
+	default:
+		s.problem(w, 400, "VALIDATION_FAILED", "Unknown status.")
+		return
+	}
+	limit := 100
+	if raw := values.Get("limit"); raw != "" {
+		parsed, err := strconv.Atoi(raw)
+		if err != nil || parsed < 1 || parsed > 500 {
+			s.problem(w, 400, "VALIDATION_FAILED", "limit must be between 1 and 500.")
+			return
+		}
+		limit = parsed
+	}
+	after := values.Get("after")
+	if len(after) > 32 {
+		s.problem(w, 400, "VALIDATION_FAILED", "after is the next value of the previous page.")
+		return
+	}
+	if s.options.Fragment == nil || s.options.Fragment.Store == nil || len(s.keyDigests) == 0 {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Stored names are unavailable.")
+		return
+	}
+	ctx, cancel := dbQueryCtx(r.Context())
+	defer cancel()
+	names, err := s.options.Fragment.Store.Stored(ctx, status, after, limit+1)
+	if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Stored names are unavailable.")
+		return
+	}
+	page := StoredNames{Results: names}
+	if len(names) > limit {
+		page.Results, page.Next = names[:limit], names[limit-1].Username
+	}
+	s.json(w, 200, page)
+}

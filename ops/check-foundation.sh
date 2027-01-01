@@ -12,6 +12,8 @@ if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
   printf 'Invalid Compose project name\n' >&2
   exit 2
 fi
+# Checks never read outside sites.
+export LOCHIN_FRAGMENT_COLLECT=off
 compose=(docker compose -p "$project")
 "${compose[@]}" --profile platform config --quiet
 curl -fsS http://127.0.0.1:8080/health/live

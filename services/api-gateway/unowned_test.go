@@ -160,3 +160,161 @@ func TestMarketUsernamesValidatesAndFilters(t *testing.T) {
 		t.Fatalf("asked %v", asked)
 	}
 }
+
+const walletFixture = "EQDx-3VRDlJ_q1MUaqvudwoXrW9ymdHEUWHtFm-2r0iu_cm6"
+
+func usernamePageFixture() string {
+	wallet := func(inner string) string {
+		return `<a href="https://gram.org/address/` + walletFixture + `" class="tm-wallet" target="_blank">` + inner + `</a>`
+	}
+	row := func(price, at, who string) string {
+		return `<tr><td><div class="table-cell-value tm-value icon-before icon-ton">` + price + `</div></td><td><time datetime="` + at + `">x</time></td><td>` + who + `</td></tr>`
+	}
+	return `<span class="subdomain">lotname</span><span class="tm-section-header-status tm-status-avail">On auction</span>` +
+		`<div class="tm-section-box tm-section-bid-info"><table><thead><tr><th style="x">Highest Bid</th><th>Bid Step</th><th>Minimum Bid</th></tr></thead><tbody>` +
+		`<td><div class="icon-ton">10</div></td><td><div class="icon-ton">1</div></td><td><div class="icon-ton">11</div></td></tbody></table></div>` +
+		`<time class="tm-countdown-timer" datetime="2027-01-07T15:47:32+00:00">soon</time>` +
+		`<h3 class="tm-section-header-text">Bid History</h3><table><thead><tr><th>Price</th></tr></thead><tfoot><tr><td colspan="3"><a class="js-load-more-orders">Show more</a></td></tr></tfoot><tbody>` +
+		row("10", "2026-12-31T15:47:32+00:00", wallet(`<span class="head">UQDx</span><span class="tail">cm6</span>`)) +
+		row("7.010473778", "2026-12-30T10:00:00+00:00", wallet(`<span class="short">dope.ton</span>`)) + `</tbody></table>` +
+		`<h3 class="tm-section-header-text">Ownership History</h3><table><tbody><tr><td><div class="tm-value">Transferred</div></td><td><time datetime="2026-12-03T14:49:32+00:00">x</time></td><td>` +
+		wallet(`<span class="short">someone.t.me</span>`) + `</td></tr></tbody></table>`
+}
+
+func TestParseFragmentUsername(t *testing.T) {
+	page, err := parseFragmentUsername(usernamePageFixture(), "lotname")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Status != "auction" || page.HighestBid.Decimal() != "10.000000000" || page.BidStep.Decimal() != "1.000000000" || page.MinimumBid.Decimal() != "11.000000000" || page.EndsAt == nil {
+		t.Fatalf("summary: %+v", page)
+	}
+	if len(page.Bids) != 2 || !page.MoreBids || page.Bids[0].Wallet.Address != walletFixture || page.Bids[0].Wallet.Name != "" || page.Bids[1].Wallet.Name != "dope.ton" || page.Bids[1].Price.Decimal() != "7.010473778" {
+		t.Fatalf("bids: %+v", page.Bids)
+	}
+	if len(page.Ownership) != 1 || !page.Ownership[0].Transferred || page.Ownership[0].Price != nil || page.MoreOwnership || len(page.Offers) != 0 {
+		t.Fatalf("ownership: %+v", page.Ownership)
+	}
+	broken := strings.Replace(usernamePageFixture(), "<time datetime", "<span data-at", -1)
+	for name, changed := range map[string]string{"othername": usernamePageFixture(), "lotname": broken} {
+		if _, err := parseFragmentUsername(changed, name); err == nil {
+			t.Fatalf("%s: a wrong or changed page was read", name)
+		}
+	}
+}
+
+func TestUsernameFragmentRoute(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/username/lotname" {
+			http.Redirect(w, r, "/?query=missing", http.StatusFound)
+			return
+		}
+		w.Write([]byte(usernamePageFixture()))
+	}))
+	defer server.Close()
+	search := NewFragmentSearch()
+	search.base = server.URL + "/"
+	gateway := New(Options{Fragment: search, APIKeys: []string{"test-key-0123456789abcdef0123456789"}})
+	for name, want := range map[string]int{"LotName": 200, "missing": 404, "ab": 400} {
+		r := httptest.NewRequest(http.MethodGet, "/v1/usernames/"+name+"/fragment", nil)
+		r.Header.Set("X-API-Key", "test-key-0123456789abcdef0123456789")
+		w := httptest.NewRecorder()
+		gateway.ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s: %d %s", name, w.Code, w.Body)
+		}
+	}
+}
+
+// memoryStore keeps just enough to follow what the reader does with a store.
+type memoryStore struct {
+	names []MarketName
+	pages map[string]UsernamePage
+	due   []string
+	tried []string
+}
+
+func (m *memoryStore) SaveNames(_ context.Context, names []MarketName, _ time.Time) error {
+	m.names = append(m.names, names...)
+	return nil
+}
+func (m *memoryStore) SavePage(_ context.Context, page UsernamePage) error {
+	if old, ok := m.pages[page.Username]; ok {
+		page.Bids = append(page.Bids, old.Bids...)
+	}
+	m.pages[page.Username] = page
+	return nil
+}
+func (m *memoryStore) Page(_ context.Context, name string) (UsernamePage, error) {
+	page, ok := m.pages[name]
+	if !ok {
+		return UsernamePage{}, ErrNotFound
+	}
+	return page, nil
+}
+func (m *memoryStore) Stored(context.Context, string, string, int) ([]StoredName, error) {
+	return []StoredName{{Username: "first", Status: "sold"}, {Username: "second", Status: "sold"}}, nil
+}
+func (m *memoryStore) NextDue(context.Context, time.Time) (string, error) {
+	if len(m.due) == 0 {
+		return "", ErrNotFound
+	}
+	return m.due[0], nil
+}
+func (m *memoryStore) Tried(_ context.Context, name string, _ time.Time) error {
+	m.tried = append(m.tried, name)
+	return nil
+}
+
+func TestFragmentReadsAreStoredAndOutliveFragment(t *testing.T) {
+	down := false
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+"?"+r.URL.RawQuery)
+		switch {
+		case down:
+			w.WriteHeader(500)
+		case r.URL.Path == "/username/lotname":
+			w.Write([]byte(usernamePageFixture()))
+		default:
+			w.Write([]byte("<th>Username</th>" + fragmentFixtureRow("lotname", "", "On auction", "11")))
+		}
+	}))
+	defer server.Close()
+	store := &memoryStore{pages: map[string]UsernamePage{}, due: []string{"lotname"}}
+	search := NewFragmentSearch()
+	search.base, search.Store = server.URL+"/", store
+	ctx, now := context.Background(), time.Now()
+
+	// The first step reads the auction list, a later one the page due.
+	if err := search.collectStep(ctx, 0, now); err != nil || len(store.names) != 1 {
+		t.Fatalf("list step: %v %+v", err, store.names)
+	}
+	if err := search.collectStep(ctx, 1, now); err != nil || len(store.pages["lotname"].Bids) != 2 || len(store.tried) != 1 {
+		t.Fatalf("page step: %v %+v", err, store)
+	}
+	// A later read adds to what is held rather than replacing it.
+	if page, err := search.page(ctx, "lotname", now.Add(2*time.Minute)); err != nil || len(page.Bids) != 4 {
+		t.Fatalf("history: %v %d", err, len(page.Bids))
+	}
+	down = true
+	page, err := search.page(ctx, "lotname", now.Add(4*time.Minute))
+	if err == nil || !page.Stored || len(page.Bids) != 4 {
+		t.Fatalf("stored answer: %v %+v", err, page)
+	}
+	if want := "/?filter=auction&sort=ending"; asked[0] != want {
+		t.Fatalf("asked %v", asked)
+	}
+
+	gateway := New(Options{Fragment: search, APIKeys: []string{"test-key-0123456789abcdef0123456789"}})
+	call := func(target string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, target, nil)
+		r.Header.Set("X-API-Key", "test-key-0123456789abcdef0123456789")
+		w := httptest.NewRecorder()
+		gateway.ServeHTTP(w, r)
+		return w
+	}
+	if w := call("/v1/usernames:stored?status=sold&limit=1"); w.Code != 200 || !strings.Contains(w.Body.String(), `"next":"first"`) || strings.Contains(w.Body.String(), "second") {
+		t.Fatalf("stored list: %d %s", w.Code, w.Body)
+	}
+}

@@ -1,0 +1,91 @@
+package gateway
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	"github.com/falcnio/falcn/libs/money"
+	_ "github.com/lib/pq"
+)
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, all migrations).
+func TestDBFragmentStoreKeepsHistory(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := NewDBFragmentStore(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	price := func(decimal string) *money.Amount {
+		amount, err := money.Parse("GRAM", decimal)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return &amount
+	}
+	soon, later := now.Add(10*time.Minute), now.Add(48*time.Hour)
+	list := []MarketName{
+		{Username: "storedlater", Status: "auction", Price: price("5"), EndsAt: &later},
+		{Username: "storedsoon", Status: "auction", Price: price("11"), EndsAt: &soon},
+		{Username: "storedsoon", Status: "auction", Price: price("11"), EndsAt: &soon},
+		{Username: "storedtaken", Status: "taken"},
+	}
+	if err := store.SaveNames(ctx, list, now); err != nil {
+		t.Fatal(err)
+	}
+	if due, err := store.NextDue(ctx, now); err != nil || due != "storedsoon" {
+		t.Fatalf("the auction ending first is due first: %q %v", due, err)
+	}
+	if _, err := store.Page(ctx, "storedsoon"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a list row is not a page: %v", err)
+	}
+	wallet := &FragmentWallet{Address: "EQDx-3VRDlJ_q1MUaqvudwoXrW9ymdHEUWHtFm-2r0iu_cm6", Name: "dope.ton"}
+	page := UsernamePage{
+		Username: "storedsoon", Status: "auction", MinimumBid: price("11"), EndsAt: &soon, Source: "fragment.com", ObservedAt: now,
+		Bids:      []FragmentEntry{{Price: price("10"), At: now.Add(-time.Hour), Wallet: wallet}},
+		Ownership: []FragmentEntry{{Transferred: true, At: now.Add(-24 * time.Hour)}},
+		Offers:    []FragmentEntry{},
+	}
+	if err := store.SavePage(ctx, page); err != nil {
+		t.Fatal(err)
+	}
+	// The next read shows a newer bid only: the older one stays.
+	page.ObservedAt = now.Add(time.Minute)
+	page.Bids = []FragmentEntry{{Price: price("12.000000001"), At: now, Wallet: wallet}}
+	if err := store.SavePage(ctx, page); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SavePage(ctx, page); err != nil {
+		t.Fatal(err)
+	}
+	held, err := store.Page(ctx, "storedsoon")
+	if err != nil || len(held.Bids) != 2 || len(held.Ownership) != 1 || held.Bids[0].Price.Decimal() != "12.000000001" || held.Bids[1].Wallet.Name != "dope.ton" || !held.Ownership[0].Transferred || held.Ownership[0].Wallet != nil {
+		t.Fatalf("history: %+v %v", held, err)
+	}
+	names, err := store.Stored(ctx, "auction", "storedlater", 10)
+	if err != nil || len(names) != 1 || names[0].Username != "storedsoon" || names[0].Price.Decimal() != "11.000000000" {
+		t.Fatalf("stored: %+v %v", names, err)
+	}
+	if err := store.Tried(ctx, "storedlater", now); err != nil {
+		t.Fatal(err)
+	}
+	if due, err := store.NextDue(ctx, now.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("nothing is due just after reading: %q %v", due, err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM fragment_names WHERE value LIKE 'stored%'`); err != nil {
+		t.Fatal(err)
+	}
+}

@@ -304,6 +304,35 @@ export const groups: Group[] = [
         summary: "Date and price, from Telegram.",
       },
       {
+        method: "GET", path: "/v1/usernames/{username}/fragment", access: "key", title: "Bids, owners and offers",
+        summary: "One name as Fragment shows it, with the TON wallets.",
+        params: [["username", "4–32 letters, numbers or _."]],
+        returns: [["status", "Its state on Fragment."], ["highest_bid, minimum_bid, bid_step", "For an auction."], ["bids[], ownership[], offers[]", "Price, time and wallet of each."], ["more_bids", "Older bids exist on Fragment."]],
+        notes: ["Histories keep every entry we have seen. Fragment shows only the newest 10 at a time.", "20 reads a minute. Saved."],
+        response: `{
+  "username": "voidx0",
+  "status": "auction",
+  "highest_bid": { "currency": "GRAM", "amount": "10.000000000" },
+  "minimum_bid": { "currency": "GRAM", "amount": "11.000000000" },
+  "bids": [{
+    "price": { "currency": "GRAM", "amount": "10.000000000" },
+    "at": "2026-12-31T15:47:32Z",
+    "wallet": { "address": "EQ…" }
+  }],
+  "more_bids": false
+}`,
+      },
+      {
+        method: "GET", path: "/v1/usernames:stored", access: "key", title: "Every name we have kept",
+        summary: "Usernames read from Fragment, from our own database.",
+        params: [["status", "available, auction, for_sale, sold, taken or unavailable. Optional."], ["after", "next from the previous page."], ["limit", "1–500, 100 by default."]],
+        returns: [["results[].username", "The name."], ["results[].status", "Its state when last seen."], ["results[].seen_at", "When that was."], ["next", "Present when there is more."]],
+        notes: ["An entry is as it was last seen. An auction may have ended since."],
+        response: `{
+  "results": [{ "username": "voidx0", "status": "auction", "price": { "currency": "GRAM", "amount": "11.000000000" }, "seen_at": "2027-01-01T05:30:00Z" }]
+}`,
+      },
+      {
         method: "GET", path: "/v1/usernames:search", access: "key", title: "Auctions, sales and any name's state",
         summary: "Search a name, or list what is on auction, for sale or sold.",
         params: [["q", "4–32 letters, numbers or _. Leave it out to list."], ["status", "available, auction, for_sale, sold, taken or unavailable. A list needs auction, for_sale or sold."]],

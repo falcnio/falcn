@@ -1,0 +1,512 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Gift coverage measurement: counts only",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "scope",
+    "started_at",
+    "finished_at",
+    "client_layer",
+    "config",
+    "outcome",
+    "error_code",
+    "wait_seconds",
+    "source_calls",
+    "logout",
+    "listed",
+    "numbers",
+    "profiles",
+    "rate",
+    "projection",
+    "safe_rate_rps"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "scope": {
+      "const": "gift_coverage_measurement"
+    },
+    "started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "finished_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "client_layer": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rate_rps",
+        "collections",
+        "numbers",
+        "owners_per_source",
+        "pages_per_owner",
+        "soak_minutes"
+      ],
+      "properties": {
+        "rate_rps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "collections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "numbers": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owners_per_source": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pages_per_owner": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "soak_minutes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "outcome": {
+      "enum": [
+        "completed",
+        "flood_wait",
+        "auth_quarantined",
+        "unavailable"
+      ]
+    },
+    "error_code": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-z0-9_]{1,64}$"
+    },
+    "wait_seconds": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "source_calls": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "logout": {
+      "enum": [
+        "confirmed",
+        "unconfirmed",
+        "not_needed"
+      ]
+    },
+    "listed": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pages",
+        "gifts",
+        "owner_telegram",
+        "owner_wallet",
+        "owner_name_only",
+        "owner_none",
+        "owner_unreadable"
+      ],
+      "properties": {
+        "pages": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gifts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_telegram": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_wallet": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_name_only": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_none": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_unreadable": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "numbers": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reads",
+        "refused",
+        "gifts",
+        "owner_telegram",
+        "owner_wallet",
+        "owner_name_only",
+        "owner_none",
+        "owner_unreadable"
+      ],
+      "properties": {
+        "reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "refused": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "gifts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_telegram": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_wallet": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_name_only": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_none": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "owner_unreadable": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "profiles": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "listed",
+        "numbers"
+      ],
+      "properties": {
+        "listed": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sampled",
+            "read",
+            "refused",
+            "empty",
+            "requests",
+            "collectibles_returned",
+            "collectibles_reported",
+            "already_known",
+            "hosted",
+            "unfinished",
+            "size",
+            "new_gifts_per_request"
+          ],
+          "properties": {
+            "sampled": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "read": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "refused": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "empty": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requests": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "collectibles_returned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "collectibles_reported": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "already_known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hosted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unfinished": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "one",
+                "two_to_five",
+                "six_to_twenty",
+                "twenty_one_to_hundred",
+                "over_hundred"
+              ],
+              "properties": {
+                "one": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "two_to_five": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "six_to_twenty": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "twenty_one_to_hundred": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "over_hundred": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "new_gifts_per_request": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        },
+        "numbers": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "sampled",
+            "read",
+            "refused",
+            "empty",
+            "requests",
+            "collectibles_returned",
+            "collectibles_reported",
+            "already_known",
+            "hosted",
+            "unfinished",
+            "size",
+            "new_gifts_per_request"
+          ],
+          "properties": {
+            "sampled": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "read": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "refused": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "empty": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requests": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "collectibles_returned": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "collectibles_reported": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "already_known": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "hosted": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unfinished": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "size": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "one",
+                "two_to_five",
+                "six_to_twenty",
+                "twenty_one_to_hundred",
+                "over_hundred"
+              ],
+              "properties": {
+                "one": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "two_to_five": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "six_to_twenty": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "twenty_one_to_hundred": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "over_hundred": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            },
+            "new_gifts_per_request": {
+              "type": [
+                "number",
+                "null"
+              ],
+              "minimum": 0
+            }
+          }
+        }
+      }
+    },
+    "rate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_rps",
+        "seconds",
+        "requests",
+        "achieved_rps",
+        "flood_wait_after_seconds"
+      ],
+      "properties": {
+        "target_rps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "seconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "requests": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "achieved_rps": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "flood_wait_after_seconds": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "projection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "assumed_gifts",
+        "new_gifts_per_request",
+        "from_listed_owners",
+        "from_number_owners",
+        "days_at_1_rps",
+        "days_at_3_rps"
+      ],
+      "properties": {
+        "assumed_gifts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "new_gifts_per_request": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "from_listed_owners": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "from_number_owners": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "days_at_1_rps": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "days_at_3_rps": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "safe_rate_rps": {
+      "type": "null"
+    }
+  }
+}

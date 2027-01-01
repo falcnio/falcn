@@ -586,6 +586,37 @@ on STARGIFT_SLUG_INVALID for (C, n) with n <= expected:
 
 Items whose owner is hidden still count as **known**; their `owner.kind` is `hidden`.
 
+#### 6.9.1 Covering every issued gift (added 2027-01-01)
+
+**Goal.** For every collection and every number from 1 to `issued`: the gift's attributes, its owner as Telegram or the chain gives it (wallet, display name or hidden), and when that was checked. Listed gifts are only a part of this.
+
+**How.**
+
+| Step | Read | Gifts per request | Gives |
+|---|---|---|---|
+| 1. Chain | TON collection enumeration | up to 1,000 | on-chain gifts and their wallets; no Telegram budget used |
+| 2. Market | `getResaleStarGifts` | up to 100 | listed gifts with owners |
+| 3. Gaps | `getUniqueStarGift` by slug, every missing number | 1 | everything else |
+
+- The backfill alternates listing sweeps with bounded batches of gap reads (`BACKFILL_GAPS=1`), in separate journals. A batch is marked stored only after the database accepted it.
+- A collection needs one observed slug before its numbers can be read. A collection with nothing listed is not covered yet.
+- When `issued` grows, the new numbers are read at once.
+
+**No profile shortcut (measured 2027-01-01).** The first design read each owner's profile to get many gifts in one request. Of 560 gifts (500 listed, 60 random numbers) Telegram gave a Telegram account id for **none**: 490 had a wallet address and 70 only a display name, and 54 of the 60 random numbers had only a name. A profile cannot be read from a name. Telegram's public gift pages do not link the account either (8 of 9 sampled pages showed a name, 1 an address). So there is no "open the owner's profile" for other people.
+
+**Duration.** About 11.3 million gifts were unknown on 2027-01-01, about 10 million of them not reachable from the chain. One request per gift:
+
+| Requests a second | One account | Two accounts |
+|---|---|---|
+| 1 | 116 days | 58 days |
+| 3 | 39 days | 19 days |
+
+The rate that holds for hours is unmeasured. Account 1 had two short flood waits at 1 request a second on 2026-12-30.
+
+**Freshness does not wait for a full pass.** Chain events move wallet-owned gifts, the resale sweep shows listing and price changes, and opening a gift on the site can read it live. Telegram sends no event when another user's gift moves, so a quiet gift can be old until its turn. Every record carries `checked_at` and old data is never labelled fresh.
+
+**Limits.** More sessions multiply the rate but stay under §6.2.2: our own accounts, no IP rotation, no evasion. Telegram may limit or ban a reading account. Its public `t.me/nft` pages are not used as a bulk source (§6.1, §16). Storage: production held 920,401 gifts in about 6 GB with 21 GB free on 2027-01-01, so a full set needs a much larger disk.
+
 ### 6.10 Scheduler and capacity model
 
 | Class | Trigger | Max staleness | Share of Telegram budget |

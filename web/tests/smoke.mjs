@@ -175,7 +175,7 @@ const fixture = createServer(async (req, res) => {
     return send({ collections: matches.slice(offset, offset + limit), next_cursor: offset + limit < matches.length ? String(offset + limit) : null });
   }
   if (url.pathname.endsWith("/attributes")) return send({ collection_id: "gift-1", attributes: ["Model A", "Model B"].map((name) => ({
-    ...attribute(name), kind: "model", item_count: name === "Model A" ? 103 : 102, listed_count: 100, floors: collections[0].floors,
+    ...attribute(name), kind: "model", item_count: name === "Model A" ? 103 : 102, listed_count: 100, telegram_listed_count: 100, floors: collections[0].floors,
   })) });
   if (url.pathname === "/v1/collections/1") return send(collections[0]);
   if (url.pathname === "/v1/collections/gift-1") return send(collections[0]);
@@ -302,7 +302,7 @@ const fixture = createServer(async (req, res) => {
     let text = ""; for await (const chunk of req) text += chunk;
     const body = text ? JSON.parse(text) : {};
     const limit = body.page?.limit ?? 60;
-    return send({ items: items.slice(0, limit).map(item => body.offers ? { ...item, offers: [offer] } : item), total: items.length, facets: [{ field: "model", values: [{ value: "Model A", count: 103, floors: [] }] }], next_cursor: null });
+    return send({ items: items.slice(0, limit).map(item => body.offers ? { ...item, offers: [offer] } : item), total: items.length, facets: [{ field: "model", values: [{ value: "Model A", count: 103, floors: [] }] }, { field: "collection", values: [{ value: "gift-1", count: 205, floors: [] }] }], next_cursor: null });
   }
   if (url.pathname === "/v1/items:prices" && req.method === "POST") {
     let text = ""; for await (const chunk of req) text += chunk;
@@ -465,6 +465,13 @@ try {
   const prices = await authenticatedFetch(`${base}/backend/v1/items:prices`, { method: "POST", body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
   assert.equal((await prices.json()).items[0].offers[0].price_usd, offer.price_usd);
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
+  const searchHTML = async (query) => (await authenticatedFetch(`${base}/search?${query}`)).text();
+  assert(/Fixture Bloom(<!-- -->)? <span class="count">205</.test(await searchHTML("counts=true")), "collection counts are named");
+  const backwards = await searchHTML("num_min=500&num_max=10");
+  assert(backwards.includes('aria-label="Remove From #10"') && backwards.includes('aria-label="Remove To #500"'), "a reversed number range is read in order");
+  assert((await searchHTML("collection=gift-1,gift-2")).includes("2 collections"), "two chosen collections are counted");
+  assert((await searchHTML("cursor=abc&back=-")).includes("Previous page"), "a passed page can be returned to");
+  assert((await searchHTML("cursor=abc")).includes("First page"), "a page with no history offers the first page");
   const statusPage = await (await fetch(`${base}/status`)).text();
   assert(statusPage.includes("Telegram’s catalog") && statusPage.includes("model and pattern stickers") && !statusPage.includes("GiftChanges"), "media sources on status");
   assert(statusPage.includes("foundation") && statusPage.includes("$0.67970725") && statusPage.includes("$0.998835"), "exact GRAM and USDT rates");

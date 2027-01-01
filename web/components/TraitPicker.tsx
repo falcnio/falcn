@@ -7,10 +7,24 @@ export type TraitOption = { name: string; count: number; colors?: Record<string,
 
 export const traitLabels: Record<TraitKind, string> = { model: "Model", pattern: "Pattern", backdrop: "Backdrop" };
 
+// Which gifts a trait's count covers.
+export type TraitScope = "all" | "listed" | "telegram" | "unlisted";
+
+type Attribute = {
+  kind: string; name: string; item_count: number; listed_count: number; telegram_listed_count: number;
+  colors?: Record<string, string>; media?: { image_url: string | null };
+};
+
+function countIn(a: Attribute, scope: TraitScope) {
+  if (scope === "listed") return a.listed_count;
+  if (scope === "telegram") return a.telegram_listed_count;
+  return scope === "unlisted" ? a.item_count - a.listed_count : a.item_count;
+}
+
 // Shape API attributes for the pickers, most common first.
-export function traitOptions(attributes: { kind: string; name: string; item_count: number; colors?: Record<string, string>; media?: { image_url: string | null } }[]) {
+export function traitOptions(attributes: Attribute[], scope: TraitScope = "all") {
   const found: Record<TraitKind, TraitOption[]> = { model: [], pattern: [], backdrop: [] };
-  for (const a of attributes) found[a.kind as TraitKind]?.push({ name: a.name, count: a.item_count, colors: a.colors, image: a.media?.image_url });
+  for (const a of attributes) found[a.kind as TraitKind]?.push({ name: a.name, count: countIn(a, scope), colors: a.colors, image: a.media?.image_url });
   for (const list of Object.values(found)) list.sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   return found;
 }
@@ -36,11 +50,13 @@ export default function TraitPicker({ kind, options, selected, onChange }: {
   kind: TraitKind; options: TraitOption[]; selected: string[]; onChange: (next: string[]) => void;
 }) {
   const [term, setTerm] = useState("");
+  // Only the first list starts open, so every heading stays within reach.
+  const [open] = useState(() => kind === "model" || selected.length > 0);
   const label = traitLabels[kind];
   const find = `Search ${label.toLowerCase()}s`;
   const shown = options.filter(option => option.name.toLowerCase().includes(term.toLowerCase()));
   return (
-    <details className="trait-picker" open>
+    <details className="trait-picker" open={open}>
       <summary>{label}<span>{selected.length ? `${selected.length} of ${options.length}` : options.length}</span></summary>
       <input type="search" className="trait-search" value={term} onChange={e => setTerm(e.target.value)}
         onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} placeholder={find + "…"} aria-label={find} />

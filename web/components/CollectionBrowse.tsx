@@ -56,7 +56,7 @@ export function CollectionFilters({ base, title, result }: { base: string; title
       </div>
       {!result.ok ? <p className="hint">Attribute options couldn’t be loaded.</p> :
         (["model", "pattern", "backdrop"] as const).map(kind => {
-          const options = traitOptions(result.data.attributes)[kind];
+          const options = traitOptions(result.data.attributes, sale)[kind];
           if (!options.length) return null;
           return <TraitPicker key={kind} kind={kind} options={options} selected={filters[kind]} onChange={next => choose(kind, next)} />;
         })}

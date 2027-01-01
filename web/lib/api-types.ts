@@ -1236,6 +1236,7 @@ export interface components {
             document_id?: string;
             item_count: number;
             listed_count: number;
+            telegram_listed_count: number;
             media?: components["schemas"]["MediaURLs"];
             floors: components["schemas"]["ListingFloor"][];
         };

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import SearchFilters, { type FilterValues } from "@/components/SearchFilters";
 import ItemGrid from "@/components/ItemGrid";
 import DataState from "@/components/DataState";
@@ -67,10 +67,27 @@ function withParams(sp: SP, mutate: (p: URLSearchParams) => void): string {
     if (v !== undefined) p.set(k, Array.isArray(v) ? v.join(",") : v);
   }
   p.delete("cursor");
+  p.delete("back");
   mutate(p);
   const qs = p.toString();
   return qs ? `/search?${qs}` : "/search";
 }
+
+// A range typed backwards means the same range. Swapping it in the URL values
+// keeps the fields, chips and results in step.
+function ordered(sp: SP): SP {
+  const min = intParam(sp.num_min), max = intParam(sp.num_max);
+  return min !== undefined && max !== undefined && min > max ? { ...sp, num_min: String(max), num_max: String(min) } : sp;
+}
+
+const collectionNames = cache(async () => {
+  const grid = await getCollectionGrid(false);
+  return new Map<string, string>(grid.ok ? grid.data.collections.map(c => [c.id, collectionName(c)]) : []);
+});
+
+// Cursors only run forwards, so the URL keeps the ones already passed. "-"
+// stands for the first page.
+const maxBack = 40;
 
 function toggleValue(list: string[], value: string): string[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
@@ -91,11 +108,7 @@ async function Filters({ values }: { values: FilterValues }) {
 
 // Each chosen value is a link that removes just that value.
 async function ActiveFilters({ sp, query }: { sp: SP; query: SearchParams }) {
-  const names = new Map<string, string>();
-  if (query.collection?.length) {
-    const grid = await getCollectionGrid(false);
-    if (grid.ok) for (const c of grid.data.collections) names.set(c.id, collectionName(c));
-  }
+  const names = query.collection?.length ? await collectionNames() : new Map<string, string>();
   const chips: { label: string; href: string }[] = [];
   for (const field of ["collection", "model", "pattern", "backdrop", "market"] as const) {
     for (const value of query[field] ?? []) {
@@ -151,9 +164,23 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
     );
   }
 
-  const nextHref = result.data.next_cursor
-    ? withParams(sp, (p) => p.set("cursor", result.data.next_cursor as string))
+  const nextCursor = result.data.next_cursor;
+  const back = query.cursor ? parseListParam(sp.back) : [];
+  const nextHref = nextCursor
+    ? withParams(sp, (p) => {
+        p.set("cursor", nextCursor);
+        p.set("back", [...back, query.cursor ?? "-"].slice(-maxBack).join(","));
+      })
     : null;
+  const previous = back.at(-1);
+  const previousHref = withParams(sp, (p) => {
+    if (!previous || previous === "-") return;
+    p.set("cursor", previous);
+    p.set("back", back.slice(0, -1).join(","));
+  });
+  const names = result.data.facets.some((facet) => facet.field === "collection" && facet.values.length)
+    ? await collectionNames()
+    : new Map<string, string>();
 
   return (
     <>
@@ -185,6 +212,8 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
                   const next = toggleValue(active, v.value);
                   if (next.length) p.set(facet.field, next.join(","));
                   else p.delete(facet.field);
+                  // Trait names belong to one collection.
+                  if (facet.field === "collection") for (const trait of ["model", "pattern", "backdrop"]) p.delete(trait);
                 });
                 return (
                   <FloorLink
@@ -195,7 +224,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
                     className={`chip fade-up ${isActive ? "chip-active" : ""}`}
                     aria-current={isActive ? "true" : undefined}
                   >
-                    {v.value} <span className="count">{v.count.toLocaleString("en-US")}</span>
+                    {(facet.field === "collection" && names.get(v.value)) || v.value} <span className="count">{v.count.toLocaleString("en-US")}</span>
                   </FloorLink>
                 );
               })}
@@ -207,7 +236,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
       )}
       <div className="mt-6 flex gap-2">
         {query.cursor ? (
-          <Link href={withParams(sp, () => {})} className="button">← {t.previousPage}</Link>
+          <Link href={previousHref} className="button">← {previous ? t.previousPage : "First page"}</Link>
         ) : null}
         {nextHref ? (
           <Link href={nextHref} className="button">{t.nextPage} →</Link>
@@ -219,7 +248,7 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
 
 export default async function SearchPage({ searchParams }: { searchParams: Promise<SP> }) {
   const t = getDictionary("en");
-  const sp = await searchParams;
+  const sp = ordered(await searchParams);
   const query = paramsToSearch(sp);
   const sortValue = typeof sp.sort === "string" && SORTS[sp.sort] ? sp.sort : ":";
   const values: FilterValues = {
@@ -247,7 +276,8 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
           <Suspense fallback={null}>
             <ActiveFilters sp={sp} query={query} />
           </Suspense>
-          <Suspense fallback={<div aria-busy="true" aria-label={t.loading}><PageSkeleton wide /></div>}>
+          {/* Keyed so a new search shows loading instead of the old results. */}
+          <Suspense key={JSON.stringify(query)} fallback={<div aria-busy="true" aria-label={t.loading}><PageSkeleton wide /></div>}>
             <SearchResults sp={sp} query={query} />
           </Suspense>
         </div>

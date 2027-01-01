@@ -3,9 +3,12 @@ package sources
 import (
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/falcnio/falcn/libs/events"
 )
 
 var observed = time.Date(2026, 12, 1, 0, 0, 10, 0, time.UTC)
@@ -117,6 +120,32 @@ func TestCatalogUnknownSupplyIsExplicitAndDistinctFromZero(t *testing.T) {
 	resale.AvailabilityResale = &negative
 	if resale.Validate() == nil {
 		t.Fatal("negative resale stock accepted")
+	}
+}
+
+// Every field the runner can write must be accepted back: the strict decoder
+// lists allowed names by hand, and a missed one stops the whole backfill.
+func TestEveryCollectionFieldSurvivesTheStrictDecoder(t *testing.T) {
+	count := int64(1)
+	full := Collection{
+		Original: &events.OriginalGift{DocumentID: "5", MIMEType: "application/x-tgsticker", Stars: "250"},
+		GiftID:   "1", Title: pointer("Title"), Issued: pointer(uint32(1)), Total: pointer(uint32(2)),
+		AvailabilityResale: &count, ResellMinStars: &count,
+	}
+	for fields, i := reflect.ValueOf(full), 0; i < fields.NumField(); i++ {
+		if fields.Field(i).IsZero() {
+			t.Fatalf("set %s in this test", fields.Type().Field(i).Name)
+		}
+	}
+	var back Collection
+	if err := json.Unmarshal(mustJSON(t, full), &back); err != nil || !reflect.DeepEqual(full, back) || back.Validate() != nil {
+		t.Fatalf("collection lost in decoding: %+v %v", back, err)
+	}
+	for _, bad := range []string{`"original":null`, `"original":{"document_id":"5","mime_type":"application/x-tgsticker","stars":"250","sender":"1"}`} {
+		var rejected Collection
+		if json.Unmarshal([]byte(`{"gift_id":"1","title":null,"issued":null,"total":null,`+bad+`}`), &rejected) == nil {
+			t.Fatalf("accepted %s", bad)
+		}
 	}
 }
 

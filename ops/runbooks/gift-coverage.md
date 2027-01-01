@@ -27,10 +27,31 @@ Set for the account 1 worker (`lochin-backfill@0`):
 [Service]
 Environment=BACKFILL_GAPS=1
 Environment=BACKFILL_GAP_SHARD_COUNT=1
+Environment=BACKFILL_SHARD_COUNT=1
 ```
 
-Then `sudo systemctl daemon-reload && sudo systemctl start lochin-backfill@0`.
-Listing and gap turns alternate. Gap journals are in
+Then `sudo systemctl daemon-reload && sudo systemctl restart lochin-backfill@0`.
+Listing and gap turns alternate. The last line lets account 1 sweep every
+collection while account 2 serves live checks. Gap journals are in
 `~/lochin-backfill/journal-gaps0` and are never archived. `BACKFILL_MAX_PROBES`
-(3000) bounds one batch. Delete the drop-in to return to listing sweeps only.
-Watch `~/lochin-backfill/worker0.log`, disk space and flood waits.
+(1500) bounds one gap batch. Delete the drop-in to return to listing sweeps of
+half the catalog only. Watch `~/lochin-backfill/worker0.log`, disk space and
+flood waits.
+
+## Short pauses
+
+A flood wait of up to `BACKFILL_PAUSE_LONGEST` (60) seconds is served in place
+and the turn goes on, up to `BACKFILL_PAUSES_PER_HOUR` (20). Gap reads start
+1.1 s apart, spread further after each pause and ease back after 300 clean
+reads; the spacing is kept in `~/lochin-backfill/pace0.json`. A longer wait, or
+too many, ends the turn, and the older rules stop the worker (over 300 s, or
+more than 3 such endings in an hour). `BACKFILL_PAUSE_LONGEST=0` restores the
+old behaviour.
+
+## Removing sold listings
+
+A listing is removed after two complete sweeps of its collection do not see it.
+A sweep is complete when it saw at least 95% of Telegram's reported count, in
+one run, with nothing skipped. A collection where more than 20% of listings are
+unseen keeps them all (the mass-miss guard), and the batch summary counts it in
+`mass_miss_guard_collections`.

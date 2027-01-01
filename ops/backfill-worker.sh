@@ -159,14 +159,16 @@ while true; do
   # BACKFILL_GAPS=1: every other invocation reads missing numbers one by one,
   # a bounded batch at a time. BACKFILL_GAP_SHARD_COUNT=1 lets one account
   # cover every collection while the other is busy.
-  run_journal="$JOURNAL"; shard_count=2; max_probes=200000; gap_args=()
+  run_journal="$JOURNAL"; shard_count="${BACKFILL_SHARD_COUNT:-2}"; max_probes=200000; gap_args=()
+  max_collections="${BACKFILL_LISTING_COLLECTIONS:-3}"
   if [ "${BACKFILL_GAPS:-0}" = "1" ] && [ -z "$floor_flag" ]; then
     if [ "$(cat "$RESULTS/gap-turn" 2>/dev/null)" = "1" ]; then
       echo 0 > "$RESULTS/gap-turn"
       mkdir -p "$GAP_JOURNAL"
       run_journal="$GAP_JOURNAL"; listing_flag=""; gap_args=(--delta)
       shard_count="${BACKFILL_GAP_SHARD_COUNT:-2}"
-      max_probes="${BACKFILL_MAX_PROBES:-3000}"
+      max_probes="${BACKFILL_MAX_PROBES:-1500}"
+      max_collections=3
     else
       echo 1 > "$RESULTS/gap-turn"
     fi
@@ -178,7 +180,10 @@ while true; do
   .venv/bin/python ops/run_backfill.py --live --session broker \
     --envelope-path "$ENVELOPE" --broker-url http://127.0.0.1:8091 \
     --journal-dir "$run_journal" --shard-index "$SHARD" --shard-count "$shard_count" \
-    --max-collections 3 --max-pages 100000 --max-probes "$max_probes" --new-only \
+    --max-collections "$max_collections" --max-pages 100000 --max-probes "$max_probes" --new-only \
+    --pause-longest "${BACKFILL_PAUSE_LONGEST:-60}" \
+    --pauses-per-hour "${BACKFILL_PAUSES_PER_HOUR:-20}" \
+    --pace-file "$BACKFILL_HOME/pace$SHARD.json" \
     $listing_flag $floor_flag "${gap_args[@]}" "${prio_args[@]}" \
     --park-file "$PARK" --results-dir "$RESULTS" --output "$bundle" \
     > "$RESULTS/last-run.json" 2> "$RESULTS/last-run.err" &

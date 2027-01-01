@@ -3371,3 +3371,35 @@ stored) and with TonAPI.
 - Verified: contract tests (backfill 30, coverage measurement 8) and a
   simulation of the worker script on the server in `/tmp`. Not deployed; the
   worker is still stopped.
+
+## Gap reads started — 2027-01-01
+
+- Merged PRs #79 and #80, deployed `2b106ad`, and started `lochin-backfill@0`
+  with gap turns at about 07:32 UTC. The stuck batch was written; stored items
+  went from 913,760 to 924,519 by 08:15.
+- `getUniqueStarGift` drew a 3 s flood wait after 60 reads in a row at one a
+  second. A flood ends the run, sleeps 300 s, and four in an hour stop the
+  worker. Set `BACKFILL_MAX_PROBES=50` (two batches of 50 then passed) and
+  `BACKFILL_FLOOR_EVERY=3600`, since each price-check pass also drew a 21 s wait.
+  At this setting gap reads are about 7,000 a day. The limit's window is
+  unmeasured.
+- Found: every batch fails the database comparison, because active Telegram
+  listings (919,692) exceed the snapshot's 500,000 cap. Batches fall back to
+  first-observation mode, which never marks a listing removed. Not fixed.
+
+## Sold listings and lookup pace — 2027-01-01
+
+- Reread §§6.2.2–6.2.3 and 6.9. Two causes kept sold gifts listed: the database
+  comparison refused to load over 500,000 active listings, and today's full
+  sweeps saw 96.7–98.8% of Telegram's reported count, under the 99% bar.
+- Bundles are now compared one collection at a time (same events as before,
+  checked by test), and the bar is 95%. Evidence over 272 saved sweeps: 92% of
+  sweeps from 27–30 December passed 99%, none of 12 today; a listed gift was
+  missed twice in a row in 0.036% of cases. Active listings not seen by recent
+  sweeps were 7% (12–72 h old) and 17% (under 12 h).
+- The worker waits out flood waits up to 60 s and spaces gap reads adaptively,
+  and account 1 sweeps the whole catalog (`BACKFILL_SHARD_COUNT=1`).
+- Verified: `go test ./...`, contract tests, and a read-only dry run on the
+  server (37,446 listings: 2,909 price or miss updates, 19 removals, one
+  collection held by the guard; 13 s, 372 MB against 326 MB before). The
+  database test of removal runs in CI. Not deployed.

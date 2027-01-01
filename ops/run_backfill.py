@@ -280,8 +280,98 @@ class CollectionJournal:
         self.append({"type": "error", "kind": kind})
 
 
+# A sweep that saw at least this share of Telegram's reported count may remove
+# listings, after two misses. Measured 2027-01-01 over 272 saved sweeps: today's
+# full sweeps saw 97-99%, and a still-listed gift was missed twice in a row in
+# 0.036% of cases.
+SWEEP_SEEN_PERCENT = 95
+
+
+class Pauses:
+    """Wait out short flood waits inside a run instead of ending it.
+
+    A wait longer than ``longest`` seconds, or ``per_hour`` waits within an
+    hour, still ends the run, and the worker's own stop rules apply. Gift
+    reads are spaced further apart after each pause and eased back after a
+    long clean stretch, so a run settles just under what Telegram allows.
+    The provider's full wait is always served: the source parks its bucket.
+    """
+
+    FASTEST, SLOWEST, CLEAN = 1.0, 10.0, 300
+
+    def __init__(self, longest, per_hour, interval=1.1, clock=time.monotonic, sleep=asyncio.sleep):
+        self.longest, self.per_hour = longest, per_hour
+        self.interval = min(max(float(interval), self.FASTEST), self.SLOWEST)
+        self.clock, self.sleep = clock, sleep
+        self.waited = 0
+        self._recent = []
+        self._last = None
+        self._clean = 0
+
+    def allow(self, seconds):
+        now = self.clock()
+        self._recent = [at for at in self._recent if now - at < 3600]
+        if not 0 <= seconds <= self.longest or len(self._recent) >= self.per_hour:
+            return False
+        self._recent.append(now)
+        self.waited += 1
+        return True
+
+    async def space(self):
+        """Hold gift reads ``interval`` seconds apart."""
+        if self._last is not None:
+            delay = self._last + self.interval - self.clock()
+            if delay > 0:
+                await self.sleep(delay)
+        self._last = self.clock()
+
+    def slow(self):
+        self.interval = min(self.interval * 1.3, self.SLOWEST)
+        self._clean = 0
+
+    def read(self):
+        self._clean += 1
+        if self._clean >= self.CLEAN:
+            self.interval = max(self.interval * 0.95, self.FASTEST)
+            self._clean = 0
+
+
+def load_pace(path):
+    """The spacing the last run settled on, or None."""
+    try:
+        value = json.loads(Path(path).read_text(encoding="utf-8"))["interval_seconds"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return value if type(value) in (int, float) and 0 < value < 3600 else None
+
+
+def save_pace(path, interval):
+    Path(path).write_text(json.dumps({"interval_seconds": round(interval, 3)}), encoding="utf-8")
+
+
+async def _probe(source, slug, pauses):
+    """One gap read, paced, waiting out a short flood wait and asking again."""
+    while True:
+        if pauses is not None:
+            await pauses.space()
+        try:
+            detail = await source.gift_detail(slug)
+        except ResaleFloodWaitError as exc:
+            if pauses is None or not pauses.allow(exc.seconds):
+                raise
+            pauses.slow()
+            continue
+        except ResaleSlugInvalidError:
+            if pauses is not None:
+                pauses.read()
+            raise
+        if pauses is not None:
+            pauses.read()
+        return detail
+
+
 async def sweep_collection(source, gift_id, *, page_size, max_pages, max_items,
-                           journal=None, sort_by_price=False):
+                           journal=None, sort_by_price=False, pauses=None):
     """Page the resale list to exhaustion or an explicit bound.
 
     Returns (gifts, listings, complete, pages, aborted, flood_seconds,
@@ -321,6 +411,8 @@ async def sweep_collection(source, gift_id, *, page_size, max_pages, max_items,
             else:
                 page = await source.resale_page(gift_id, offset, page_size)
         except ResaleFloodWaitError as exc:
+            if pauses is not None and pauses.allow(exc.seconds):
+                continue
             aborted, flood_seconds = True, exc.seconds
             break
         except ResaleAdapterError as exc:
@@ -426,7 +518,7 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                        journal_dir=None, park_out=None, wall_now=None,
                        listing_only=False, floor_only=False, stats_out=None,
                        replay_done=True, priority_collections=None,
-                       delta=False, emitted_out=None):
+                       delta=False, emitted_out=None, pauses=None):
     """Run steps 1-3 over this shard's catalog slice; return the bundle dict.
 
     catalog_collections: normalized catalog rows ({gift_id, title, ...}).
@@ -518,7 +610,7 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                     replay_sweep_complete = bool(
                         journal.skipped_gifts == 0
                         and journal.last_count is not None
-                        and len(journal_slugs) * 100 >= journal.last_count * 99)
+                        and len(journal_slugs) * 100 >= journal.last_count * SWEEP_SEEN_PERCENT)
                     collections_out.append({
                         "gift_id": gift_id, "title": entry.get("title"),
                         "issued": done.get("issued"), "total": done.get("total"),
@@ -549,7 +641,7 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                     source, gift_id, page_size=page_size,
                     max_pages=1 if floor_only else max_pages,
                     max_items=max_items, journal=journal,
-                    sort_by_price=floor_only))
+                    sort_by_price=floor_only, pauses=pauses))
             skipped_total += skipped_fresh
             if sweep_error_kind == "skip_rate":
                 if stats_out is not None:
@@ -565,7 +657,7 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
             unique_slugs = {g["slug"] for g in gifts_c}
             count_ok = (
                 last_count is not None
-                and len(unique_slugs) * 100 >= last_count * 99)
+                and len(unique_slugs) * 100 >= last_count * SWEEP_SEEN_PERCENT)
             sweep_complete_out = bool(
                 sweep_complete and not sweep_aborted
                 and sweep_error_kind is None and total_skipped_hist == 0
@@ -621,7 +713,7 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                         break
                     probes_used += 1
                     try:
-                        detail = await source.gift_detail("%s-%d" % (prefix, num))
+                        detail = await _probe(source, "%s-%d" % (prefix, num), pauses)
                     except ResaleSlugInvalidError:
                         record = {"gift_id": gift_id, "num": num,
                                   "observed_at": _iso(now())}
@@ -700,6 +792,8 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
                 aborted = True
         elif not aborted:
             consecutive_errors = 0
+        if delta and journal is not None and journal.emitted_gifts:
+            sweep_complete_out = False
         collections_out.append({
             "gift_id": gift_id,
             "title": entry.get("title"),
@@ -744,7 +838,9 @@ async def run_backfill(source, catalog_collections, *, page_size=DEFAULT_PAGE_SI
         "observed_at": _iso(now()),
         # Listing-only / floor passes never claim completeness: unlisted
         # items were deliberately not probed this campaign.
-        "complete": bool(complete and not aborted and not listing_only and not floor_only),
+        # A delta bundle holds only new facts, so it never claims completeness
+        # either (a complete bundle removes what it does not list).
+        "complete": bool(complete and not aborted and not listing_only and not floor_only and not delta),
         "collections": collections_out,
         "gifts": gifts_out,
         "listings": listings_out,
@@ -799,6 +895,12 @@ def build_parser():
     parser.add_argument("--new-only", action="store_true",
                         help="Do not replay journal-done collections into the output bundle "
                              "(emits only newly processed collections to avoid repeated conflict replay)")
+    parser.add_argument("--pause-longest", type=int, default=0,
+                        help="Wait out flood waits up to this many seconds inside the run (0: end it)")
+    parser.add_argument("--pauses-per-hour", type=int, default=20,
+                        help="End the run after this many waited flood waits in an hour")
+    parser.add_argument("--pace-file", type=Path, default=None,
+                        help="Keeps the gap-read spacing between runs")
     parser.add_argument("--delta", action="store_true",
                         help="Emit only journal facts not yet marked as stored")
     parser.add_argument("--mark-applied", type=Path, default=None,
@@ -908,6 +1010,10 @@ async def _live_main(args, environ):
     stats_out = {}
     emitted = []
     bundle = None
+    pauses = None
+    if args.pause_longest > 0:
+        saved = load_pace(args.pace_file) if args.pace_file else None
+        pauses = Pauses(args.pause_longest, args.pauses_per_hour, **({"interval": saved} if saved else {}))
     try:
         await source.connect()
         catalog = await source.catalog()
@@ -929,8 +1035,14 @@ async def _live_main(args, environ):
             priority_collections=priority_list or None,
             delta=bool(args.delta),
             emitted_out=emitted,
+            pauses=pauses,
         )
         stats_out["emitted"] = emitted
+        if pauses is not None:
+            stats_out["pauses"] = pauses.waited
+            stats_out["read_spacing_seconds"] = round(pauses.interval, 3)
+            if args.pace_file:
+                save_pace(args.pace_file, pauses.interval)
         # Preserve the full catalog even when the resale sweep is sharded
         # or skipped. Its observation time precedes the sweep watermark.
         bundle["catalog"] = catalog
@@ -997,6 +1109,8 @@ def main(argv=None, environ=None):
         "stop_reason": "skip_rate_exceeded" if skip_abort else None,
         "parked": parked,
         "park_seconds": int(park_seconds) if parked else None,
+        "pauses_waited": stats_out.get("pauses"),
+        "read_spacing_seconds": stats_out.get("read_spacing_seconds"),
         "collections": len(bundle["collections"]),
         "gifts": len(bundle["gifts"]),
         "listings": len(bundle["listings"]),

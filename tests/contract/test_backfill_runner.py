@@ -191,12 +191,83 @@ class RunnerLogicTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(nums(again), ([2, 1], [2], [3], 5))
             sidecar = Path(directory) / "batch.json.emitted.json"
             sidecar.write_text(json.dumps(emitted), encoding="utf-8")
+            self.assertFalse(again["complete"])
             self.assertEqual(run_backfill.mark_applied(sidecar), 1)
             self.assertFalse(sidecar.exists())
             # Marked: only what is new, with the collection's supply intact.
             rest, _ = await batch(10, directory)
             self.assertEqual(nums(rest), ([4, 5], [], [], 5))
             self.assertEqual(_journal_records(directory, GIFT_ID)[-1]["type"], "done")
+
+    async def test_short_flood_waits_are_sat_out(self):
+        class Flooding(FakeBackfillSource):
+            """The sweep page and the second gap read are refused once."""
+
+            def __init__(self, seconds, **kwargs):
+                super().__init__(**kwargs)
+                self.seconds, self.refused = seconds, set()
+
+            async def resale_page(self, *args, **kwargs):
+                if "page" not in self.refused:
+                    self.refused.add("page")
+                    raise run_backfill.ResaleFloodWaitError(self.seconds)
+                return await super().resale_page(*args, **kwargs)
+
+            async def gift_detail(self, slug):
+                if slug == "TestBloom-3" and slug not in self.refused:
+                    self.refused.add(slug)
+                    self.detail_calls.append(slug)
+                    raise run_backfill.ResaleFloodWaitError(self.seconds)
+                return await super().gift_detail(slug)
+
+        def source(seconds):
+            return Flooding(
+                seconds,
+                pages=[{"listings": [listing_fact(2)], "gifts": [gift_fact(2)],
+                        "next_offset": "", "has_more": False, "count": 1}],
+                details={("TestBloom-%d" % n): {"gift": gift_fact(n), "listing": None}
+                         for n in (1, 3, 4, 5)},
+            )
+
+        clock = [0.0]
+
+        async def sleep(seconds):
+            clock[0] += seconds
+
+        def pauses(longest=60, per_hour=20):
+            return run_backfill.Pauses(longest, per_hour, clock=lambda: clock[0], sleep=sleep)
+
+        patient, out, short = pauses(), {}, source(21)
+        bundle = await run_backfill.run_backfill(short, CATALOG, park_out=out, pauses=patient)
+        self.assertEqual(sorted(g["num"] for g in bundle["gifts"]), [1, 2, 3, 4, 5])
+        self.assertEqual((out, patient.waited), ({}, 2))
+        self.assertEqual(short.detail_calls.count("TestBloom-3"), 2)
+        # Spacing grew after the gap read was refused.
+        self.assertGreater(patient.interval, 1.1)
+        self.assertTrue(bundle["collections"][0]["sweep_complete"])
+
+        # Too long a wait, or too many, still ends the run.
+        for limit in (pauses(longest=10), pauses(per_hour=1)):
+            out = {}
+            bundle = await run_backfill.run_backfill(source(21), CATALOG, park_out=out, pauses=limit)
+            self.assertEqual(out, {"seconds": 21})
+            self.assertFalse(bundle["complete"])
+
+    def test_pace_eases_back_and_is_kept_between_runs(self):
+        pauses = run_backfill.Pauses(60, 20, interval=2.0)
+        for _ in range(run_backfill.Pauses.CLEAN):
+            pauses.read()
+        self.assertAlmostEqual(pauses.interval, 1.9)
+        for _ in range(20):
+            pauses.slow()
+        self.assertEqual(pauses.interval, run_backfill.Pauses.SLOWEST)
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "pace.json"
+            self.assertIsNone(run_backfill.load_pace(path))
+            run_backfill.save_pace(path, pauses.interval)
+            self.assertEqual(run_backfill.load_pace(path), 10.0)
+            path.write_text('{"interval_seconds": "fast"}', encoding="utf-8")
+            self.assertIsNone(run_backfill.load_pace(path))
 
     async def test_probe_bound_marks_incomplete(self):
         source = FakeBackfillSource(
@@ -333,18 +404,17 @@ class RunnerLogicTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(bundle["collections"][0]["sweep_complete"], True)
 
     async def test_sweep_complete_requires_count_coverage_and_single_run(self):
-        # Unique slugs below 99% of reported count -> not sweep-complete.
-        gifts = [gift_fact(n) for n in range(1, 91)]
-        source = FakeBackfillSource(
-            pages=[{"listings": [listing_fact(n) for n in range(1, 91)],
-                    "gifts": gifts, "next_offset": "", "has_more": False,
-                    "count": 100}],
-        )
+        # A sweep that saw under 95% of the reported count removes nothing.
         catalog = [{"gift_id": GIFT_ID, "title": "T", "issued": None, "total": 10,
                     "availability_resale": 100}]
-        bundle = await run_backfill.run_backfill(
-            source, catalog, listing_only=True)
-        self.assertEqual(bundle["collections"][0]["sweep_complete"], False)
+        for seen, complete in ((94, False), (95, True)):
+            source = FakeBackfillSource(
+                pages=[{"listings": [listing_fact(n) for n in range(1, seen + 1)],
+                        "gifts": [gift_fact(n) for n in range(1, seen + 1)],
+                        "next_offset": "", "has_more": False, "count": 100}],
+            )
+            bundle = await run_backfill.run_backfill(source, catalog, listing_only=True)
+            self.assertEqual(bundle["collections"][0]["sweep_complete"], complete, seen)
 
     async def test_floor_only_single_price_page_no_probes_no_journal(self):
         def listing_with(slug_num, currency, price):

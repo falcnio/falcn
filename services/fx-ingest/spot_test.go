@@ -3,6 +3,7 @@ package fxingest
 import (
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -104,5 +105,61 @@ func TestSpotRejectsDelayedAndHonorsRetryAfter(t *testing.T) {
 	_, _, err = endpoint.fetch(t.Context())
 	if err == nil || time.Until(endpoint.retryAt) < 119*time.Second {
 		t.Fatal("missing backoff")
+	}
+}
+
+// A slow new connection must not cost a healthy venue its quote, while a venue
+// that stays slow or is down must still leave GRAM out.
+func TestSpotFirstFetchExcludesConnectionSetup(t *testing.T) {
+	const kraken = `{"error":[],"result":{"TONUSD":{"b":["0.680"],"a":["0.681"]},"USDTZUSD":{"b":["0.99883"],"a":["0.99884"]}}}`
+	const binance = `{"symbol":"GRAMUSDT","bidPrice":"0.680","askPrice":"0.681"}`
+	// With Kraken's Date half a second back, this wait always passes two seconds.
+	const slow = 1600 * time.Millisecond
+	for _, tc := range []struct {
+		name  string
+		delay func(request int32) time.Duration
+		down  bool
+		ticks int
+	}{
+		{"slow to connect", func(request int32) time.Duration {
+			if request == 1 {
+				return slow
+			}
+			return 0
+		}, false, 3},
+		{"always slow", func(int32) time.Duration { return slow }, false, 1},
+		{"unavailable", func(int32) time.Duration { return 0 }, true, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/binance" {
+					w.Header().Set("Date", time.Now().Add(-500*time.Millisecond).UTC().Format(http.TimeFormat))
+					_, _ = w.Write([]byte(kraken))
+					return
+				}
+				time.Sleep(tc.delay(requests.Add(1)))
+				if tc.down {
+					w.WriteHeader(http.StatusServiceUnavailable)
+					return
+				}
+				_, _ = w.Write([]byte(binance))
+			}))
+			defer server.Close()
+			source, err := NewSpotSource(HTTPFeedConfig{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			source.binance.feed.url = server.URL + "/binance"
+			source.kraken.feed.url = server.URL + "/kraken"
+			ticks, err := source.Fetch(t.Context())
+			if err != nil {
+				t.Fatalf("fetch: %v", err)
+			}
+			// One USDT tick, plus two GRAM observations when both venues are fresh.
+			if len(ticks) != tc.ticks {
+				t.Fatalf("got %d ticks, want %d: %+v", len(ticks), tc.ticks, ticks)
+			}
+		})
 	}
 }

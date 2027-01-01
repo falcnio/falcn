@@ -24,6 +24,7 @@ const (
 // Runner calls Fetch sequentially. A venue's backoff only pauses its own requests.
 type SpotSource struct {
 	binance, kraken spotEndpoint
+	connected       bool
 }
 
 type spotEndpoint struct {
@@ -131,9 +132,22 @@ func binanceMidpoint(data []byte) *big.Rat {
 	return midpoint(book.Bid, book.Ask)
 }
 
-// Fetch records a bounded observation, not a trade time. Kraken supplies both
-// USD books together. An absent cross never promotes a lone GRAM quote.
+// Fetch records a bounded observation, not a trade time. The first call opens
+// the connections before observing: otherwise one venue's DNS and TLS setup
+// ages the other venue's quote past the limit, and a one-shot process loses
+// GRAM although both feeds are healthy.
 func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
+	if !s.connected {
+		s.connected = true
+		// Discarded: only the observation below can be published.
+		_, _ = s.observe(ctx)
+	}
+	return s.observe(ctx)
+}
+
+// Kraken supplies both USD books together. An absent cross never promotes a
+// lone GRAM quote.
+func (s *SpotSource) observe(ctx context.Context) ([]Tick, error) {
 	type observation struct {
 		value *big.Rat
 		at    time.Time

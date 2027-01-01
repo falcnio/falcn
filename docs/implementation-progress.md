@@ -3572,3 +3572,16 @@ stored) and with TonAPI.
   compiler). Kraken was unreachable from that machine and the server was not
   accessed, so the probe has not been tried against the live feeds with this
   change. Not merged or deployed.
+
+## FX probe fix deployed — 2027-01-01
+
+- Merged falcnio/falcn#89 (`695c75a`; all CI jobs passed, including the race
+  detector and the database tests).
+- FX-only deploy run 53176832185 passed. The probe returned both currencies on
+  its first attempt and `fx-spot` was recreated. No new migration; gateway and
+  web were not switched.
+- Afterwards the public Status page showed GRAM and USDT as fresh, observed at
+  17:59:14 UTC.
+- One passing probe does not show reliability: before the change a single
+  attempt on the server passed about half the time. Repeated probe runs on the
+  server have not been made.

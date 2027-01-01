@@ -1,8 +1,8 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { CollectionBrowse, CollectionFilters } from "@/components/CollectionBrowse";
 import DataState from "@/components/DataState";
+import { RememberedLink } from "@/components/ListMemory";
 import { PageSkeleton } from "@/components/Skeleton";
 import { getCollection, getCollectionAttributes, getItems, itemsQuery, collectionFilters, collectionPageSize } from "@/lib/api";
 import CollectionStats from "@/components/CollectionStats";
@@ -59,7 +59,7 @@ export default async function CollectionPage({ params, searchParams }: { params:
   const attributes = getCollectionAttributes(id);
   const items = getItems(id, filters, collectionPageSize);
   const queryBase = itemsQuery(id, filters, collectionPageSize);
-  return <div><link rel="preconnect" href="https://nft.fragment.com" crossOrigin="anonymous" /><Link href="/collections" className="breadcrumb">← {t.collections}</Link>
+  return <div><link rel="preconnect" href="https://nft.fragment.com" crossOrigin="anonymous" /><RememberedLink href="/collections" className="breadcrumb">← {t.collections}</RememberedLink>
     <Suspense fallback={<div className="skeleton skeleton-title mt-5" />}><CollectionHeader id={id} result={collection} /></Suspense>
     <div className="collection-layout">
       <aside aria-label={t.filters} className="search-filters">

@@ -3270,3 +3270,27 @@ stored) and with TonAPI.
 - The first PR #74 PostgreSQL run included a gift seeded by an earlier
   coverage test. Scoped the search regression check to its own collection
   and verified the returned slug alongside the offer.
+
+## Filters kept when returning from a gift (2027-01-01)
+
+- Site links now return to each list as it was last filtered in the same browser
+  tab (`web/components/ListMemory.tsx`, sessionStorage): a gift's back link goes
+  to the search results it was opened from, or to its filtered collection; the
+  collection page's "← Collections" and the menu entries do the same. The menu
+  entry of the current page still opens it unfiltered.
+- The collections gallery sort order now lives in the URL (`?sort=`).
+- Verified locally on Windows: `npm --prefix web run typecheck`, `build`,
+  `smoke`, and click-through in the synthetic preview. "Load more" pages and
+  scroll position are not restored. Go checks were not run (web-only change);
+  not deployed.
+
+## Username search keeps its tab and text — 2027-01-01
+
+- A search with no NFT record no longer redirects to "Not owned": on "All" the
+  Fragment results show in place. Status and view tabs keep the search text; an
+  exact match opens its page only from the search box and otherwise lists in
+  place. Numbers share the same behaviour, without the Fragment fallback.
+  Name detail back links return to the list as it was last viewed.
+- Verified locally on Windows: `npm --prefix web run typecheck`, `build`,
+  `smoke` (new checks for these cases) and a synthetic-preview click-through.
+  Go checks were not run (web-only change); not deployed.

@@ -183,7 +183,6 @@
 .market-search svg { flex:none; color:var(--muted); }
 .market-search .prefix { color:var(--muted); font-weight:700; }
 .market-search input { flex:1; min-width:0; padding:10px 0; border:0; outline:none; background:transparent; color:var(--text); font-size:.95rem; text-align:left; }
-.market-note { margin-top:12px; color:var(--bad); font-size:.85rem; }
 .market { max-width:1060px; margin-inline:auto; }
 .market-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:14px; }
 .market-tools h2 { margin-right:auto; font-size:1.25rem; font-weight:800; }

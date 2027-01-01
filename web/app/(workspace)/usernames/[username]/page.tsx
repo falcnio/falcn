@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
+import { RememberedLink } from "@/components/ListMemory";
 import NameDetailView from "@/components/NameDetailView";
 import { UnownedDetail } from "@/components/UnownedNames";
 import { getName, getUnownedUsernames } from "@/lib/api";
@@ -26,7 +26,7 @@ export default async function UsernameDetailPage({ params }: { params: Promise<{
   if (!result.ok) {
     return (
       <div className="fade-up">
-        <Link href="/usernames" className="breadcrumb">← {t.usernames}</Link>
+        <RememberedLink href="/usernames" className="breadcrumb">← {t.usernames}</RememberedLink>
         <h1 className="mt-3 text-2xl font-bold break-all">@{username}</h1>
         <p className="card mt-4">{t.unavailable}</p>
       </div>

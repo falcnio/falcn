@@ -3573,6 +3573,20 @@ stored) and with TonAPI.
   accessed, so the probe has not been tried against the live feeds with this
   change. Not merged or deployed.
 
+## FX probe fix deployed — 2027-01-01
+
+- Merged falcnio/falcn#89 (`695c75a`; all CI jobs passed, including the race
+  detector and the database tests).
+- FX-only deploy run 53176832185 passed. The probe returned both currencies on
+  its first attempt and `fx-spot` was recreated. No new migration; gateway and
+  web were not switched.
+- Afterwards the public Status page showed GRAM and USDT as fresh, observed at
+  17:59:14 UTC.
+- Ten further dry runs of the deployed image on the server, each a new
+  container as in the deploy script, all returned GRAM and USDT (1.7-2.0 s per
+  run). Before the change it returned GRAM in 4 of 8. The failure with a feed
+  down was checked only by the synthetic test.
+
 ## Chain-only gifts — 2027-01-01
 
 - Reread §§6.3.2, 6.3.4, 6.9 and 16. The chain walk dropped every NFT whose

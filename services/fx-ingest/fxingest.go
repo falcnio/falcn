@@ -107,6 +107,7 @@ func ErrorKind(err error) string {
 type tickWire struct {
 	Currency             string `json:"currency"`
 	UsdMicroPerMajorUnit string `json:"usd_micro_per_major_unit"`
+	USDExact             string `json:"usd_per_major_unit,omitempty"`
 	ObservedAt           string `json:"observed_at"`
 	Source               string `json:"source"`
 }
@@ -156,7 +157,8 @@ func wireToTick(w tickWire) (Tick, error) {
 	if err != nil {
 		return Tick{}, fmt.Errorf("%w: %v", ErrFeedInvalid, err)
 	}
-	return tick, nil
+	tick.USDExact = w.USDExact
+	return tick.Validated()
 }
 
 // decodeTickObject decodes exactly one tick object, rejecting unknown

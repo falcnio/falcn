@@ -486,6 +486,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items:prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Active offers for up to 500 exact gift slugs. Each known gift appears once, with an empty array when unlisted. Unknown slugs are omitted. */
+        post: operations["getItemPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items:batchGet": {
         parameters: {
             query?: never;
@@ -885,7 +902,7 @@ export interface components {
         ItemOwner: {
             /** @enum {string} */
             kind: "telegram_peer" | "ton_wallet" | "hidden";
-            /** @description Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller. */
+            /** @description Raw TON address of the owner of an on-chain gift. For a gift on sale this is the seller. A gift held for a Telegram profile has state in_telegram, kind hidden and no wallet, even though its NFT exists. */
             wallet: string | null;
             /** @description Public name of the wallet, when the chain data provider has one. */
             label?: string;
@@ -962,6 +979,9 @@ export interface components {
             market: string;
             price: components["schemas"]["Money"];
             price_2?: components["schemas"]["Money"];
+            price_usd?: components["schemas"]["GiftUSD"];
+            price_2_usd?: components["schemas"]["GiftUSD"];
+            usd_rate?: components["schemas"]["FxTick"];
             /** Format: date-time */
             observed_at: string;
             is_stale: boolean;
@@ -979,11 +999,16 @@ export interface components {
             currency: "STARS" | "GRAM" | "USD";
             amount: string;
         };
+        /** @description Exact USD decimal for the corresponding GRAM price using usd_rate at response time. Omitted for other currencies or when a current rate is unavailable. The listing's own freshness remains independent. */
+        GiftUSD: string;
         ListingDetail: {
             market: string;
             price: components["schemas"]["Money"];
             /** @description Second observed price of the same listing (dual-currency Telegram listings); null for single-currency listings. Floors/search price filters use the primary price. */
             price_2: components["schemas"]["Money"] | null;
+            price_usd?: components["schemas"]["GiftUSD"];
+            price_2_usd?: components["schemas"]["GiftUSD"];
+            usd_rate?: components["schemas"]["FxTick"];
             /** Format: date-time */
             listed_at: string;
             /** Format: date-time */
@@ -994,13 +1019,20 @@ export interface components {
         ListingFloor: {
             market: string;
             price: components["schemas"]["Money"];
+            price_usd?: components["schemas"]["GiftUSD"];
+            usd_rate?: components["schemas"]["FxTick"];
         };
         SearchRequest: {
             where?: Record<string, never>;
+            /**
+             * @description Include all active listings for each returned item, including current GRAM equivalents.
+             * @default false
+             */
+            offers: boolean;
             facets?: {
                 [key: string]: unknown;
             }[];
-            /** @description At most one sort key. Price sorting is per currency basis (plan 9.5): listing.price.stars/listing.price.gram/listing.price.usd select the basis by field; listing.price_native and price require exactly one basis from sort.currency or (native bases only) a single listing.currency eq/in filter in where. Items with no listing price in the sort basis are excluded from a price-sorted page and its total; for the USD basis that means no projected price_usd_micro (no fresh FX tick at listing event time), and native amounts are never converted at query time. Ties break by gift_id then num ascending. */
+            /** @description At most one sort key. Price sorting is per currency basis (plan 9.5): listing.price.stars/listing.price.gram/listing.price.usd select the basis by field; listing.price_native and price require exactly one basis from sort.currency or (native bases only) a single listing.currency eq/in filter in where. Items with no listing price in the sort basis are excluded from a price-sorted page and its total; for the USD basis that means no projected price_usd_micro (no fresh FX tick at listing event time), independent of response-time reference quotes. Ties break by gift_id then num ascending. */
             sort?: {
                 /** @enum {string} */
                 field: "num" | "price" | "listing.price_native" | "listing.price.stars" | "listing.price.gram" | "listing.price_usd" | "listing.price.usd";
@@ -1178,6 +1210,8 @@ export interface components {
             currency: "GRAM" | "STARS" | "USDT";
             /** @description Integer USD micro-dollars (10^-6 USD) per one major unit of currency, as a decimal string (never a JSON number). */
             usd_micro_per_major_unit: string;
+            /** @description USD reference price per unit at the precision of the recorded observation. Older ticks retain their original microdollar precision. */
+            usd_per_major_unit: string;
             /** Format: date-time */
             observed_at: string;
             source: string;
@@ -2002,6 +2036,55 @@ export interface operations {
             };
             /** @description RFC 9457 problem. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getItemPrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    slugs: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Current projected offers and optional live USD reference values. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            slug: string;
+                            offers: components["schemas"]["ItemOffer"][];
+                        }[];
+                    };
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };

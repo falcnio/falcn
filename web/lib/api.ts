@@ -264,6 +264,7 @@ export function buildSearchRequest(p: SearchParams): SearchRequest {
     and.push({ num: { lte: p.numMax } });
   }
   const body: Record<string, unknown> = {
+    offers: true,
     page: { limit: p.limit ?? 60, ...(p.cursor ? { cursor: p.cursor } : {}) },
   };
   if (p.facetsLimit !== 0) {

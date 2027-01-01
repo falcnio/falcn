@@ -153,6 +153,10 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
 	}
+	withOffers, err := source.Search(ctx, SearchQuery{Limit: 10, IncludeOffers: true})
+	if err != nil || len(withOffers.Items) != 1 || len(withOffers.Items[0].Offers) != 1 || withOffers.Items[0].Offers[0].Price.Decimal() != "140000" {
+		t.Fatalf("search with offers: %+v %v", withOffers, err)
+	}
 	for _, id := range []string{"ItemsBloom", "gift-" + collection.GiftID, collection.GiftID} {
 		original, err := source.CollectionOriginal(ctx, id)
 		if err != nil || original.Original == nil || original.Original.OriginalGift != *collection.Original || !original.Original.ObservedAt.Equal(observed) {
@@ -715,6 +719,18 @@ func TestDBBatchGetMatchesItemFreshness(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	prices, err := source.Prices(ctx, []string{"AgeBloom-2", "AgeBloom-1", "agebloom-1", "AgeBloom-1"})
+	if err != nil || len(prices) != 2 {
+		t.Fatalf("prices=%+v err=%v", prices, err)
+	}
+	for _, item := range prices {
+		if item.Slug == "AgeBloom-2" && (item.Offers == nil || len(item.Offers) != 0) {
+			t.Fatalf("unlisted gift: %+v", item)
+		}
+		if item.Slug == "AgeBloom-1" && len(item.Offers) != 4 {
+			t.Fatalf("listed gift: %+v", item)
+		}
+	}
 	slugs := []string{"AgeBloom-1", "AgeBloom-2"}
 	batch, err := source.BatchGet(ctx, slugs)
 	if err != nil || batch.Found != 2 {

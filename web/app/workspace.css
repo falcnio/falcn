@@ -153,7 +153,10 @@
 /* Gift card price */
 .gift-offer { display:flex; flex-direction:column; margin-top:8px; padding-top:8px; border-top:1px solid var(--border); }
 .gift-offer strong { font-size:.95rem; font-variant-numeric:tabular-nums; }
-.gift-offer span { font-size:.72rem; }
+.live-price { display:inline-flex; align-items:baseline; flex-wrap:wrap; gap:.15em .45em; max-width:100%; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+.usd-value { font-size:.74em; font-weight:600; color:var(--muted); letter-spacing:0; }
+.gift-offer > .live-price { font-size:.82rem; }
+.gift-offer .usd-value { font-size:.8rem; }
 .gift-offer small { font-size:.66rem; color:var(--muted); }
 
 @media (max-width:860px) {

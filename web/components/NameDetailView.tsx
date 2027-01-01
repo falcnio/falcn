@@ -6,7 +6,8 @@ import NamePurchaseRows from "@/components/NamePurchaseRows";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
 import type { NameDetail } from "@/lib/api";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { LivePrice } from "./LivePrice";
 import { getDictionary } from "@/lib/i18n";
 import { nameDisplay } from "@/lib/name-display";
 import { friendlyAddress } from "@/lib/ton";
@@ -64,7 +65,7 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
           {item.price && (
             <section className="name-panel">
               <h2>Sale price</h2>
-              <dl><div><dt className="price-value">{formatMoney(item.price)}</dt><dd><small>{`As checked ${formatDateTime(item.updated_at) ?? "—"}`}</small></dd></div></dl>
+              <dl><div><dt className="price-value"><LivePrice price={item.price} /></dt><dd><small>{`As checked ${formatDateTime(item.updated_at) ?? "—"}`}</small></dd></div></dl>
             </section>
           )}
           {kind === "number" && (

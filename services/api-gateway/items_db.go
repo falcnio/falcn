@@ -549,7 +549,8 @@ func scanListingDetail(scan func(...any) error, now time.Time, lead ...any) (Lis
 	}
 	fresh := assessFreshness(now, confirmedAt, listingFreshnessTarget)
 	return ListingDetail{
-		Market: marketName(market), Price: amount, Price2: amount2, ListedAt: listedAt, PriceChangedAt: changedAt,
+		confirmedAt: confirmedAt,
+		Market:      marketName(market), Price: amount, Price2: amount2, ListedAt: listedAt, PriceChangedAt: changedAt,
 		Freshness: fresh, IsStale: dbStale || fresh.State == freshness.Stale,
 	}, nil
 }
@@ -634,6 +635,10 @@ func tierName(n int) string {
 // (listed=false with a market therefore matches nothing, since a market
 // listing is a listing). The previous combined clause made the market
 // predicate unreachable unless listed was also set.
+const offerJSON = `json_agg(json_build_object('market',l.market,'currency',l.currency,
+				'price',l.price_native::text,'currency2',l.currency_2,'price2',l.price_native_2::text,
+				'observed',l.confirmed_at,'stale',l.is_stale) ORDER BY l.market)`
+
 const itemsListQuery = `
 		WITH page AS MATERIALIZED (
 		SELECT i.item_id, i.gift_id, i.num, i.slug, i.model_id, i.pattern_id, i.backdrop_id
@@ -653,9 +658,7 @@ const itemsListQuery = `
 		SELECT i.item_id, i.gift_id, i.num, i.slug, ma.name, pa.name, ba.name,
 			COALESCE((SELECT last_seq FROM projection_checkpoints
 				WHERE projection='catalog-items' AND version=1 AND partition_key='all'),0),
-			(SELECT json_agg(json_build_object('market',l.market,'currency',l.currency,
-				'price',l.price_native::text,'currency2',l.currency_2,'price2',l.price_native_2::text,
-				'observed',l.confirmed_at,'stale',l.is_stale) ORDER BY l.market)
+			(SELECT ` + offerJSON + `
 			 FROM listings l WHERE $10::boolean AND l.item_id=i.item_id AND l.status=1
 			 AND (l.market=ANY($9) OR $9::int[] IS NULL))
 		FROM page i
@@ -711,6 +714,66 @@ func (s *DBItemSource) Items(ctx context.Context, q ItemQuery) (ItemPage, error)
 		page.Items = append(page.Items, summary)
 	}
 	return page, rows.Err()
+}
+
+// Read only the returned page in the same search snapshot, without a
+// per-item query or an extra join in the price-sort path.
+func (s *DBItemSource) attachOffers(ctx context.Context, tx *sql.Tx, items []ItemSummary) error {
+	ids := make([]int64, len(items))
+	positions := make(map[uint32]int, len(items))
+	for i, item := range items {
+		ids[i] = int64(item.ID)
+		positions[item.ID] = i
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT l.item_id, `+offerJSON+`
+		FROM listings l WHERE l.status=1 AND l.item_id=ANY($1::int[]) GROUP BY l.item_id`, pq.Array(ids))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	now := s.clock()
+	for rows.Next() {
+		var id uint32
+		var data []byte
+		if err := rows.Scan(&id, &data); err != nil {
+			return err
+		}
+		offers, err := decodeOffers(data, now)
+		if err != nil {
+			return err
+		}
+		items[positions[id]].Offers = offers
+	}
+	return rows.Err()
+}
+
+// Read the active listings for visible gifts without loading their full
+// details, traits or collection-wide floors. An empty array signals removal.
+func (s *DBItemSource) Prices(ctx context.Context, slugs []string) ([]ItemPrices, error) {
+	ctx, cancel := dbQueryCtx(ctx)
+	defer cancel()
+	rows, err := s.db.QueryContext(ctx, `SELECT i.slug, COALESCE((SELECT `+offerJSON+`
+		FROM listings l WHERE l.item_id=i.item_id AND l.status=1), '[]'::json)
+		FROM items i WHERE i.slug=ANY($1)`, pq.Array(slugs))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	now := s.clock()
+	items := make([]ItemPrices, 0, len(slugs))
+	for rows.Next() {
+		var item ItemPrices
+		var data []byte
+		if err := rows.Scan(&item.Slug, &data); err != nil {
+			return nil, err
+		}
+		item.Offers, err = decodeOffers(data, now)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, rows.Err()
 }
 
 func decodeOffers(data []byte, now time.Time) ([]ItemOffer, error) {

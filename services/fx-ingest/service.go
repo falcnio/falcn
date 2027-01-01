@@ -116,6 +116,7 @@ func (r *Runner) RunOnce(ctx context.Context) (CycleStats, error) {
 			line, merr := json.Marshal(tickWire{
 				Currency:             string(tick.Currency),
 				UsdMicroPerMajorUnit: tick.UsdMicroPerMajorUnit,
+				USDExact:             tick.USDExact,
 				ObservedAt:           tick.ObservedAt.UTC().Format(time.RFC3339Nano),
 				Source:               tick.Source,
 			})

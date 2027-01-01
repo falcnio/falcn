@@ -5,7 +5,8 @@ import {
   resolveMedia,
   type MediaHotlink,
 } from "@/lib/api";
-import { formatDateTime, formatMoney, formatPermille, lowestByCurrency } from "@/lib/format";
+import { formatDateTime, formatPermille } from "@/lib/format";
+import { LiveFloors } from "@/components/LivePrice";
 import { getDictionary } from "@/lib/i18n";
 import { collectionName } from "@/lib/names";
 
@@ -120,9 +121,7 @@ export default async function ComparePage({
                     <dd>{item.listings?.length ?? 0}</dd>
                     <dt>{t.floors}</dt>
                     <dd className="mono">
-                      {lowestByCurrency(item.listings).length
-                        ? lowestByCurrency(item.listings).map((x) => formatMoney(x)).join(" · ")
-                        : "—"}
+                      <LiveFloors slug={item.slug} listings={item.listings} />
                     </dd>
                     <dt>{t.updated}</dt>
                     <dd>{formatDateTime(item.updated_at) ?? "—"}</dd>

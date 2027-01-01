@@ -224,6 +224,11 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	}
 	rows.Close()
 
+	if q.IncludeOffers && len(page.Items) > 0 {
+		if err := s.attachOffers(ctx, tx, page.Items); err != nil {
+			return SearchResult{}, err
+		}
+	}
 	for _, facet := range q.Facets {
 		result, err := s.facet(ctx, tx, baseFrom, facet, q, compile)
 		if err != nil {

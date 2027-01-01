@@ -21,6 +21,7 @@ function allowed(method: string, segments: string[]): boolean {
       path === "v1/items" ||
       path === "v1/collections" ||
       path === "v1/collections:grid" ||
+      /^v1\/collections\/[A-Za-z0-9-]+$/.test(path) ||
       /^v1\/collections\/[A-Za-z0-9-]+\/original$/.test(path) ||
       path === "v1/fx" ||
       path === "v1/schema"
@@ -43,6 +44,7 @@ function allowed(method: string, segments: string[]): boolean {
       path === "v1/media:resolve" ||
       path === "v1/items:refreshTelegram" ||
       path === "v1/items:search" ||
+      path === "v1/items:prices" ||
       path === "v1/items:batchGet"
     );
   }

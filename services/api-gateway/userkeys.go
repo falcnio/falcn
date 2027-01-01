@@ -83,7 +83,7 @@ func (b *tokenBucket) take(cost, rate, burst float64, now time.Time) (bool, int)
 
 var (
 	userGET  = regexp.MustCompile(`^/v1/(status|coverage|fx|media/gifts|collections(:grid)?|collections/[^/]+(/(attributes|original))?|items|items/[^/]+(/(history|media))?|usernames(:unowned)?|usernames/[^/]+(/purchase)?|numbers|numbers/[^/]+(/purchase)?)$`)
-	userPOST = regexp.MustCompile(`^/v1/(items:search|items:batchGet|media:resolve)$`)
+	userPOST = regexp.MustCompile(`^/v1/(items:search|items:prices|items:batchGet|media:resolve)$`)
 	lookups  = regexp.MustCompile(`^/v1/(usernames:unowned|(usernames|numbers)/[^/]+/purchase)$`)
 )
 
@@ -93,7 +93,7 @@ func requestCost(path string) float64 {
 	switch {
 	case lookups.MatchString(path):
 		return 10
-	case path == "/v1/items:search" || path == "/v1/items:batchGet" || path == "/v1/media:resolve" || path == "/v1/coverage" || path == "/v1/collections:grid":
+	case path == "/v1/items:search" || path == "/v1/items:prices" || path == "/v1/items:batchGet" || path == "/v1/media:resolve" || path == "/v1/coverage" || path == "/v1/collections:grid":
 		return 5
 	}
 	return 1

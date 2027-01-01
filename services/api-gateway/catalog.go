@@ -63,5 +63,6 @@ func (s *Server) filteredCollections(w http.ResponseWriter, r *http.Request, sou
 		page.NextCursor = &next
 	}
 	s.withIndexSeq(w, r, source)
+	s.giftRates(r).collections(page.Collections)
 	s.json(w, 200, page)
 }

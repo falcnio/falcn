@@ -51,6 +51,9 @@ func TestSpotQuotes(t *testing.T) {
 			got := map[money.Currency]string{}
 			for _, tick := range result.Ticks {
 				got[tick.Currency] = tick.UsdMicroPerMajorUnit
+				if tc.name == "cross" && tick.Currency == money.Gram && tick.USDExact != "0.6797072175" {
+					t.Fatalf("rounded cross rate: %s", tick.USDExact)
+				}
 			}
 			if got[money.Gram] != tc.wantGram || got[money.USDT] != tc.wantUSDT {
 				t.Fatalf("unexpected rates: %+v", result.Ticks)

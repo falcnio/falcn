@@ -29,23 +29,13 @@ function useViews(): Views {
   return parse(useSyncExternalStore(subscribe, read, () => ""));
 }
 
-// "lookup" makes a names page open an exact match at once. Remembered, it would
-// send the visitor straight back to the page they are leaving.
-function withoutLookup(url: string): string {
-  const [path, query = ""] = url.split("?");
-  const params = new URLSearchParams(query);
-  if (!params.has("lookup")) return url;
-  params.delete("lookup");
-  return params.size ? `${path}?${params}` : path;
-}
-
 // Gift pages are left out: "last" stays the page the gift was opened from.
 export function RememberView() {
   const pathname = usePathname();
   const query = useSearchParams().toString();
   useEffect(() => {
     if (pathname.startsWith("/items/")) return;
-    const url = withoutLookup(query ? `${pathname}?${query}` : pathname);
+    const url = query ? `${pathname}?${query}` : pathname;
     const pages = { ...parse(read()).pages, [pathname]: url };
     try { window.sessionStorage.setItem(key, JSON.stringify({ last: url, pages })); } catch { return; }
     window.dispatchEvent(new Event(changed));
@@ -58,7 +48,7 @@ export function RememberView() {
 export function RememberedLink({ href, ...props }: Omit<ComponentProps<typeof Link>, "href"> & { href: string }) {
   const pathname = usePathname();
   const { pages } = useViews();
-  return <Link {...props} href={pathname === href ? href : withoutLookup(pages?.[href] ?? href)} />;
+  return <Link {...props} href={pathname === href ? href : pages?.[href] ?? href} />;
 }
 
 // The way back from a gift: to the search results it was opened from, or else

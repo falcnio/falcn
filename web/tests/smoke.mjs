@@ -509,7 +509,7 @@ try {
   assert.deepEqual(userKeyRequests, ["/v1/items?limit=1"]);
   const unowned = await (await authenticatedFetch(`${base}/usernames?state=unowned&q=freesample`)).text();
   assert(unowned.includes("@freesample") && unowned.includes("228 GRAM") && unowned.includes("Taken") && unowned.includes("Unavailable"), "not owned search");
-  const unrecorded = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=voidx0`)).text();
+  const unrecorded = await (await authenticatedFetch(`${base}/usernames?q=voidx0`)).text();
   assert(unrecorded.includes("On auction") && unrecorded.includes("@voidx0") && /aria-current="true"[^>]*>All</.test(unrecorded) && unrecorded.includes('value="voidx0"'), "a search shows Fragment's state and stays on its tab");
   assert(["auction", "sold", "unowned"].every((state) => unrecorded.includes(`q=voidx0&amp;state=${state}`)), "tabs keep the search");
   const auctions = await (await authenticatedFetch(`${base}/usernames?state=auction`)).text();
@@ -521,11 +521,10 @@ try {
   const indexed = await (await authenticatedFetch(`${base}/usernames/fixtureuser`)).text();
   assert(indexed.includes("On Fragment now"), "an NFT page shows what Fragment says");
   assert(lot.includes("Bid history") && lot.includes("Ownership history") && lot.includes("dope.ton") && lot.includes("UQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNoGg"), "bids and owners with their wallets, as Fragment writes them");
-  // The page streams behind a loading state, so its redirect travels in the body.
-  const opened = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=fixtureuser`)).text();
-  assert(opened.includes("NEXT_REDIRECT;replace;/usernames/fixtureuser"), "the search box opens an exact match");
-  const kept = await (await authenticatedFetch(`${base}/usernames?q=fixtureuser`)).text();
-  assert(kept.includes("Results for @fixtureuser"), "a tab lists an exact match in place");
+  // The page streams behind a loading state, so a redirect would travel in the
+  // body. `lookup=1` is what the search box once sent to open an exact match.
+  const kept = await (await authenticatedFetch(`${base}/usernames?lookup=1&q=fixtureuser`)).text();
+  assert(kept.includes("Results for @fixtureuser") && !kept.includes("NEXT_REDIRECT"), "a search lists an exact match in place");
   const unownedDetail = await (await authenticatedFetch(`${base}/usernames/freesample`)).text();
   assert(unownedDetail.includes("Can be auctioned on Fragment") && unownedDetail.includes("228 GRAM"), "not owned detail");
   assert(usernameDetail.includes("Bought for") && usernameDetail.includes("10 GRAM") && usernameDetail.includes("$7.04") && usernameDetail.includes("18 Jan 2026"), "purchase rows");

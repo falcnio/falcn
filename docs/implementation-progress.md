@@ -3492,3 +3492,17 @@ stored) and with TonAPI.
   the old binary first); then gateway and web.
   `LOCHIN_TONCENTER_API_KEY` in the server `.env` is optional. Not merged or
   deployed.
+
+## Address links and in-place name search — 2027-01-01
+
+- Wallet and NFT addresses on name pages, name lists and gift pages are blue
+  Tonviewer links that drop the middle when they do not fit, as Fragment writes
+  them. Owner wallets on name pages and lists now use the "UQ" form, like the
+  history tables. The username card shows the same link and a Copy button in
+  place of the four-character groups and "View owner on Tonviewer".
+- The search box no longer opens an exact match by itself (usernames and
+  numbers): it is listed with the other results and opens when clicked.
+- Verified on Windows: `go vet ./...`, `go test ./...`, the contract suite (328
+  tests, 1 skipped), web typecheck, build and smoke, and a synthetic preview of
+  the address styles at desktop and phone widths. The preview did not include a
+  signed-in gift page. Not deployed.

@@ -1,14 +1,15 @@
 import type { FragmentEntry, FragmentPage, FragmentWallet } from "@/lib/api";
 import { formatDateTime, formatMoney } from "@/lib/format";
 import { walletForm } from "@/lib/ton";
+import AddressText from "./AddressText";
 
 // The wallet in the form Fragment writes it, under its domain when it has one.
 export function Wallet({ wallet }: { wallet: FragmentWallet }) {
   const address = walletForm(wallet.address);
   return (
-    <a className="wallet-link" href={`https://tonviewer.com/${address}`} target="_blank" rel="noreferrer">
+    <a className="address-link wallet-link" href={`https://tonviewer.com/${address}`} target="_blank" rel="noreferrer">
       {wallet.name && <strong>{wallet.name}</strong>}
-      <code>{address}</code>
+      <AddressText address={address} />
     </a>
   );
 }

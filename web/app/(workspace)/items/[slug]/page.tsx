@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import AddressLine from "@/components/AddressLine";
 import DataState from "@/components/DataState";
+import { ItemBackLink } from "@/components/ListMemory";
 import MediaViewer from "@/components/MediaViewer";
 import {
   getItem,
@@ -98,9 +99,7 @@ export default async function ItemPage({
   return (
     <div>
       {item.collection ? (
-        <Link href={`/collections/${encodeURIComponent(item.collection.id)}`} className="breadcrumb fade-up">
-          ← {collectionName(item.collection)}
-        </Link>
+        <ItemBackLink href={`/collections/${encodeURIComponent(item.collection.id)}`} name={collectionName(item.collection)} />
       ) : null}
 
       <div className="item-layout">

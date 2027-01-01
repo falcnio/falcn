@@ -51,7 +51,8 @@ export default function CollectionGallery({ grid, listed, initialQuery }: {
 }) {
   const params = useSearchParams();
   const [query, setQuery] = useState(initialQuery);
-  const [sort, setSort] = useState<Sort>("name");
+  // The order lives in the URL, so returning to the gallery keeps it.
+  const sort: Sort = sorts.find(([key]) => key === params.get("sort"))?.[0] ?? "name";
   useEffect(() => { setQuery(params.get("q")?.slice(0, 256) ?? ""); }, [params]);
 
   // Prepare the search strings and sort once. Each keystroke then scans only
@@ -77,9 +78,16 @@ export default function CollectionGallery({ grid, listed, initialQuery }: {
     else url.searchParams.delete("q");
     window.history.replaceState(null, "", url);
   }
+  function changeSort(value: Sort) {
+    const url = new URL(window.location.href);
+    if (value === "name") url.searchParams.delete("sort");
+    else url.searchParams.set("sort", value);
+    window.history.replaceState(null, "", url);
+  }
   const otherView = new URLSearchParams();
   if (!listed) otherView.set("listed", "true");
   if (query) otherView.set("q", query);
+  if (sort !== "name") otherView.set("sort", sort);
   return (
     <section className="collection-gallery" aria-label="Gift collections">
       <div className="gallery-tools">
@@ -91,7 +99,7 @@ export default function CollectionGallery({ grid, listed, initialQuery }: {
         </label>
         <div className="gallery-sort" role="group" aria-label="Sort collections">
           {sorts.map(([key, label]) => (
-            <button key={key} type="button" className="chip" aria-pressed={sort === key} onClick={() => setSort(key)}>{label}</button>
+            <button key={key} type="button" className="chip" aria-pressed={sort === key} onClick={() => changeSort(key)}>{label}</button>
           ))}
         </div>
         <Link href={otherView.size ? `/collections?${otherView}` : "/collections"} prefetch={false}

@@ -3244,3 +3244,16 @@ stored) and with TonAPI.
   old are rejected, and duplicate timestamps retain the first stored quote.
   These times describe HTTP observations, not trades. The two-second target
   remains unverified.
+
+## Filters kept when returning from a gift (2027-01-01)
+
+- Site links now return to each list as it was last filtered in the same browser
+  tab (`web/components/ListMemory.tsx`, sessionStorage): a gift's back link goes
+  to the search results it was opened from, or to its filtered collection; the
+  collection page's "← Collections" and the menu entries do the same. The menu
+  entry of the current page still opens it unfiltered.
+- The collections gallery sort order now lives in the URL (`?sort=`).
+- Verified locally on Windows: `npm --prefix web run typecheck`, `build`,
+  `smoke`, and click-through in the synthetic preview. "Load more" pages and
+  scroll position are not restored. Go checks were not run (web-only change);
+  not deployed.

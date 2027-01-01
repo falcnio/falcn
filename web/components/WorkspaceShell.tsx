@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { RememberedLink, RememberView } from "./ListMemory";
 import { Brand } from "./Marketing";
 import GitHubAvatar from "./GitHubAvatar";
 import { Icon, type IconName } from "@/components/Icons";
@@ -45,10 +46,10 @@ export function WorkspaceShell({ children, username, image, signOutAction, synth
         </button>
         {open && <button className="nav-backdrop" aria-label="Dismiss menu" onClick={() => setOpen(false)} />}
         <nav id="workspace-navigation" className={open ? "is-open" : ""} aria-label="Workspace">
-          {navigation.map(item => <Link key={item.href} href={item.href} prefetch={false}
+          {navigation.map(item => <RememberedLink key={item.href} href={item.href} prefetch={false}
             aria-current={active?.href === item.href ? "page" : undefined} onClick={() => setOpen(false)}>
             <Icon name={item.icon} />{item.label}
-          </Link>)}
+          </RememberedLink>)}
         </nav>
         <div className="topbar-actions">
           <ThemeToggle label="Toggle theme" />
@@ -68,6 +69,7 @@ export function WorkspaceShell({ children, username, image, signOutAction, synth
       </main>
       <footer className="workspace-footer"><span>Falcn · Telegram collectibles</span><Link href="/coverage" prefetch={false}>Coverage</Link><Link href="/status" prefetch={false}>Status</Link></footer>
     </div>
+    <Suspense fallback={null}><RememberView /></Suspense>
     <CompareTray label="Compare" clearLabel="Clear" /><GlobalShortcuts />
   </div>;
 }

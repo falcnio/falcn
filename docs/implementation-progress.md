@@ -3582,6 +3582,7 @@ stored) and with TonAPI.
   web were not switched.
 - Afterwards the public Status page showed GRAM and USDT as fresh, observed at
   17:59:14 UTC.
-- One passing probe does not show reliability: before the change a single
-  attempt on the server passed about half the time. Repeated probe runs on the
-  server have not been made.
+- Ten further dry runs of the deployed image on the server, each a new
+  container as in the deploy script, all returned GRAM and USDT (1.7-2.0 s per
+  run). Before the change it returned GRAM in 4 of 8. The failure with a feed
+  down was checked only by the synthetic test.

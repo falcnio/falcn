@@ -601,11 +601,18 @@ func (p *Projector) applyMinted(ctx context.Context, tx *sql.Tx, r pendingEvent)
 		return applyResult{}, err
 	}
 	crafted := payload.Origin == events.OriginCraft
+	// A gift already stored stays one row. The only thing a later mint adds is
+	// the chain address of a gift stored without one, when the traits agree.
 	_, err = tx.ExecContext(ctx, `
 		INSERT INTO items (gift_id, num, slug, model_id, pattern_id, backdrop_id,
 			state, owner_kind, nft_address, crafted, last_seq, checked_at, updated_at)
 		VALUES ($1,$2,$3,$4,$5,$6,$7,3,$8,$9,$10,$11,$11)
-		ON CONFLICT (gift_id, num) DO NOTHING`,
+		ON CONFLICT (gift_id, num) DO UPDATE SET
+			nft_address=EXCLUDED.nft_address, last_seq=EXCLUDED.last_seq, updated_at=EXCLUDED.updated_at
+		WHERE items.nft_address IS NULL AND EXCLUDED.nft_address IS NOT NULL
+			AND items.slug=EXCLUDED.slug AND items.last_seq < EXCLUDED.last_seq
+			AND (items.model_id, items.pattern_id, items.backdrop_id)
+				= (EXCLUDED.model_id, EXCLUDED.pattern_id, EXCLUDED.backdrop_id)`,
 		giftID, payload.Num, payload.Slug, modelID, patternID, backdropID,
 		itemStateForMinted(payload),
 		nullableString(payload.NFTAddress), crafted, r.seq, r.eventTime)

@@ -3,6 +3,7 @@ package projector
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -563,5 +564,125 @@ func TestProjectorFillsLateCollectionTitle(t *testing.T) {
 	}
 	if stored.String != title {
 		t.Fatalf("title = %q", stored.String)
+	}
+}
+
+// A gift read from the chain and from Telegram is one item, whichever read came
+// first. Runs only with LOCHIN_TEST_DATABASE_URL set.
+func TestProjectorChainMintedGiftStaysOneItem(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := eventstore.New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	proj, err := New(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const giftID = "5000000000000000777"
+	now := time.Now().UTC().Truncate(time.Second)
+	observed := now.Add(-time.Minute)
+	address := func(c string) string { return "0:" + strings.Repeat("7c"+c, 21) + "7" }
+	appendEvent := func(event events.Event, err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := store.Append(ctx, event, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	apply := func() {
+		t.Helper()
+		for {
+			result, err := proj.ApplyDetailed(ctx, 100)
+			if err != nil || result.Quarantined != 0 {
+				var detail string
+				_ = db.QueryRowContext(ctx, `SELECT q.reason || ' ' || e.event_type || ' ' || e.payload::text
+					FROM projection_quarantine q JOIN events e USING (event_id) ORDER BY q.seq DESC LIMIT 1`).Scan(&detail)
+				t.Fatalf("apply: %+v %v %s", result, err, detail)
+			}
+			if result.Applied+result.Skipped == 0 {
+				return
+			}
+		}
+	}
+	colors := sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}
+	telegram := func(num uint32, custody string, nft *string) {
+		t.Helper()
+		appendEvent(normalize.ItemMinted(sources.Gift{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: giftID, Slug: fmt.Sprintf("ChainBloom-%d", num), Num: num, NFTAddress: nft, Custody: custody,
+			Attributes: sources.Attributes{
+				Model:    sources.Attribute{Name: "Alpha", Rarity: sources.Rarity{Permille: uptr(uint16(15))}, DocumentID: "11"},
+				Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Permille: uptr(uint16(30))}, DocumentID: "22"},
+				Backdrop: sources.Attribute{Name: "Slate", Rarity: sources.Rarity{Permille: uptr(uint16(20))}, BackdropID: uptr(uint32(7)), Colors: &colors},
+			},
+		}, events.OriginUpgrade, now))
+	}
+	chain := func(num uint32, model, nft string) {
+		t.Helper()
+		appendEvent(normalize.ChainMinted(normalize.ChainGift{
+			GiftID: giftID, Slug: fmt.Sprintf("ChainBloom-%d", num), Num: num, NFTAddress: nft,
+			Origin: events.OriginUpgrade, ObservedAt: observed,
+			Attributes: events.MintedAttributes{
+				Model:    events.MintedAttribute{Name: model, RarityPermille: uptr(uint16(15)), DocumentID: "11"},
+				Pattern:  events.MintedAttribute{Name: "Orbit", RarityPermille: uptr(uint16(30)), DocumentID: "22"},
+				Backdrop: events.MintedAttribute{Name: "Slate", RarityPermille: uptr(uint16(20)), BackdropID: uptr(uint32(7)), Colors: &events.MintedColors{Center: colors.Center, Edge: colors.Edge, Pattern: colors.Pattern, Text: colors.Text}},
+			},
+		}, now))
+	}
+	type row struct {
+		state, ownerKind int
+		nft, wallet      string
+	}
+	read := func(num uint32) (got row) {
+		t.Helper()
+		if err := db.QueryRowContext(ctx, `SELECT state, owner_kind, COALESCE(nft_address,''), COALESCE(owner_wallet,'')
+			FROM items WHERE gift_id=$1 AND num=$2`, giftID, num).Scan(&got.state, &got.ownerKind, &got.nft, &got.wallet); err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+
+	// Telegram first, before either gift had an address.
+	telegram(1, sources.CustodyInTelegram, nil)
+	telegram(2, sources.CustodyInTelegram, nil)
+	apply()
+	// The chain adds the address where the traits agree, and nowhere else.
+	chain(1, "Alpha", address("1"))
+	chain(2, "Beta", address("2"))
+	// A gift first seen on chain, with its holder, then read from Telegram.
+	chain(3, "Alpha", address("3"))
+	wallet := address("9")
+	appendEvent(normalize.HolderObserved(normalize.Holder{
+		Slug: "ChainBloom-3", NFTAddress: address("3"), CollectionAddress: address("c"), Wallet: wallet, ObservedAt: observed,
+	}, now))
+	apply()
+	nft := address("3")
+	telegram(3, sources.CustodyHosted, &nft)
+	apply()
+
+	for num, want := range map[uint32]row{
+		1: {state: 1, ownerKind: 3, nft: address("1")},
+		2: {state: 1, ownerKind: 3},
+		3: {state: 3, ownerKind: 2, nft: address("3"), wallet: wallet},
+	} {
+		if got := read(num); got != want {
+			t.Errorf("ChainBloom-%d = %+v, want %+v", num, got, want)
+		}
+	}
+	var count int
+	if err := db.QueryRowContext(ctx, `SELECT count(*) FROM items WHERE gift_id=$1`, giftID).Scan(&count); err != nil || count != 3 {
+		t.Fatalf("items=%d err=%v", count, err)
 	}
 }

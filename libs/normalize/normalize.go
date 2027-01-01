@@ -185,6 +185,42 @@ func mintAttribute(a sources.Attribute) events.MintedAttribute {
 	return out
 }
 
+// ChainGift is a gift read from its NFT rather than from Telegram. Num and the
+// trait names come from the NFT's metadata; Slug uses the collection's observed
+// prefix, and the traits' rarity and art are what Telegram gave for those names.
+type ChainGift struct {
+	GiftID     string
+	Slug       string
+	Num        uint32
+	NFTAddress string
+	Origin     string
+	Attributes events.MintedAttributes
+	ObservedAt time.Time
+}
+
+// ChainMinted builds item.minted for a gift first seen on chain, or found there
+// after being stored without an address. Its identity is the NFT and the gift,
+// so reading it again is a redelivery.
+func ChainMinted(g ChainGift, now time.Time) (events.Event, error) {
+	id, err := events.ID("ton", "item.minted:"+g.NFTAddress+":"+g.Slug)
+	if err != nil || g.ObservedAt.IsZero() || g.ObservedAt.After(now) {
+		return events.Event{}, sources.ErrInvalidObservation
+	}
+	envelope := events.Envelope{
+		EventID: id, EventType: "item.minted", AssetType: events.Gift,
+		EventTime: g.ObservedAt, IngestedAt: now,
+		Source: "ton", Finality: events.Final, SchemaVersion: 1,
+	}
+	payload := events.ItemMintedPayload{
+		GiftID: g.GiftID, Slug: g.Slug, Num: g.Num, NFTAddress: &g.NFTAddress, Origin: g.Origin,
+		Custody: events.CustodyOnChain, Attributes: g.Attributes,
+	}
+	if payload.Validate() != nil {
+		return events.Event{}, events.ErrInvalidPayload
+	}
+	return build(envelope, payload)
+}
+
 // Holder is who the chain says owns one gift NFT at ObservedAt. For a gift on
 // sale that is the seller, not the sale contract that holds it.
 type Holder struct {

@@ -106,7 +106,14 @@ type runSummary struct {
 	SaleSellers       int    `json:"sale_sellers"`
 	Skipped           int    `json:"skipped"`
 	DryRun            bool   `json:"dry_run"`
-	// Unknown counts NFTs without a stored address; dry runs only.
+	// With -mint: gifts stored from the chain, addresses added to gifts
+	// already stored, events an earlier run appended that are not projected
+	// yet, and gifts left for a later run by -mint-limit.
+	GiftsRecorded   int `json:"gifts_recorded"`
+	AddressesLinked int `json:"addresses_linked"`
+	RecordsDeduped  int `json:"records_deduped"`
+	OverLimit       int `json:"over_limit"`
+	// Unknown compares each collection with the chain; dry runs only.
 	Unknown []unknownCounts `json:"unknown,omitempty"`
 }
 
@@ -364,6 +371,8 @@ func main() {
 		dryRun       = flag.Bool("dry-run", false, "validate without appending events")
 		owners       = flag.Bool("owners", false, "sales mode: also record holders that differ from the stored wallet")
 		toncenterURL = flag.String("toncenter-url", "https://toncenter.com", "Toncenter base URL, used with -owners to read sale contracts")
+		mint         = flag.Bool("mint", false, "sales mode: also record gifts that are not on record, and addresses of gifts stored without one")
+		mintLimit    = flag.Int("mint-limit", 0, "with -mint, the most gifts to record or link in one run (0 = no limit)")
 	)
 	flag.Parse()
 
@@ -438,15 +447,19 @@ func main() {
 				summary.Skipped++
 				continue
 			}
-			var stored collectionRecord
+			var stored *collectionRecord
 			unknown := unknownCounts{GiftID: target.GiftID, Title: target.Title}
-			if *dryRun {
+			if *mint || *dryRun {
 				if stored, err = loadCollectionRecord(ctx, db, target.GiftID); err != nil {
 					summary.Skipped++
 					continue
 				}
 			}
 			summary.Collections++
+			sweep := &collectionSweep{
+				giftID: target.GiftID, known: known, stored: stored, counts: &unknown, summary: &summary,
+				store: store, mint: *mint, limit: *mintLimit, dryRun: *dryRun,
+			}
 			offset := 0
 			started := time.Now().UTC().Truncate(time.Second)
 			complete, failed := false, false
@@ -498,14 +511,10 @@ func main() {
 					if addr == nil {
 						continue
 					}
-					it, ok := known[*addr]
+					it, ok := sweep.giftOf(ctx, *addr, nft.Metadata, now)
 					if !ok {
-						if *dryRun {
-							unknown.add(stored, nft.Metadata)
-						}
 						continue
 					}
-					summary.Matched++
 					if *owners {
 						holder, known := holderOf(it, tonColl, nft, now)
 						switch {

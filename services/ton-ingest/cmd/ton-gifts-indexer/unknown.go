@@ -6,13 +6,22 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
+
+	"github.com/falcnio/falcn/libs/events"
+	"github.com/falcnio/falcn/libs/ids"
+	"github.com/falcnio/falcn/libs/normalize"
 )
 
 const (
 	kindModel    = 1
 	kindPattern  = 2
 	kindBackdrop = 3
+
+	itemOnChain = 3
 )
+
+var tierNames = map[int64]string{1: "uncommon", 2: "rare", 3: "epic", 4: "legendary"}
 
 // chainGift is what a gift NFT's public metadata says about the gift.
 type chainGift struct {
@@ -67,103 +76,284 @@ type trait struct {
 	name string
 }
 
-// collectionRecord is what is stored about one collection: its observed slug
-// prefix, which numbers are on record (true when with a chain address) and the
-// trait names seen so far.
-type collectionRecord struct {
-	prefix string
-	nums   map[uint32]bool
-	traits map[trait]bool
+// storedTrait is a trait as Telegram described it for this collection.
+type storedTrait struct {
+	id    int64
+	facts events.MintedAttribute
 }
 
-func loadCollectionRecord(ctx context.Context, db *sql.DB, giftID string) (collectionRecord, error) {
-	record := collectionRecord{nums: map[uint32]bool{}, traits: map[trait]bool{}}
+type storedItem struct {
+	model, pattern, backdrop int64
+	addressed                bool
+	state                    int
+	owner                    *string
+}
+
+// collectionRecord is what is stored about one collection: its observed slug
+// prefix, its gifts by number and the traits seen so far.
+type collectionRecord struct {
+	prefix string
+	items  map[uint32]storedItem
+	traits map[trait]storedTrait
+	// absent collects the trait names the chain has and we do not.
+	absent map[trait]bool
+}
+
+func loadCollectionRecord(ctx context.Context, db *sql.DB, giftID string) (*collectionRecord, error) {
+	record := &collectionRecord{items: map[uint32]storedItem{}, traits: map[trait]storedTrait{}, absent: map[trait]bool{}}
 	if err := db.QueryRowContext(ctx, `SELECT COALESCE(slug_prefix,'') FROM collections WHERE gift_id=$1::bigint`, giftID).Scan(&record.prefix); err != nil {
-		return record, err
+		return nil, err
 	}
-	rows, err := db.QueryContext(ctx, `SELECT num, nft_address IS NOT NULL FROM items WHERE gift_id=$1::bigint`, giftID)
+	rows, err := db.QueryContext(ctx, `
+		SELECT attr_id, kind, name, rarity_permille, rarity_tier, doc_id, backdrop_id, colors
+		FROM attributes WHERE gift_id=$1::bigint`, giftID)
 	if err != nil {
-		return record, err
+		return nil, err
 	}
 	defer rows.Close()
 	for rows.Next() {
-		var num uint32
-		var addressed bool
-		if err := rows.Scan(&num, &addressed); err != nil {
-			return record, err
+		var stored storedTrait
+		var kind int
+		var permille, tier, document, backdrop sql.NullInt64
+		var colors []byte
+		if err := rows.Scan(&stored.id, &kind, &stored.facts.Name, &permille, &tier, &document, &backdrop, &colors); err != nil {
+			return nil, err
 		}
-		record.nums[num] = addressed
+		if permille.Valid {
+			value := uint16(permille.Int64)
+			stored.facts.RarityPermille = &value
+		} else {
+			stored.facts.RarityTier = tierNames[tier.Int64]
+		}
+		if document.Valid {
+			stored.facts.DocumentID = strconv.FormatInt(document.Int64, 10)
+		}
+		if backdrop.Valid {
+			value := uint32(backdrop.Int64)
+			stored.facts.BackdropID = &value
+		}
+		if len(colors) > 0 {
+			if err := json.Unmarshal(colors, &stored.facts.Colors); err != nil {
+				return nil, err
+			}
+		}
+		record.traits[trait{kind, stored.facts.Name}] = stored
 	}
 	if err := rows.Err(); err != nil {
-		return record, err
+		return nil, err
 	}
-	traits, err := db.QueryContext(ctx, `SELECT kind, name FROM attributes WHERE gift_id=$1::bigint`, giftID)
+	items, err := db.QueryContext(ctx, `
+		SELECT num, model_id, pattern_id, backdrop_id, nft_address IS NOT NULL, state,
+		       CASE WHEN owner_kind=2 THEN owner_wallet END
+		FROM items WHERE gift_id=$1::bigint`, giftID)
 	if err != nil {
-		return record, err
+		return nil, err
 	}
-	defer traits.Close()
-	for traits.Next() {
-		var t trait
-		if err := traits.Scan(&t.kind, &t.name); err != nil {
-			return record, err
+	defer items.Close()
+	for items.Next() {
+		var num uint32
+		var item storedItem
+		if err := items.Scan(&num, &item.model, &item.pattern, &item.backdrop, &item.addressed, &item.state, &item.owner); err != nil {
+			return nil, err
 		}
-		record.traits[t] = true
+		record.items[num] = item
 	}
-	return record, traits.Err()
+	return record, items.Err()
 }
 
-// unknownCounts describes the NFTs of one collection whose address is not on
-// record. It holds counts only.
+// unknownCounts compares one collection's NFTs with what is stored. It holds
+// counts only.
 type unknownCounts struct {
 	GiftID  string `json:"gift_id"`
 	Title   string `json:"title"`
 	Fetched int    `json:"fetched"`
-	Unknown int    `json:"unknown"`
+	// Checked NFTs are on record by address; Differs is those whose metadata
+	// disagrees with the stored number or traits.
+	Checked int `json:"checked"`
+	Differs int `json:"differs"`
+	Unknown int `json:"unknown"`
 	// Unreadable metadata does not give this collection's number and traits.
 	Unreadable int `json:"unreadable"`
 	// OnRecordNoAddress is a gift already stored without a chain address;
 	// OnRecordOtherAddress is one stored with a different address.
 	OnRecordNoAddress    int `json:"on_record_no_address"`
 	OnRecordOtherAddress int `json:"on_record_other_address"`
+	OnRecordTraitsDiffer int `json:"on_record_traits_differ"`
 	// NotOnRecord gifts split by whether all three trait names are stored.
 	NotOnRecord     int `json:"not_on_record"`
 	TraitsStored    int `json:"traits_stored"`
+	Crafted         int `json:"crafted"`
 	MissingModel    int `json:"missing_model"`
 	MissingSymbol   int `json:"missing_symbol"`
 	MissingBackdrop int `json:"missing_backdrop"`
+	MissingNames    int `json:"missing_names"`
 }
 
-func (c *unknownCounts) add(record collectionRecord, raw json.RawMessage) {
-	c.Unknown++
-	gift, ok := chainGiftOf(record.prefix, raw)
+// foundGift is an NFT that can be stored: a gift not on record, or one on
+// record without its address.
+type foundGift struct {
+	num        uint32
+	slug       string
+	origin     string
+	attributes events.MintedAttributes
+	linked     bool
+	state      int
+	owner      *string
+}
+
+func (f foundGift) event(giftID, address string, now time.Time) (events.Event, error) {
+	return normalize.ChainMinted(normalize.ChainGift{
+		GiftID: giftID, Slug: f.slug, Num: f.num, NFTAddress: address,
+		Origin: f.origin, Attributes: f.attributes, ObservedAt: now,
+	}, now)
+}
+
+type appender interface {
+	Append(context.Context, events.Event, time.Time) (events.Event, bool, error)
+}
+
+// collectionSweep is one collection's walk of its NFTs.
+type collectionSweep struct {
+	giftID string
+	// known holds the gifts on record by chain address.
+	known map[string]knownItem
+	// stored is nil unless the run counts or records unknown NFTs.
+	stored       *collectionRecord
+	counts       *unknownCounts
+	summary      *runSummary
+	store        appender
+	mint, dryRun bool
+	limit        int
+}
+
+// giftOf returns the gift an NFT belongs to, for its holder and listing to be
+// recorded. With -mint an NFT that is not on record is stored first. ok is
+// false when there is nothing to record against.
+func (s *collectionSweep) giftOf(ctx context.Context, address string, raw json.RawMessage, now time.Time) (knownItem, bool) {
+	if item, ok := s.known[address]; ok {
+		s.summary.Matched++
+		if s.dryRun {
+			s.stored.check(item.Num, raw, s.counts)
+		}
+		return item, true
+	}
+	if s.stored == nil {
+		return knownItem{}, false
+	}
+	found, usable := s.stored.find(raw, s.counts)
+	if !usable || !s.mint {
+		return knownItem{}, false
+	}
+	if s.limit > 0 && s.summary.GiftsRecorded+s.summary.AddressesLinked >= s.limit {
+		s.summary.OverLimit++
+		return knownItem{}, false
+	}
+	event, err := found.event(s.giftID, address, now)
+	deduped := false
+	if err == nil && !s.dryRun {
+		_, deduped, err = s.store.Append(ctx, event, now)
+	}
+	switch {
+	case err != nil:
+		s.summary.Skipped++
+		return knownItem{}, false
+	case deduped:
+		// An earlier run stored it and recorded its holder; the projector has
+		// not applied it yet.
+		s.summary.RecordsDeduped++
+		return knownItem{}, false
+	case found.linked:
+		s.summary.AddressesLinked++
+	default:
+		s.summary.GiftsRecorded++
+	}
+	s.stored.markAddressed(found.num)
+	return knownItem{GiftID: s.giftID, Slug: found.slug, Num: found.num, NFTAddress: address, Owner: found.owner, State: found.state}, true
+}
+
+// find says what an NFT with an unrecorded address is, and counts it. ok is
+// false when it must be left alone.
+func (r *collectionRecord) find(raw json.RawMessage, counts *unknownCounts) (foundGift, bool) {
+	counts.Unknown++
+	gift, ok := chainGiftOf(r.prefix, raw)
 	if !ok {
-		c.Unreadable++
-		return
+		counts.Unreadable++
+		return foundGift{}, false
 	}
-	if addressed, onRecord := record.nums[gift.Num]; onRecord {
-		if addressed {
-			c.OnRecordOtherAddress++
-		} else {
-			c.OnRecordNoAddress++
+	item, onRecord := r.items[gift.Num]
+	if onRecord && item.addressed {
+		counts.OnRecordOtherAddress++
+		return foundGift{}, false
+	}
+	model, hasModel := r.traits[trait{kindModel, gift.Model}]
+	pattern, hasPattern := r.traits[trait{kindPattern, gift.Pattern}]
+	backdrop, hasBackdrop := r.traits[trait{kindBackdrop, gift.Backdrop}]
+	if onRecord {
+		counts.OnRecordNoAddress++
+		if !hasModel || !hasPattern || !hasBackdrop || item.model != model.id || item.pattern != pattern.id || item.backdrop != backdrop.id {
+			counts.OnRecordTraitsDiffer++
+			return foundGift{}, false
 		}
-		return
+	} else {
+		counts.NotOnRecord++
+		for _, needed := range []struct {
+			trait   trait
+			stored  bool
+			missing *int
+		}{
+			{trait{kindModel, gift.Model}, hasModel, &counts.MissingModel},
+			{trait{kindPattern, gift.Pattern}, hasPattern, &counts.MissingSymbol},
+			{trait{kindBackdrop, gift.Backdrop}, hasBackdrop, &counts.MissingBackdrop},
+		} {
+			if !needed.stored {
+				*needed.missing++
+				if !r.absent[needed.trait] {
+					r.absent[needed.trait] = true
+					counts.MissingNames++
+				}
+			}
+		}
+		if !hasModel || !hasPattern || !hasBackdrop {
+			return foundGift{}, false
+		}
+		counts.TraitsStored++
+		item.state = itemOnChain
 	}
-	c.NotOnRecord++
-	complete := true
-	for _, needed := range []struct {
-		trait   trait
-		missing *int
-	}{
-		{trait{kindModel, gift.Model}, &c.MissingModel},
-		{trait{kindPattern, gift.Pattern}, &c.MissingSymbol},
-		{trait{kindBackdrop, gift.Backdrop}, &c.MissingBackdrop},
-	} {
-		if !record.traits[needed.trait] {
-			*needed.missing++
-			complete = false
+	slug, err := ids.GiftSlugFor(r.prefix, gift.Num)
+	if err != nil {
+		return foundGift{}, false
+	}
+	// Only crafted gifts have a model whose rarity is a tier.
+	origin := events.OriginUpgrade
+	if model.facts.RarityTier != "" {
+		origin = events.OriginCraft
+		if !onRecord {
+			counts.Crafted++
 		}
 	}
-	if complete {
-		c.TraitsStored++
+	return foundGift{
+		num: gift.Num, slug: slug, origin: origin, linked: onRecord, state: item.state, owner: item.owner,
+		attributes: events.MintedAttributes{Model: model.facts, Pattern: pattern.facts, Backdrop: backdrop.facts},
+	}, true
+}
+
+// markAddressed notes that a gift is now on record with an address, so a second
+// NFT claiming its number is left alone.
+func (r *collectionRecord) markAddressed(num uint32) {
+	item := r.items[num]
+	item.addressed = true
+	r.items[num] = item
+}
+
+// check compares the metadata of an NFT on record with the stored gift.
+func (r *collectionRecord) check(num uint32, raw json.RawMessage, counts *unknownCounts) {
+	counts.Checked++
+	gift, ok := chainGiftOf(r.prefix, raw)
+	item := r.items[num]
+	if !ok || gift.Num != num ||
+		r.traits[trait{kindModel, gift.Model}].id != item.model ||
+		r.traits[trait{kindPattern, gift.Pattern}].id != item.pattern ||
+		r.traits[trait{kindBackdrop, gift.Backdrop}].id != item.backdrop {
+		counts.Differs++
 	}
 }

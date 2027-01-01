@@ -3350,3 +3350,12 @@ stored) and with TonAPI.
   pages, and a temporary test reading real fragment.com through the routes with
   responses matching the contract. The changed database test runs in CI. Not
   deployed.
+
+## Name page back link — 2027-01-01
+
+- "← Usernames" did nothing after a name was opened from the search box: the
+  remembered list address kept `lookup=1`, which reopened the same name. The
+  flag is no longer remembered, and is dropped from addresses already saved in a
+  tab. Numbers had the same fault.
+- Verified on Windows: web typecheck, build, smoke and a synthetic-preview
+  click-through of both. Not deployed.

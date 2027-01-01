@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -45,8 +46,8 @@ func resolvePriceCurrency(q SearchQuery) (string, int, error) {
 }
 
 // Search implements ItemSource over projected Postgres state. The boolean
-// AST is compiled to parameterized SQL (values are never interpolated).
-// Facets are disjunctive for direct AND leaves: a facet field's own leaf
+// AST is compiled to parameterized SQL (request values are never interpolated).
+// Facets are disjunctive for the root and direct AND leaves: a facet field's own leaf
 // clauses are excluded from its candidate set. Checkpoint, total, page and
 // facets all read from one repeatable-read transaction.
 func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult, error) {
@@ -102,18 +103,14 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	}
 
 	// Total must use the same population as the page. A price-sorted page
-	// excludes items with no listing in the sort basis (best.p IS NOT
-	// NULL; for USD, no listing with a projected price_usd_micro), so the
-	// total applies the identical EXISTS filter instead of counting every
-	// item matching the where clause.
-	currencyPlaceholder := ""
+	// excludes items with no listing in the sort basis among the listings the
+	// search chose (market, currency), so the total applies the identical
+	// EXISTS filter instead of counting every item matching the where clause.
+	markets, currencies := chosenListing(q.Where)
 	totalWhere := where
-	if priceSort && usdSort {
-		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.price_usd_micro IS NOT NULL)"
-	} else if priceSort {
-		params = append(params, currencyID)
-		currencyPlaceholder = "$" + strconv.Itoa(len(params))
-		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND lc.currency=" + currencyPlaceholder + ")"
+	if priceSort {
+		_, has := priceBasis("lc", currencyName(currencyID), usdSort)
+		totalWhere = "(" + where + ") AND EXISTS (SELECT 1 FROM listings lc WHERE lc.item_id=i.item_id AND lc.status=1 AND " + has + listingScope("lc", markets, currencies) + ")"
 	}
 	countQuery := `SELECT count(*) ` + countFrom(totalWhere) + ` WHERE ` + totalWhere
 	key, err := countKey(countQuery, params)
@@ -135,14 +132,16 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	// limit. A narrow one prices its own matches first.
 	priceColumn := "best.p"
 	priceWalk := priceSort && total >= priceWalkMinTotal && listingOnly(q.Where)
-	if priceWalk && usdSort {
-		priceColumn = "best.price_usd_micro"
-	} else if priceWalk {
-		priceColumn = "best.price_native"
+	var bestPrice, bestHas string
+	if priceSort {
+		bestPrice, bestHas = priceBasis("best", currencyName(currencyID), usdSort)
+		if priceWalk {
+			priceColumn = bestPrice
+		}
 	}
 
 	// Items page with sort-aware keyset cursor.
-	order, cursorClause := s.searchOrder(q, currencyPlaceholder, priceColumn, &params)
+	order, cursorClause := s.searchOrder(q, priceColumn, &params)
 	itemsWhere := where
 	if cursorClause != "" {
 		itemsWhere = where + " AND " + cursorClause
@@ -150,13 +149,12 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 	extraJoin := ""
 	pageFrom := baseFrom
 	if priceWalk {
-		// best is each item's cheapest active listing in the sort basis.
-		scope, sameBasis, rank := "best.currency="+currencyPlaceholder, "cheaper.currency=best.currency", "price_native"
-		if usdSort {
-			scope, sameBasis, rank = "best.price_usd_micro IS NOT NULL", "cheaper.price_usd_micro IS NOT NULL", "price_usd_micro"
-		}
+		// best is each item's cheapest chosen listing in the sort basis.
+		cheaperPrice, cheaperHas := priceBasis("cheaper", currencyName(currencyID), usdSort)
 		pageFrom = `FROM listings best JOIN items i ON i.item_id=best.item_id` + strings.TrimPrefix(baseFrom, `FROM items i`)
-		itemsWhere = "(" + itemsWhere + ") AND best.status=1 AND " + scope + " AND NOT EXISTS (SELECT 1 FROM listings cheaper WHERE cheaper.item_id=best.item_id AND cheaper.status=1 AND " + sameBasis + " AND (cheaper." + rank + ",cheaper.listing_id) < (best." + rank + ",best.listing_id))"
+		itemsWhere = "(" + itemsWhere + ") AND best.status=1 AND " + bestHas + listingScope("best", markets, currencies) +
+			" AND NOT EXISTS (SELECT 1 FROM listings cheaper WHERE cheaper.item_id=best.item_id AND cheaper.status=1 AND " + cheaperHas + listingScope("cheaper", markets, currencies) +
+			" AND (" + cheaperPrice + ",cheaper.listing_id) < (" + bestPrice + ",best.listing_id))"
 		if q.Cursor != nil {
 			// Redundant with the keyset clause, but lets the index seek.
 			op := ">="
@@ -166,20 +164,15 @@ func (s *DBItemSource) Search(ctx context.Context, q SearchQuery) (SearchResult,
 			params = append(params, q.Cursor.SortKey)
 			itemsWhere += " AND " + priceColumn + " " + op + " $" + strconv.Itoa(len(params)) + "::numeric"
 		}
-	} else if priceSort && usdSort {
-		// USD basis: cheapest projected USD price across active listings
-		// of ANY native currency; listings without a USD price (NULL)
-		// contribute nothing, so items with none are excluded from the
-		// page exactly as items without the native sort currency are.
-		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_usd_micro) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1 AND l0.price_usd_micro IS NOT NULL) best ON true`
-		itemsWhere = "(" + itemsWhere + ") AND best.p IS NOT NULL"
 	} else if priceSort {
-		extraJoin = ` LEFT JOIN LATERAL (SELECT min(price_native) AS p FROM listings l0 WHERE l0.item_id=i.item_id AND l0.status=1 AND l0.currency=` + currencyPlaceholder + `) best ON true`
+		// An item with no chosen listing in the basis has no price here, so
+		// it leaves the page exactly as it leaves the total.
+		extraJoin = ` LEFT JOIN LATERAL (SELECT min(` + bestPrice + `) AS p FROM listings best WHERE best.item_id=i.item_id AND best.status=1 AND ` + bestHas + listingScope("best", markets, currencies) + `) best ON true`
 		itemsWhere = "(" + itemsWhere + ") AND best.p IS NOT NULL"
 	}
 	priceSelect := ""
 	if priceSort {
-		priceSelect = ", " + priceColumn + "::text"
+		priceSelect = ", (" + priceColumn + ")::text"
 	}
 	page := SearchResult{Items: []ItemSummary{}, Total: total, Facets: []FacetResult{}}
 	rows, err := tx.QueryContext(ctx,
@@ -273,7 +266,7 @@ func buildKeysetClause(keys []keysetKey) string {
 	return "(" + strings.Join(terms, " OR ") + ")"
 }
 
-func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder, priceColumn string, params *[]any) (order string, cursor string) {
+func (s *DBItemSource) searchOrder(q SearchQuery, priceColumn string, params *[]any) (order string, cursor string) {
 	add := func(v any) string {
 		*params = append(*params, v)
 		return "$" + strconv.Itoa(len(*params))
@@ -283,7 +276,7 @@ func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder, priceColu
 		// A native price walk reads listings, which carry their item's key, so
 		// the price index delivers the tie order too.
 		gift, num := "i.gift_id", "i.num"
-		if priceColumn == "best.price_native" {
+		if strings.Contains(priceColumn, "price_native") {
 			gift, num = "best.gift_id", "best.num"
 		}
 		dir := "ASC"
@@ -335,8 +328,95 @@ func (s *DBItemSource) searchOrder(q SearchQuery, currencyPlaceholder, priceColu
 	}
 }
 
-// compileWhere renders the AST to a WHERE fragment. excludeField drops
-// direct AND-leaf children for that field (disjunctive faceting, v0 scope).
+// priceBasis names one listing's price in a sort basis and the condition for
+// having one. A dual-currency listing carries its GRAM price second; Stars
+// counts only as the main price, because a TON-only gift cannot be bought with
+// Stars. The GRAM expression is the one migration 021 indexes.
+func priceBasis(alias, currency string, usd bool) (price, has string) {
+	switch {
+	case usd:
+		price = alias + ".price_usd_micro"
+		return price, price + " IS NOT NULL"
+	case currency == "GRAM":
+		return "(CASE WHEN " + alias + ".currency=2 THEN " + alias + ".price_native ELSE " + alias + ".price_native_2 END)",
+			"(" + alias + ".currency=2 OR " + alias + ".currency_2=2)"
+	default:
+		return alias + ".price_native", alias + ".currency=1"
+	}
+}
+
+// chosenListing returns the market and currency leaves that describe the
+// listing a search is about: one eq/in leaf of each, at the root or directly
+// under a root AND.
+func chosenListing(node *BoolNode) (market, currency *Leaf) {
+	if node == nil {
+		return nil, nil
+	}
+	children := []*BoolNode{node}
+	if node.Op == "and" {
+		children = node.Nodes
+	}
+	markets, currencies := 0, 0
+	for _, child := range children {
+		if child.Op != "leaf" || (child.Leaf.Op != "eq" && child.Leaf.Op != "in") {
+			continue
+		}
+		switch child.Leaf.Field {
+		case "market":
+			market, markets = child.Leaf, markets+1
+		case "listing.currency":
+			currency, currencies = child.Leaf, currencies+1
+		}
+	}
+	if markets != 1 {
+		market = nil
+	}
+	if currencies != 1 {
+		currency = nil
+	}
+	return market, currency
+}
+
+// listingScope narrows one listing row to the chosen market and currency. The
+// IDs come from fixed tables, never from request text, and are written as
+// literals so the count and page queries need no extra parameters.
+func listingScope(alias string, market, currency *Leaf) string {
+	scope := ""
+	if market != nil {
+		ids := []string{}
+		for _, v := range market.Values {
+			ids = append(ids, strconv.Itoa(marketIDsByName[v]))
+		}
+		if len(ids) == 0 {
+			return " AND FALSE"
+		}
+		scope += " AND " + alias + ".market IN (" + strings.Join(ids, ",") + ")"
+	}
+	if currency != nil {
+		matches := []string{}
+		for _, v := range currency.Values {
+			normalized, err := normalizeSortCurrency(v)
+			if err != nil {
+				return " AND FALSE"
+			}
+			id, _ := currencyIDByName(normalized)
+			matches = append(matches, alias+".currency="+strconv.Itoa(id))
+			if normalized == "GRAM" {
+				matches = append(matches, alias+".currency_2=2")
+			}
+		}
+		if len(matches) == 0 {
+			return " AND FALSE"
+		}
+		scope += " AND (" + strings.Join(matches, " OR ") + ")"
+	}
+	return scope
+}
+
+// compileWhere renders the AST to a WHERE fragment. excludeField drops the
+// root leaf or direct AND-leaf children for that field (disjunctive faceting,
+// v0 scope). A market and a currency named together under one AND must be met
+// by the same listing.
 func (s *DBItemSource) compileWhere(ctx context.Context, q dbQuerier, node *BoolNode, excludeField string, params *[]any) (string, error) {
 	if node == nil {
 		return "TRUE", nil
@@ -345,11 +425,22 @@ func (s *DBItemSource) compileWhere(ctx context.Context, q dbQuerier, node *Bool
 		*params = append(*params, v)
 		return "$" + strconv.Itoa(len(*params))
 	}
+	excluded := func(n *BoolNode) bool {
+		return excludeField != "" && n.Op == "leaf" && n.Leaf.Field == excludeField
+	}
 	switch node.Op {
 	case "and":
-		parts := []string{}
+		children := []*BoolNode{}
 		for _, child := range node.Nodes {
-			if excludeField != "" && child.Op == "leaf" && child.Leaf.Field == excludeField {
+			if !excluded(child) {
+				children = append(children, child)
+			}
+		}
+		market, currency := chosenListing(&BoolNode{Op: "and", Nodes: children})
+		paired := market != nil && currency != nil
+		parts := []string{}
+		for _, child := range children {
+			if paired && child.Op == "leaf" && (child.Leaf == market || child.Leaf == currency) {
 				continue
 			}
 			part, err := s.compileWhere(ctx, q, child, "", params)
@@ -357,6 +448,9 @@ func (s *DBItemSource) compileWhere(ctx context.Context, q dbQuerier, node *Bool
 				return "", err
 			}
 			parts = append(parts, part)
+		}
+		if paired {
+			parts = append(parts, "(EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1"+listingScope("l", market, currency)+"))")
 		}
 		if len(parts) == 0 {
 			return "TRUE", nil
@@ -379,6 +473,9 @@ func (s *DBItemSource) compileWhere(ctx context.Context, q dbQuerier, node *Bool
 		}
 		return "(NOT " + part + ")", nil
 	case "leaf":
+		if excluded(node) {
+			return "TRUE", nil
+		}
 		return s.compileLeaf(ctx, q, node.Leaf, add)
 	}
 	return "", errSearchValidation
@@ -471,7 +568,12 @@ func (s *DBItemSource) compileLeaf(ctx context.Context, q dbQuerier, leaf *Leaf,
 			ids = append(ids, id)
 		}
 		p := add(pq.Array(ids))
-		exists := fmt.Sprintf("EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1 AND l.currency = ANY(%s))", p)
+		match := fmt.Sprintf("l.currency = ANY(%s)", p)
+		if slices.Contains(ids, 2) {
+			// A dual-currency listing's GRAM price is its second one.
+			match = "(" + match + " OR l.currency_2=2)"
+		}
+		exists := "EXISTS (SELECT 1 FROM listings l WHERE l.item_id=i.item_id AND l.status=1 AND " + match + ")"
 		if leaf.Op == "ne" || leaf.Op == "not_in" {
 			return "(NOT " + exists + ")", nil
 		}
@@ -525,6 +627,12 @@ func (s *DBItemSource) facet(ctx context.Context, querier dbQuerier, baseFrom st
 		return FacetResult{}, err
 	}
 	result := FacetResult{Field: req.Field, Values: []FacetValue{}}
+	// Count a market only by listings in the chosen currency.
+	marketScope := ""
+	if req.Field == "market" {
+		_, currency := chosenListing(q.Where)
+		marketScope = listingScope("l", nil, currency)
+	}
 	counts := make(map[string]int)
 	var countRows *sql.Rows
 	switch req.Field {
@@ -534,7 +642,7 @@ func (s *DBItemSource) facet(ctx context.Context, querier dbQuerier, baseFrom st
 	case "collection":
 		countRows, err = querier.QueryContext(ctx, `SELECT COALESCE(c.id, 'gift-' || c.gift_id::text), count(*) `+baseFrom+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
 	case "market":
-		countRows, err = querier.QueryContext(ctx, `SELECT l.market, count(DISTINCT i.item_id) `+baseFrom+` JOIN listings l ON l.item_id=i.item_id AND l.status=1 WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
+		countRows, err = querier.QueryContext(ctx, `SELECT l.market, count(DISTINCT i.item_id) `+baseFrom+` JOIN listings l ON l.item_id=i.item_id AND l.status=1`+marketScope+` WHERE `+where+` GROUP BY 1 ORDER BY 2 DESC LIMIT $`+strconv.Itoa(len(params)+1), append(params, req.Limit)...)
 	}
 	if err != nil {
 		return FacetResult{}, err

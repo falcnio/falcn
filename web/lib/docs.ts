@@ -95,13 +95,13 @@ export const groups: Group[] = [
         method: "GET", path: "/v1/collections/{id}/attributes", access: "key", title: "Models, patterns and backdrops",
         summary: "Every trait in a collection, with rarity and lowest price.",
         params: [["kind", "model, pattern or backdrop. Leave out for all."]],
-        returns: [["kind, name", "Which trait it is."], ["rarity.permille", "Out of 1000. 11 means 1.1%."], ["rarity.tier", "uncommon, rare, epic or legendary, when used instead."], ["colors", "Backdrop colours."], ["item_count, listed_count", "Gifts with this trait, and how many are on sale."], ["floors", "Lowest price for this trait."], ["media", "Models and patterns: tgs_url, json_url and image_url of the art. Left out until we have copied it."]],
+        returns: [["kind, name", "Which trait it is."], ["rarity.permille", "Out of 1000. 11 means 1.1%."], ["rarity.tier", "uncommon, rare, epic or legendary, when used instead."], ["colors", "Backdrop colours."], ["item_count, listed_count", "Gifts with this trait, and how many are on sale."], ["telegram_listed_count", "How many are on sale on Telegram."], ["floors", "Lowest price for this trait."], ["media", "Models and patterns: tgs_url, json_url and image_url of the art. Left out until we have copied it."]],
         response: `{
   "collection_id": "gift-5167939598143193218",
   "attributes": [{
     "kind": "model", "name": "Aetheris",
     "rarity": { "permille": 11, "tier": null },
-    "item_count": 61, "listed_count": 61,
+    "item_count": 61, "listed_count": 61, "telegram_listed_count": 61,
     "floors": [{ "market": "telegram", "price": { "currency": "STARS", "amount": "1714" } }]
   }]
 }`,
@@ -252,7 +252,7 @@ export const groups: Group[] = [
         summary: "Filter, sort and count across every gift we have.",
         params: [["where", "Your conditions. See “How to search”."], ["sort", "One sort: num, listing.price.stars or listing.price.gram."], ["page", "limit (1–200) and cursor."], ["offers", "Set true to include prices with each gift."], ["facets", "Optional counts per model, pattern, backdrop, market or collection."]],
         returns: [["items", "Matching gifts with optional offers."], ["total", "The exact number of matches."], ["facets", "Counts and lowest prices, if you asked."], nextCursor],
-        notes: ["USD sorting uses the projection recorded at listing time. Displayed USD equivalents use the current rate."],
+        notes: ["A market and a currency in the same “and” must be met by one listing, and price sorting uses only those listings.", "GRAM includes listings that show a GRAM price second. Stars counts only a listing’s main price.", "USD sorting uses the projection recorded at listing time. Displayed USD equivalents use the current rate."],
         body: `{
   "where": { "and": [
     { "collection": { "in": ["gift-5167939598143193218"] } },

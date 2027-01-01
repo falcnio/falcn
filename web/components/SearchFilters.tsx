@@ -64,7 +64,11 @@ export default function SearchFilters({ initial, attributes }: {
   initial: FilterValues;
   attributes: CollectionAttributes["attributes"] | null;
 }) {
-  const traits = attributes && traitOptions(attributes);
+  // Trait counts follow the sale filters, as far as the API counts them.
+  const scope = initial.listed === "false" ? "unlisted"
+    : initial.market.length === 1 && initial.market[0] === "telegram" ? "telegram"
+    : initial.listed || initial.market.length || initial.currency ? "listed" : "all";
+  const traits = attributes && traitOptions(attributes, scope);
   const router = useRouter();
   const [pending, start] = useTransition();
   const [values, setValues] = useState(initial);
@@ -83,6 +87,9 @@ export default function SearchFilters({ initial, attributes }: {
   }, []);
 
   function apply(next: FilterValues) {
+    // A range typed backwards means the same range.
+    if (next.num_min && next.num_max && Number(next.num_min) > Number(next.num_max))
+      next = { ...next, num_min: next.num_max, num_max: next.num_min };
     setValues(next);
     const query = toQuery(next);
     start(() => router.push(query ? "/search?" + query : "/search", { scroll: false }));
@@ -94,6 +101,7 @@ export default function SearchFilters({ initial, attributes }: {
   }
   // Trait names belong to one collection; changing it clears them.
   const sameCollection = values.collection === initial.collection;
+  const chosen = values.collection ? values.collection.split(",") : [];
   const active = [values.collection, values.listed, values.currency, values.num_min, values.num_max].filter(Boolean).length
     + values.model.length + values.pattern.length + values.backdrop.length + values.market.length;
 
@@ -110,7 +118,7 @@ export default function SearchFilters({ initial, attributes }: {
             onChange={collection => set({ collection, model: [], pattern: [], backdrop: [] })}
             options={[
               { value: "", label: "All collections" },
-              ...(values.collection && !collections.some(c => c.id === values.collection) ? [{ value: values.collection, label: values.collection }] : []),
+              ...(values.collection && !collections.some(c => c.id === values.collection) ? [{ value: values.collection, label: chosen.length > 1 ? `${chosen.length} collections` : values.collection }] : []),
               ...collections.map(c => ({ value: c.id, label: collectionName(c) })),
             ]} />
         </div>
@@ -122,7 +130,8 @@ export default function SearchFilters({ initial, attributes }: {
         {(["model", "pattern", "backdrop"] as const).map(kind => traits && sameCollection
           ? <TraitPicker key={initial.collection + kind} kind={kind} options={traits[kind]} selected={values[kind]} onChange={next => set({ [kind]: next })} />
           : values[kind].map(name => <input key={kind + name} type="hidden" name={kind} value={name} />))}
-        {!traits && <p className="hint">{values.collection ? "Trait choices are unavailable right now." : "Choose a collection to filter by model, pattern and backdrop."}</p>}
+        {!traits && <p className="hint">{chosen.length === 1 ? "Trait choices are unavailable right now."
+          : `Choose ${chosen.length ? "a single" : "a"} collection to filter by model, pattern and backdrop.`}</p>}
 
         <fieldset className="filter-group">
           <legend className="field-label">Market</legend>

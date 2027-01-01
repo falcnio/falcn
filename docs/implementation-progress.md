@@ -3506,3 +3506,26 @@ stored) and with TonAPI.
   tests, 1 skipped), web typecheck, build and smoke, and a synthetic preview of
   the address styles at desktop and phone widths and of the gift page's
   ownership table on its own. No signed-in gift page was opened. Not deployed.
+
+## Search and collection filter fixes — 2027-01-01
+
+- Reviewed the search and collection-page filters against §§9.3–9.5 and fixed
+  ten defects. Query: a facet now leaves out its own filter when it is the only
+  clause; a market and a currency describe one listing, and price sorts use only
+  the chosen listings; GRAM includes a dual-currency listing's second price
+  (Stars still counts the first only, so TON-only gifts stay out).
+- Web: a new search shows loading instead of old results; several collections
+  are counted and their facet chips named; "Previous page" returns one page (the
+  URL keeps passed cursors) and reads "First page" without history; a reversed
+  number range is swapped; trait counts follow the sale scope (new
+  `telegram_listed_count` on collection attributes); pattern and backdrop start
+  closed and their lists no longer trap scrolling.
+- Checked: `go vet ./...`, `go test ./...`, web typecheck, webpack build and
+  smoke, and the built app against a stub API in the browser. Database tests,
+  including the new ones, were skipped (no local PostgreSQL) and the contract
+  suite was not run; both run in CI. No query was timed against real data.
+- Limits: facet floors still follow neither the market nor the currency; search
+  page trait counts for Getgems, Fragment or a currency show all-market listed
+  counts.
+- Deploy: migration `021_gram_price_indexes`. On the live catalog build its two
+  indexes `CONCURRENTLY` first. Not merged or deployed.

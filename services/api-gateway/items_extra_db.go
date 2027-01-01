@@ -24,7 +24,8 @@ const attributeStatsQuery = `
         WHERE i.gift_id=$1 AND ($2::int=0 OR a.kind=$2)
     ), counts AS (
         SELECT attr_id, count(DISTINCT item_id) AS items,
-            count(DISTINCT item_id) FILTER (WHERE market IS NOT NULL) AS listed
+            count(DISTINCT item_id) FILTER (WHERE market IS NOT NULL) AS listed,
+            count(DISTINCT item_id) FILTER (WHERE market=1) AS telegram
         FROM observations GROUP BY attr_id
     ), floors AS (
         SELECT DISTINCT ON (attr_id,currency) attr_id,market,currency,price_native
@@ -32,7 +33,7 @@ const attributeStatsQuery = `
         ORDER BY attr_id,currency,price_native,market
     )
     SELECT a.attr_id,a.kind,a.name,a.rarity_permille,a.rarity_tier,a.backdrop_id,a.doc_id::text,a.colors,
-        COALESCE(c.items,0),COALESCE(c.listed,0),f.market,f.currency,f.price_native::text
+        COALESCE(c.items,0),COALESCE(c.listed,0),COALESCE(c.telegram,0),f.market,f.currency,f.price_native::text
     FROM attributes a
     LEFT JOIN counts c ON c.attr_id=a.attr_id
     LEFT JOIN floors f ON f.attr_id=a.attr_id
@@ -65,7 +66,7 @@ func (s *DBItemSource) CollectionAttributes(ctx context.Context, id string, kind
 		var docID, price sql.NullString
 		var colors []byte
 		if err := rows.Scan(&attrID, &code, &stat.Name, &permille, &tier, &backdropID, &docID, &colors,
-			&stat.ItemCount, &stat.ListedCount, &market, &currency, &price); err != nil {
+			&stat.ItemCount, &stat.ListedCount, &stat.TelegramListedCount, &market, &currency, &price); err != nil {
 			return CollectionAttributes{}, err
 		}
 		if previous != attrID {

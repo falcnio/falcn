@@ -516,6 +516,94 @@ func TestDBItemSourcePriceSortPaginationAndMarketAlone(t *testing.T) {
 			}
 		}
 	}
+
+	// Items 5 and 6 carry two prices on one listing: 5 sells for Stars or GRAM,
+	// 6 for GRAM only (its Stars figure is not a way to buy it). Item 4 gains a
+	// Stars listing on another market than its GRAM one.
+	for num := 5; num <= 6; num++ {
+		appendEvent(normalize.ItemMinted(sources.Gift{
+			Meta:   sources.Meta{SchemaVersion: 1, Source: "telegram", Provider: "telegram", ObservedAt: observed},
+			GiftID: collection.GiftID, Slug: fmt.Sprintf("PriceBloom-%d", num), Num: uint32(num),
+			Attributes: sources.Attributes{
+				Model:    sources.Attribute{Name: "ScopeModel", Rarity: sources.Rarity{Permille: &permille15}, DocumentID: "6000000000000000003"},
+				Pattern:  sources.Attribute{Name: "Orbit", Rarity: sources.Rarity{Tier: "rare"}, DocumentID: "6000000000000000002"},
+				Backdrop: sources.Attribute{Name: "Charcoal", Rarity: sources.Rarity{Tier: "uncommon"}, BackdropID: &backdrop77, Colors: &sources.Colors{Center: "#2c2c2c", Edge: "#0b0b0b", Pattern: "#4a4a4a", Text: "#ffffff"}},
+			},
+		}, events.OriginUpgrade, now))
+	}
+	gramName, starsName, seven, nineHundred := "GRAM", "STARS", "7", "900"
+	either := listing(5, "telegram", "STARS", "500")
+	either.Currency2, either.PriceNative2 = &gramName, &seven
+	appendEvent(normalize.ListingCreated(either, now))
+	gramOnly := listing(6, "telegram", "GRAM", "9")
+	gramOnly.Currency2, gramOnly.PriceNative2 = &starsName, &nineHundred
+	appendEvent(normalize.ListingCreated(gramOnly, now))
+	appendEvent(normalize.ListingCreated(listing(4, "telegram", "STARS", "300"), now))
+	if _, _, err := proj.Apply(ctx, 100); err != nil {
+		t.Fatal(err)
+	}
+	leafOf := func(field, value string) *BoolNode {
+		return &BoolNode{Op: "leaf", Leaf: &Leaf{Field: field, Op: "eq", Values: []string{value}}}
+	}
+	within := func(leaves ...*BoolNode) *BoolNode {
+		return &BoolNode{Op: "and", Nodes: append([]*BoolNode{leafOf("collection", "PriceBloom")}, leaves...)}
+	}
+	expect := func(name, sortCurrency string, desc bool, where *BoolNode, want ...string) {
+		t.Helper()
+		q := SearchQuery{Where: where, Limit: 20}
+		if sortCurrency != "" {
+			q.SortField, q.SortDesc, q.SortCurrency = "price", desc, sortCurrency
+		}
+		result, err := source.Search(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if result.Total != len(want) || !equal(slugsOf(result.Items), want) {
+			t.Fatalf("%s: total=%d slugs=%v want %v", name, result.Total, slugsOf(result.Items), want)
+		}
+	}
+	expect("gram filter", "", false, within(leafOf("listing.currency", "GRAM")), "PriceBloom-4", "PriceBloom-5", "PriceBloom-6")
+	expect("stars filter", "", false, within(leafOf("listing.currency", "STARS")), "PriceBloom-1", "PriceBloom-2", "PriceBloom-3", "PriceBloom-4", "PriceBloom-5")
+	expect("gram ascending", "GRAM", false, within(), "PriceBloom-4", "PriceBloom-5", "PriceBloom-6")
+	expect("gram descending", "GRAM", true, within(), "PriceBloom-6", "PriceBloom-5", "PriceBloom-4")
+	expect("one listing for market and currency", "", false, within(leafOf("market", "getgems"), leafOf("listing.currency", "STARS")), "PriceBloom-3")
+	expect("price on the chosen market", "STARS", false, within(leafOf("market", "telegram")),
+		"PriceBloom-1", "PriceBloom-2", "PriceBloom-3", "PriceBloom-4", "PriceBloom-5")
+
+	alone, err := source.Search(ctx, SearchQuery{Where: leafOf("model", "ScopeModel"), Facets: []FacetRequest{{Field: "model", Limit: 200}}, Limit: 1})
+	if err != nil || len(alone.Facets) != 1 {
+		t.Fatalf("lone facet: %+v err=%v", alone.Facets, err)
+	}
+	offered := map[string]bool{}
+	for _, value := range alone.Facets[0].Values {
+		offered[value.Value] = true
+	}
+	if !offered["Alpha"] || !offered["ScopeModel"] {
+		t.Fatalf("lone model filter hid the other models: %+v", alone.Facets[0].Values)
+	}
+
+	// The index walk must agree with the priced path under listing filters too.
+	for _, currency := range []string{"STARS", "GRAM"} {
+		for _, desc := range []bool{false, true} {
+			for _, where := range []*BoolNode{nil, leafOf("market", "telegram"), leafOf("listing.currency", "GRAM"),
+				{Op: "and", Nodes: []*BoolNode{leafOf("market", "getgems"), leafOf("listing.currency", "STARS")}}} {
+				priced, walked := walk(1<<30, currency, desc, where), walk(0, currency, desc, where)
+				if !equal(priced, walked) {
+					t.Fatalf("%s desc=%v where=%+v: priced=%v walked=%v", currency, desc, where, priced, walked)
+				}
+			}
+		}
+	}
+
+	attributes, err := source.CollectionAttributes(ctx, "PriceBloom", "model")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stat := range attributes.Attributes {
+		if stat.Name == "Alpha" && (stat.ListedCount != 4 || stat.TelegramListedCount != 4) {
+			t.Fatalf("Alpha counts: %+v", stat)
+		}
+	}
 }
 
 // TestDBFloorsExcludeStaleListings proves collection floors and facet

@@ -23,7 +23,9 @@ type AttributeStat struct {
 	DocumentID  *string           `json:"document_id,omitempty"`
 	ItemCount   int               `json:"item_count"`
 	ListedCount int               `json:"listed_count"`
-	Floors      []ListingFloor    `json:"floors"`
+	// TelegramListedCount is the part of ListedCount listed on Telegram.
+	TelegramListedCount int            `json:"telegram_listed_count"`
+	Floors              []ListingFloor `json:"floors"`
 	// Media is set for a model or pattern once its art has been copied.
 	Media *MediaURLs `json:"media,omitempty"`
 }

@@ -667,7 +667,7 @@
     "/v1/items:search": {
       "post": {
         "operationId": "searchItems",
-        "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.currency/listing.price_native/num). Price sorts are per currency basis (plan 9.5): use listing.price.stars/listing.price.gram/listing.price.usd, or listing.price_native/price with sort.currency (STARS, GRAM or USD), or a single listing.currency filter (native bases). The USD basis sorts by the projected USD price (price_usd_micro, NULL where no fresh FX tick existed at listing time); items without a price in the sort basis are excluded from the page and total.",
+        "summary": "v0 filter search over projected items with disjunctive facets and floors (and/or/not leaves; fields collection/model/pattern/backdrop/listed/market/listing.currency/listing.price_native/num). One market and one listing.currency leaf under the same AND must be met by one listing, and price sorts consider only those listings. listing.currency GRAM also matches a listing's second price; STARS matches only its first. Price sorts are per currency basis (plan 9.5): use listing.price.stars/listing.price.gram/listing.price.usd, or listing.price_native/price with sort.currency (STARS, GRAM or USD), or a single listing.currency filter (native bases). The USD basis sorts by the projected USD price (price_usd_micro, NULL where no fresh FX tick existed at listing time); items without a price in the sort basis are excluded from the page and total.",
         "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchRequest"}}}},
         "responses": {
           "200": {"description": "Search result page with facets.", "headers": {"Falcn-Request-Id": {"schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}}, "Falcn-Index-Seq": {"schema": {"type": "integer", "minimum": 0}}}, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SearchResult"}}}},
@@ -2056,10 +2056,11 @@
           "document_id": {"type": "string"},
           "item_count": {"type": "integer", "minimum": 0},
           "listed_count": {"type": "integer", "minimum": 0},
+          "telegram_listed_count": {"type": "integer", "minimum": 0},
           "media": {"$ref": "#/components/schemas/MediaURLs"},
           "floors": {"type": "array", "items": {"$ref": "#/components/schemas/ListingFloor"}}
         },
-        "required": ["kind", "name", "rarity", "item_count", "listed_count", "floors"]
+        "required": ["kind", "name", "rarity", "item_count", "listed_count", "telegram_listed_count", "floors"]
       },
       "MediaURLs": {"type": "object", "additionalProperties": false, "properties": {"tgs_url": {"type": "string"}, "json_url": {"type": "string"}, "image_url": {"type": ["string", "null"]}}, "required": ["tgs_url", "json_url", "image_url"]},
       "OriginalGiftMedia": {"type": "object", "additionalProperties": false, "properties": {"gift_id": {"type": "string"}, "title": {"type": "string"}, "stars": {"type": "string"}, "limited": {"type": "boolean"}, "sold_out": {"type": "boolean"}, "media": {"$ref": "#/components/schemas/MediaURLs"}}, "required": ["gift_id", "title", "stars", "limited", "sold_out", "media"]},

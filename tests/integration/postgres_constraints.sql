@@ -156,8 +156,17 @@ BEGIN
   END IF;
 END $$;
 -- FX accepts USDT without expanding native listing currencies.
-INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source)
-VALUES ('USDT', 998835, now(), 'fx-constraint-test');
+INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source, usd_exact)
+VALUES ('USDT', 998835, now(), 'fx-constraint-test', '0.998835'),
+       ('GRAM', 679707, now(), 'fx-constraint-test', '0.6797072175');
+DO $$
+BEGIN
+  BEGIN
+    UPDATE fx_ticks SET usd_exact='0.75' WHERE source='fx-constraint-test';
+    RAISE EXCEPTION 'inconsistent decimal FX rate accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
 DO $$
 BEGIN
   BEGIN

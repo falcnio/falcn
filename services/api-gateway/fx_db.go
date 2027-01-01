@@ -50,7 +50,7 @@ func (s *DBFxSource) LatestTicks(ctx context.Context, currencies []money.Currenc
 	defer cancel()
 	cutoff := now.Add(fxFutureSkew)
 	query := `
-		SELECT DISTINCT ON (currency) currency, usd_micro_per_unit::text, observed_at, source
+		SELECT DISTINCT ON (currency) currency, usd_micro_per_unit::text, observed_at, source, COALESCE(usd_exact, '')
 		FROM fx_ticks
 		WHERE observed_at <= $1`
 	args := []any{cutoff}
@@ -66,15 +66,16 @@ func (s *DBFxSource) LatestTicks(ctx context.Context, currencies []money.Currenc
 	defer rows.Close()
 	rates := []money.FxRate{}
 	for rows.Next() {
-		var currencyText, perMajor, source string
+		var currencyText, perMajor, source, exact string
 		var observedAt time.Time
-		if err := rows.Scan(&currencyText, &perMajor, &observedAt, &source); err != nil {
+		if err := rows.Scan(&currencyText, &perMajor, &observedAt, &source, &exact); err != nil {
 			return nil, err
 		}
 		rate, err := money.NewFxRate(currencyText, perMajor, observedAt, source)
 		if err != nil {
 			return nil, fmt.Errorf("invalid stored fx tick: %w", err)
 		}
+		rate.USDExact = exact
 		rates = append(rates, rate)
 	}
 	if err := rows.Err(); err != nil {

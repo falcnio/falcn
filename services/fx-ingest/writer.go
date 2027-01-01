@@ -10,8 +10,6 @@ import (
 	"time"
 
 	_ "github.com/lib/pq" // PostgreSQL driver ("postgres").
-
-	"github.com/falcnio/falcn/libs/money"
 )
 
 // EnvDatabaseURL is the only DSN source. It is fail-loud when unset
@@ -84,8 +82,8 @@ func dbClose(db *sql.DB) {
 // and is skipped, never updated. That keeps replays and overlapping
 // cycles harmless without any read-before-write.
 const insertTickSQL = `
-	INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source)
-	VALUES ($1, $2, $3, $4)
+	INSERT INTO fx_ticks (currency, usd_micro_per_unit, observed_at, source, usd_exact)
+	VALUES ($1, $2, $3, $4, NULLIF($5, ''))
 	ON CONFLICT DO NOTHING`
 
 // InsertResult is counts-only write accounting.
@@ -112,7 +110,7 @@ func NewWriter(db *sql.DB) (*Writer, error) {
 
 // InsertTicks writes one fetch cycle's ticks in a single transaction:
 // either the whole batch lands or none of it does. Every tick is
-// re-validated through money.NewFxRate first — an invalid tick fails
+// re-validated through FxRate.Validated first — an invalid tick fails
 // the batch before any statement runs rather than persisting a
 // guessed-at rate.
 func (w *Writer) InsertTicks(ctx context.Context, ticks []Tick) (InsertResult, error) {
@@ -122,7 +120,8 @@ func (w *Writer) InsertTicks(ctx context.Context, ticks []Tick) (InsertResult, e
 	}
 	validated := make([]Tick, 0, len(ticks))
 	for _, tick := range ticks {
-		valid, err := money.NewFxRate(string(tick.Currency), tick.UsdMicroPerMajorUnit, normalizeObservedAt(tick.ObservedAt), tick.Source)
+		tick.ObservedAt = normalizeObservedAt(tick.ObservedAt)
+		valid, err := tick.Validated()
 		if err != nil {
 			return InsertResult{Attempted: len(ticks)}, fmt.Errorf("%w: invalid tick rejected: %v", ErrFeedInvalid, err)
 		}
@@ -139,7 +138,7 @@ func (w *Writer) InsertTicks(ctx context.Context, ticks []Tick) (InsertResult, e
 	}
 	defer stmt.Close() //nolint:errcheck
 	for _, tick := range validated {
-		res, err := stmt.ExecContext(ctx, string(tick.Currency), tick.UsdMicroPerMajorUnit, tick.ObservedAt, tick.Source)
+		res, err := stmt.ExecContext(ctx, string(tick.Currency), tick.UsdMicroPerMajorUnit, tick.ObservedAt, tick.Source, tick.USDExact)
 		if err != nil {
 			return result, err
 		}

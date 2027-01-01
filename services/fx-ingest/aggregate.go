@@ -16,7 +16,7 @@ import (
 //   - MinSources 2: plan §6.7 "median of at least two independent feeds".
 //   - DisagreementBps 100 (1%): after outlier trimming, if the retained
 //     sources for a bucket spread by more than this (relative to the
-//     lowest retained rate, exact integer comparison), the bucket is
+//     lowest retained rate, exact rational comparison), the bucket is
 //     skipped and counted as a disagreement instead of writing a rate
 //     no consensus supports. Stricter than the plan's 5% outlier line
 //     on purpose: with two feeds there is no majority to trust, and a
@@ -90,8 +90,8 @@ type bucketKey struct {
 
 type sourceRate struct {
 	source string
-	rate   *big.Int
-	text   string
+	rate   *big.Rat
+	tick   Tick
 }
 
 // Aggregate collapses raw feed ticks into at most one tick per
@@ -104,7 +104,7 @@ type sourceRate struct {
 //
 // Per bucket, in order:
 //
-//  1. Re-validate every input through money.NewFxRate (defensive: the
+//  1. Re-validate every input through FxRate.Validated (defensive: the
 //     fields are exported, so callers may hand-build invalid ticks).
 //     Invalid inputs are counted and excluded.
 //  2. Collapse by source. Identical re-deliveries from one source are
@@ -119,14 +119,14 @@ type sourceRate struct {
 //     single-source mode) the sole rate is the tick.
 //  4. Outlier trimming (plan §6.7): with >=3 sources, drop any source
 //     deviating from the initial median by more than OutlierBps
-//     (exact integer comparison against the median). Disabled at 0.
+//     (exact rational comparison against the median). Disabled at 0.
 //     Never applied with <3 sources, where "the outlier" is undefined.
 //  5. Require MinSources again after trimming, else skip (counted
 //     insufficient — the fallback feeds could not form a tick).
 //  6. Disagreement guard: if (max-min) relative to min exceeds
 //     DisagreementBps, skip the bucket (counted disagreement).
 //     Boundary: spread exactly at the threshold passes (the rule is
-//     strictly greater), all in exact big-integer arithmetic:
+//     strictly greater), all in exact rational arithmetic:
 //     (max-min)*10000 > min*bps.
 //  7. The tick value is the LOWER median of the retained rates: the
 //     middle rate for odd counts, element (n-1)/2 for even counts.
@@ -147,7 +147,7 @@ func Aggregate(ticks []Tick, cfg AggregateConfig) (AggregateResult, error) {
 
 	buckets := make(map[bucketKey][]Tick)
 	for _, tick := range ticks {
-		valid, err := money.NewFxRate(string(tick.Currency), tick.UsdMicroPerMajorUnit, tick.ObservedAt, tick.Source)
+		valid, err := tick.Validated()
 		if err != nil {
 			stats.InvalidTicks++
 			continue
@@ -186,20 +186,20 @@ func aggregateBucket(key bucketKey, ticks []Tick, cfg AggregateConfig, stats *Ag
 	bySource := make(map[string]sourceRate, len(ticks))
 	contested := false
 	for _, tick := range ticks {
-		rate, ok := new(big.Int).SetString(tick.UsdMicroPerMajorUnit, 10)
+		rate, ok := new(big.Rat).SetString(tick.Decimal())
 		if !ok {
 			stats.InvalidTicks++
 			continue
 		}
 		if prev, seen := bySource[tick.Source]; seen {
-			if prev.text != tick.UsdMicroPerMajorUnit {
+			if prev.rate.Cmp(rate) != 0 {
 				contested = true
 			} else {
 				stats.DuplicateTicks++
 			}
 			continue
 		}
-		bySource[tick.Source] = sourceRate{source: tick.Source, rate: rate, text: tick.UsdMicroPerMajorUnit}
+		bySource[tick.Source] = sourceRate{source: tick.Source, rate: rate, tick: tick}
 	}
 	if contested {
 		stats.ConflictingDuplicateSource++
@@ -241,23 +241,13 @@ func aggregateBucket(key bucketKey, ticks []Tick, cfg AggregateConfig, stats *Ag
 	// Disagreement guard on the retained spread, relative to the
 	// lowest retained rate: (max-min)*10000 > min*bps.
 	min, max := retained[0].rate, retained[len(retained)-1].rate
-	spread := new(big.Int).Sub(max, min)
-	lhs := new(big.Int).Mul(spread, big.NewInt(10000))
-	rhs := new(big.Int).Mul(min, big.NewInt(int64(cfg.DisagreementBps)))
-	if lhs.Cmp(rhs) > 0 {
+	if deviatesBeyond(max, min, cfg.DisagreementBps) {
 		stats.Disagreements++
 		return Tick{}, true
 	}
 
-	median := retained[(len(retained)-1)/2]
-	label := medianSourceLabel(retained)
-	tick, err := money.NewFxRate(string(key.currency), median.text, key.observedAt, label)
-	if err != nil {
-		// Unreachable for retained rates re-validated above and the
-		// bounded label alphabet, but fail closed rather than emit.
-		stats.InvalidTicks++
-		return Tick{}, true
-	}
+	tick := retained[(len(retained)-1)/2].tick
+	tick.Source = medianSourceLabel(retained)
 	return tick, false
 }
 
@@ -271,11 +261,11 @@ func sortByRate(rates []sourceRate) {
 }
 
 // deviatesBeyond reports |v-med|*10000 > med*bps, exactly.
-func deviatesBeyond(v, med *big.Int, bps int) bool {
-	diff := new(big.Int).Sub(v, med)
+func deviatesBeyond(v, med *big.Rat, bps int) bool {
+	diff := new(big.Rat).Sub(v, med)
 	diff.Abs(diff)
-	lhs := new(big.Int).Mul(diff, big.NewInt(10000))
-	rhs := new(big.Int).Mul(med, big.NewInt(int64(bps)))
+	lhs := new(big.Rat).Mul(diff, big.NewRat(10000, 1))
+	rhs := new(big.Rat).Mul(med, big.NewRat(int64(bps), 1))
 	return lhs.Cmp(rhs) > 0
 }
 

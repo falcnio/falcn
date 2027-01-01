@@ -7,7 +7,7 @@ import UsernameCard from "@/components/UsernameCard";
 import { Icon } from "@/components/Icons";
 import { UnownedList } from "@/components/UnownedNames";
 import { getName, getNames, getUnownedUsernames, type NameDetail } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { LivePrice } from "./LivePrice";
 import { getDictionary } from "@/lib/i18n";
 import { formatDay, nameDisplay, type NameKind } from "@/lib/name-display";
 import { friendlyAddress } from "@/lib/ton";
@@ -112,7 +112,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
                   <Link href={link} prefetch={false}>{kind === "username" ? <UsernameCard username={item.value} /> : <NumberArt value={item.value} label={label} />}</Link>
                   <div>
                     <Link href={link} prefetch={false}>{label}</Link>
-                    <span>{item.price ? <span className="market-price">{formatMoney(item.price)}</span> : <span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span>}</span>
+                    <span>{item.price ? <span className="market-price"><LivePrice price={item.price} /></span> : <span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span>}</span>
                     {wallet ? <AddressLine address={wallet} /> : <small>Owner not recorded</small>}
                   </div>
                 </article>
@@ -141,7 +141,7 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
                         </div>
                       </div>
                     </td>
-                    <td data-label={t.price}>{item.price ? <><span className="market-price">{formatMoney(item.price)}</span><small>Sale price</small></> : <span className="market-none">Not listed</span>}</td>
+                    <td data-label={t.price}>{item.price ? <><span className="market-price"><LivePrice price={item.price} /></span><small>Sale price</small></> : <span className="market-none">Not listed</span>}</td>
                     <td data-label={t.owner}>{wallet ? <AddressLine address={wallet} /> : <small>Not recorded</small>}</td>
                     <td data-label="Status"><span className={`status-${item.state}`}>{states[item.state] ?? item.state}</span><small>{`Checked ${formatDay(item.updated_at)}`}</small></td>
                   </tr>

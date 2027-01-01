@@ -167,6 +167,7 @@ func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
 	if err != nil {
 		return nil, ErrFeedInvalid
 	}
+	usd.USDExact = money.ExactDecimal(usdt)
 	ticks := []Tick{usd}
 	direct := response.Books["TONUSD"].midpoint()
 	// The older leg bounds the cross. A repeated timestamp is deduplicated
@@ -178,7 +179,7 @@ func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
 	if cross.value == nil || direct == nil || time.Since(gramAt) > 2*time.Second {
 		return ticks, nil
 	}
-	// Round once, after multiplying. Both GRAM paths use the same Kraken book.
+	// Preserve the exact product alongside the rounded microdollar rate. Both GRAM paths use the same Kraken book.
 	for _, quote := range []struct {
 		value  *big.Rat
 		source string
@@ -187,6 +188,7 @@ func (s *SpotSource) Fetch(ctx context.Context) ([]Tick, error) {
 		if err != nil {
 			return ticks, nil
 		}
+		tick.USDExact = money.ExactDecimal(quote.value)
 		ticks = append(ticks, tick)
 	}
 	return ticks, nil

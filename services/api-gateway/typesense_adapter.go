@@ -95,6 +95,14 @@ func (s *TypesenseItemSource) CollectionAttributes(ctx context.Context, id strin
 	return s.wrapped.CollectionAttributes(ctx, id, kind)
 }
 
+func (s *TypesenseItemSource) Prices(ctx context.Context, slugs []string) ([]ItemPrices, error) {
+	source, ok := s.wrapped.(priceSource)
+	if !ok {
+		return nil, errors.New("price source unavailable")
+	}
+	return source.Prices(ctx, slugs)
+}
+
 func (s *TypesenseItemSource) BatchGet(ctx context.Context, slugs []string) (BatchGetResult, error) {
 	return s.wrapped.BatchGet(ctx, slugs)
 }
@@ -160,7 +168,7 @@ func (s *TypesenseItemSource) Search(ctx context.Context, q SearchQuery) (Search
 	if err != nil {
 		return SearchResult{}, err
 	}
-	items, err := s.hydrate(ctx, response.Hits)
+	items, err := s.hydrate(ctx, response.Hits, q.IncludeOffers)
 	if err != nil {
 		return SearchResult{}, err
 	}
@@ -247,7 +255,7 @@ func (s *TypesenseItemSource) collectionFacetValue(ctx context.Context, value st
 // (bounded by the page limit, at most 200 slugs), preserving hit order.
 // Index documents with no projected item (stale Typesense state) are skipped
 // rather than fabricated; Total still reports the Typesense found count.
-func (s *TypesenseItemSource) hydrate(ctx context.Context, hits []tsSearchHit) ([]ItemSummary, error) {
+func (s *TypesenseItemSource) hydrate(ctx context.Context, hits []tsSearchHit, includeOffers bool) ([]ItemSummary, error) {
 	slugs := make([]string, 0, len(hits))
 	for _, hit := range hits {
 		if hit.Document.Slug == "" {
@@ -281,7 +289,7 @@ func (s *TypesenseItemSource) hydrate(ctx context.Context, hits []tsSearchHit) (
 		if !ok {
 			continue
 		}
-		items = append(items, ItemSummary{
+		summary := ItemSummary{
 			Slug:     detail.Slug,
 			ID:       detail.ID,
 			Num:      detail.Num,
@@ -289,7 +297,14 @@ func (s *TypesenseItemSource) hydrate(ctx context.Context, hits []tsSearchHit) (
 			Model:    detail.Attributes.Model.Name,
 			Pattern:  detail.Attributes.Pattern.Name,
 			Backdrop: detail.Attributes.Backdrop.Name,
-		})
+		}
+		if includeOffers {
+			for _, listing := range detail.Listings {
+				offer := ItemOffer{Market: listing.Market, Price: listing.Price, Price2: listing.Price2, IsStale: listing.IsStale, ObservedAt: listing.confirmedAt}
+				summary.Offers = append(summary.Offers, offer)
+			}
+		}
+		items = append(items, summary)
 	}
 	return items, nil
 }

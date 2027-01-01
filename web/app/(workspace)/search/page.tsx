@@ -13,7 +13,7 @@ import {
   type SearchParams,
   type SearchSortField,
 } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { FloorLink } from "@/components/LivePrice";
 import { getDictionary } from "@/lib/i18n";
 import { collectionName } from "@/lib/names";
 
@@ -187,16 +187,16 @@ async function SearchResults({ sp, query }: { sp: SP; query: SearchParams }) {
                   else p.delete(facet.field);
                 });
                 return (
-                  <Link
-                    prefetch={false}
+                  <FloorLink
+                    floors={v.floors}
+                    label={t.observedFloor}
                     key={v.value}
                     href={href}
                     className={`chip fade-up ${isActive ? "chip-active" : ""}`}
                     aria-current={isActive ? "true" : undefined}
-                    title={v.floors.length ? `${t.observedFloor}: ${v.floors.map((f) => formatMoney(f.price)).join(" · ")}` : undefined}
                   >
                     {v.value} <span className="count">{v.count.toLocaleString("en-US")}</span>
-                  </Link>
+                  </FloorLink>
                 );
               })}
             </div>

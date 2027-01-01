@@ -33,26 +33,25 @@ export function compareDecimal(a: string, b: string): number {
   return ia < ib ? -1 : ia > ib ? 1 : 0;
 }
 
-// Lowest amount per currency from a listing list, exact string compare.
-export function lowestByCurrency(
-  listings: { price: Money }[] | null | undefined,
-): Money[] {
-  const best = new Map<string, Money>();
-  for (const l of listings ?? []) {
-    const cur = best.get(l.price.currency);
-    if (!cur || compareDecimal(l.price.amount, cur.amount) < 0) best.set(l.price.currency, l.price);
-  }
-  return [...best.values()];
+// Decimal multiplication keeps all native and quote digits. Only the compact
+// on-screen amount is rounded. The full reference value stays in the tooltip.
+export function multiplyDecimal(amount: string, rate: string): string {
+  const [a, af = ""] = amount.split(".");
+  const [r, rf = ""] = rate.split(".");
+  const scale = af.length + rf.length;
+  const product = (BigInt(a + af) * BigInt(r + rf)).toString().padStart(scale + 1, "0");
+  if (!scale) return product;
+  return (product.slice(0, -scale) + "." + product.slice(-scale)).replace(/0+$/, "").replace(/[.]$/, "");
 }
 
-// FX ticks quote integer USD micro-dollars (10^-6) per one major unit,
-// as a decimal string. Render as an exact $ decimal (never via float).
-export function formatUsdMicro(micro: string): string {
-  const negative = micro.startsWith("-");
-  const digits = (negative ? micro.slice(1) : micro).padStart(7, "0");
-  const whole = digits.slice(0, -6);
-  const fraction = digits.slice(-6).replace(/0+$/, "");
-  return `${negative ? "-" : ""}$${groupWhole(whole)}${fraction ? `.${fraction}` : ""}`;
+export function formatGiftUSD(value: string): string {
+  const [whole, fraction = ""] = value.split(".");
+  const precision = whole === "0" ? 6 : 2;
+  const digits = BigInt(whole + fraction.padEnd(precision, "0").slice(0, precision));
+  const rounded = digits + (fraction[precision] >= "5" ? 1n : 0n);
+  if (rounded === 0n && value !== "0") return "< $0.000001";
+  const text = rounded.toString().padStart(precision + 1, "0");
+  return `≈ $${groupWhole(text.slice(0, -precision))}.${text.slice(-precision)}`;
 }
 
 // permille is an integer 0..1000; percent with one decimal is exact

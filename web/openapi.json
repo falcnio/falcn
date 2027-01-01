@@ -6,6 +6,16 @@
     "description": "Next.js transport contract, separate from the Go domain API at ../api/openapi.json. Auth.js GitHub OAuth with PKCE, state, CSRF checks and an encrypted HttpOnly session cookie. Runtime configuration is required; missing or invalid configuration returns 503. GitHub sign-in unlocks the available read workspace, not gateway API-key issuance, administration, trading or partner writes. The bounded /backend aliases require this session and retain the upstream domain schemas. Public HTML landing, login, coverage and status remain accessible without a session."
   },
   "paths": {
+    "/api/rates": {
+      "get": {
+        "operationId": "getPublicRates",
+        "summary": "Public exchange snapshot shared across visitors for up to one second. An unavailable feed returns 503.",
+        "responses": {
+          "200": {"description": "Latest exchange observations.", "content": {"application/json": {"schema": {"$ref": "../api/openapi.json#/components/schemas/FxResponse"}}}},
+          "503": {"description": "Exchange feed unavailable."}
+        }
+      }
+    },
     "/api/auth/session": {
       "get": {
         "operationId": "getWebSession",

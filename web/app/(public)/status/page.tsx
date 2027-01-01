@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Icon } from "@/components/Icons";
 import { getCoverage, getFx, getLiveness, getReadiness, getStatus, type Coverage } from "@/lib/api";
-import { formatUsdMicro } from "@/lib/format";
+import { LiveRates, State, Timestamp } from "./LiveRates";
 import { getDictionary } from "@/lib/i18n";
 import styles from "./status.module.css";
 
@@ -9,24 +9,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "System status" };
 
 const t = getDictionary("en");
-const sources: Record<string, string> = {
-  "kraken-usdtusd": "Kraken · USDT/USD",
-  "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd": "Binance and Kraken · USD reference",
-};
-const clock = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
-  second: "2-digit", timeZone: "UTC", timeZoneName: "short",
-});
-
-function Timestamp({ value }: { value: string }) {
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : <time dateTime={value}>{clock.format(date)}</time>;
-}
-
-function State({ label, tone = "neutral" }: { label: string; tone?: "good" | "warning" | "neutral" }) {
-  return <span className={styles.state} data-tone={tone}>{label}</span>;
-}
-
 function Feature({ label, enabled }: { label: string; enabled?: boolean }) {
   return (
     <div>
@@ -123,19 +105,7 @@ export default async function StatusPage() {
 
       <section className={styles.rates}>
         <h2>{t.fxTitle}</h2>
-        {fx.ok && fx.data.ticks.length > 0 ? (
-          <dl className={styles.rows}>
-            {fx.data.ticks.map((tick) => (
-              <div key={tick.currency}>
-                <dt>1 {tick.currency} <span className="hint">{sources[tick.source] ?? tick.source} · <Timestamp value={tick.observed_at} /></span></dt>
-                <dd>
-                  {formatUsdMicro(tick.usd_micro_per_major_unit)} USD
-                  <State label={tick.usd_stale ? t.freshnessStale : t.freshnessFresh} tone={tick.usd_stale ? "warning" : "good"} />
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : <p className="hint">{t.fxUnavailable}</p>}
+        <LiveRates initial={fx.ok ? fx.data.ticks : []} />
       </section>
       <p className={styles.credit}>
         Gift details come from Telegram’s catalog. Falcn hosts plain gift, model and pattern stickers.

@@ -99,6 +99,10 @@ func (s *Server) collectionAttributes(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.withIndexSeq(w, r, source)
+	rates := s.giftRates(r)
+	for _, attr := range result.Attributes {
+		rates.floors(attr.Floors)
+	}
 	s.json(w, 200, result)
 }
 
@@ -108,27 +112,22 @@ func (s *Server) itemsBatchGet(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
 		return
 	}
-	var body struct {
-		Slugs []string `json:"slugs"`
-	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil || len(body.Slugs) == 0 || len(body.Slugs) > 500 {
-		s.problem(w, 400, "VALIDATION_FAILED", "slugs must contain 1..500 entries.")
+	slugs := s.readItemSlugs(w, r)
+	if slugs == nil {
 		return
 	}
-	for _, slug := range body.Slugs {
-		if slug == "" || len(slug) > 256 {
-			s.problem(w, 400, "VALIDATION_FAILED", "Invalid slug in batch.")
-			return
-		}
-	}
-	result, err := source.BatchGet(r.Context(), body.Slugs)
+	result, err := source.BatchGet(r.Context(), slugs)
 	if err != nil {
 		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is unavailable.")
 		return
 	}
 	s.withIndexSeq(w, r, source)
+	rates := s.giftRates(r)
+	for _, entry := range result.Entries {
+		if entry.Item != nil {
+			rates.detail(entry.Item)
+		}
+	}
 	s.json(w, 200, result)
 }
 
@@ -171,4 +170,57 @@ func (s *Server) itemHistory(w http.ResponseWriter, r *http.Request) {
 	}
 	s.withIndexSeq(w, r, source)
 	s.json(w, 200, page)
+}
+
+func (s *Server) readItemSlugs(w http.ResponseWriter, r *http.Request) []string {
+	var body struct {
+		Slugs []string `json:"slugs"`
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil || len(body.Slugs) == 0 || len(body.Slugs) > 500 {
+		s.problem(w, 400, "VALIDATION_FAILED", "slugs must contain 1..500 entries.")
+		return nil
+	}
+	for _, slug := range body.Slugs {
+		if slug == "" || len(slug) > 256 {
+			s.problem(w, 400, "VALIDATION_FAILED", "Invalid slug in batch.")
+			return nil
+		}
+	}
+	return body.Slugs
+}
+
+type ItemPrices struct {
+	Slug   string      `json:"slug"`
+	Offers []ItemOffer `json:"offers"`
+}
+
+type priceSource interface {
+	Prices(context.Context, []string) ([]ItemPrices, error)
+}
+
+func (s *Server) itemPrices(w http.ResponseWriter, r *http.Request) {
+	source, ok := s.options.Items.(priceSource)
+	if !ok {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is not connected.")
+		return
+	}
+	slugs := s.readItemSlugs(w, r)
+	if slugs == nil {
+		return
+	}
+	items, err := source.Prices(r.Context(), slugs)
+	if err != nil {
+		s.problem(w, 503, "SOURCE_UNAVAILABLE", "Item projection is unavailable.")
+		return
+	}
+	s.withIndexSeq(w, r, s.options.Items)
+	rates := s.giftRates(r)
+	for _, item := range items {
+		rates.offers(item.Offers)
+	}
+	s.json(w, 200, struct {
+		Items []ItemPrices `json:"items"`
+	}{Items: items})
 }

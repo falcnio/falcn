@@ -5,7 +5,7 @@ import { CollectionBrowse, CollectionFilters } from "@/components/CollectionBrow
 import DataState from "@/components/DataState";
 import { PageSkeleton } from "@/components/Skeleton";
 import { getCollection, getCollectionAttributes, getItems, itemsQuery, collectionFilters, collectionPageSize } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import CollectionStats from "@/components/CollectionStats";
 import { getDictionary } from "@/lib/i18n";
 import { collectionName } from "@/lib/names";
 
@@ -19,25 +19,18 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 }
 
 async function CollectionHeader({ id, result }: { id: string; result: ReturnType<typeof getCollection> }) {
-  const t = getDictionary("en");
   const collection = await result;
   if (!collection.ok && collection.status === 404) notFound();
   if (!collection.ok) return <div className="mt-4"><h1 className="text-2xl mb-4">{id}</h1><DataState status={collection.status} /></div>;
   const title = collectionName(collection.data);
-  const { issued, total, listed_count, floors, gift_id } = collection.data;
-  const stats = [
-    ...floors.map((f) => ({ label: `Lowest price · ${f.price.currency === "STARS" ? "Stars" : f.price.currency}`, value: formatMoney(f.price), accent: true })),
-    { label: t.sampledListings, value: listed_count?.toLocaleString("en-US") ?? "—", accent: false },
-    { label: t.issued, value: issued?.toLocaleString("en-US") ?? "—", accent: false },
-    { label: "Total supply", value: total?.toLocaleString("en-US") ?? "—", accent: false },
-  ];
+  const { issued, gift_id } = collection.data;
   return <header className="collection-hero fade-up">
     <div className="collection-title">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={`/api/v1/media/gifts/${encodeURIComponent(gift_id)}/image`} alt="" width={88} height={88} />
       <div><h1>{title}</h1>{collection.data.slug_prefix ? <span className="chip mono">{collection.data.slug_prefix}</span> : null}</div>
     </div>
-    <dl className="hero-stats">{stats.map(({ label, value, accent }) => <div key={label} data-accent={accent}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+    <CollectionStats collection={collection.data} />
     {issued === null ? <p className="hint">Issued supply has not been reported for this collection. Coverage is unavailable until that denominator is known.</p> : null}
   </header>;
 }

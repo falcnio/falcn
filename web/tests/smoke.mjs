@@ -106,6 +106,8 @@ const collections = Array.from({ length: 151 }, (_, i) => ({
 }));
 const items = Array.from({ length: 205 }, (_, i) => ({ slug: `FixtureBloom-${i + 1}`, id: i + 1,
   num: i + 1, gift_id: "1", model: i % 2 ? "Model B" : "Model A", pattern: "Stars", backdrop: "Blue" }));
+const gramRate = { currency: "GRAM", usd_micro_per_major_unit: "679707", usd_per_major_unit: "0.67970725", observed_at: at, source: "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", usd_stale: false };
+const offer = { market: "telegram", price: { currency: "GRAM", amount: "1234.123456789" }, price_usd: "838.84266097454502025", usd_rate: gramRate, observed_at: at, is_stale: false };
 const attribute = (name) => ({ name, rarity: { permille: 100, tier: null } });
 let failCursor = false;
 let child;
@@ -174,6 +176,7 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname.endsWith("/attributes")) return send({ collection_id: "gift-1", attributes: ["Model A", "Model B"].map((name) => ({
     ...attribute(name), kind: "model", item_count: name === "Model A" ? 103 : 102, listed_count: 100, floors: collections[0].floors,
   })) });
+  if (url.pathname === "/v1/collections/1") return send(collections[0]);
   if (url.pathname === "/v1/collections/gift-1") return send(collections[0]);
   if (url.pathname === "/v1/items") {
     if (url.searchParams.has("cursor") && failCursor) { failCursor = false; return send({ detail: "Synthetic retry" }, 503); }
@@ -203,7 +206,7 @@ const fixture = createServer(async (req, res) => {
   if (url.pathname.startsWith("/v1/items/")) return send({ ...items[0], asset_type: "gift", collection: collections[0],
     attributes: { model: attribute("Model A"), pattern: attribute("Stars"), backdrop: attribute("Blue") },
     owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: null, flags: {}, media,
-    listings: [{ market: "telegram", price: { currency: "GRAM", amount: "1234.123456789" }, listed_at: at, price_changed_at: at }],
+    listings: [{ ...offer, price_2: { amount: "5000", currency: "STARS" }, listed_at: at, price_changed_at: at }],
     offer_min_stars: null, seq: 1, checked_at: at, updated_at: at });
   if (url.pathname === "/v1/coverage") {
     const unknown = { issued: null, known: null, coverage_ratio: null, gap_count: null };
@@ -212,8 +215,8 @@ const fixture = createServer(async (req, res) => {
   if (degraded && url.pathname === "/v1/fx") return send({ ticks: [], generated_at: at });
   if (degraded && url.pathname === "/health/ready") return send({ detail: "Unavailable" }, 503);
   if (url.pathname === "/v1/fx") return send({ ticks: [
-    { currency: "GRAM", usd_micro_per_major_unit: "679707", observed_at: at, source: "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", usd_stale: false },
-    { currency: "USDT", usd_micro_per_major_unit: "998835", observed_at: at, source: "kraken-usdtusd", usd_stale: false },
+    gramRate,
+    { currency: "USDT", usd_micro_per_major_unit: "998835", usd_per_major_unit: "0.998835", observed_at: at, source: "kraken-usdtusd", usd_stale: false },
   ], generated_at: at });
   if (url.pathname === "/v1/status") return send({ status: "ok", mode: "foundation", version: "smoke", as_of: at, features: { coverage: true, live_ingestion: false, search: true, media_mirroring: false } });
   if (url.pathname === "/health/live") return send({ status: "ok" });
@@ -240,7 +243,12 @@ const fixture = createServer(async (req, res) => {
     let text = ""; for await (const chunk of req) text += chunk;
     const body = text ? JSON.parse(text) : {};
     const limit = body.page?.limit ?? 60;
-    return send({ items: items.slice(0, limit), total: items.length, facets: [{ field: "model", values: [{ value: "Model A", count: 103, floors: [] }] }], next_cursor: null });
+    return send({ items: items.slice(0, limit).map(item => body.offers ? { ...item, offers: [offer] } : item), total: items.length, facets: [{ field: "model", values: [{ value: "Model A", count: 103, floors: [] }] }], next_cursor: null });
+  }
+  if (url.pathname === "/v1/items:prices" && req.method === "POST") {
+    let text = ""; for await (const chunk of req) text += chunk;
+    const { slugs } = JSON.parse(text);
+    return send({ items: slugs.map(slug => ({ slug, offers: [offer] })) });
   }
   if (url.pathname === "/v1/items:batchGet" && req.method === "POST") {
     let text = ""; for await (const chunk of req) text += chunk;
@@ -367,6 +375,7 @@ try {
   assert.equal(checked.items.length, 24);
   assert(checked.items.every(item => item.model === "Model B" && item.offers[0].price.amount === "1234.123456789"));
   const item = await (await authenticatedFetch(`${base}/items/FixtureBloom-1`)).text();
+  assert(item.includes("$838.84266097454502025") && item.includes("$838.84") && item.includes("5,000 STARS"), "reference conversion and both listing prices");
   assert(item.includes("1,234.123456789 GRAM") && item.includes("Item observed"), "exact decimal money and activity");
   const next = await authenticatedFetch(`${base}/backend/v1/items?collection=gift-1&limit=100&cursor=100`);
   assert.equal(next.status, 200, "authenticated browser pagination");
@@ -383,10 +392,17 @@ try {
   assert.equal((await authenticatedFetch(`${base}/backend/v1/collections/gift-1/unlisted`)).status, 404);
   assert.equal((await authenticatedFetch(`${base}/backend/v1/media:resolve`, { method: "POST", body: "x".repeat(65537) })).status, 413, "bounded request body");
   const searchPage = await (await authenticatedFetch(`${base}/search`)).text();
+  assert(searchPage.includes("$838.84"), "search includes converted offers");
+  const publicRates = await fetch(`${base}/api/rates`);
+  assert.equal(publicRates.status, 200);
+  const ratesBody = await publicRates.text();
+  assert(!ratesBody.includes(key) && JSON.parse(ratesBody).ticks[0].usd_per_major_unit === "0.67970725", "public rates retain exact digits without credentials");
+  const prices = await authenticatedFetch(`${base}/backend/v1/items:prices`, { method: "POST", body: JSON.stringify({ slugs: ["FixtureBloom-1"] }) });
+  assert.equal((await prices.json()).items[0].offers[0].price_usd, offer.price_usd);
   assert(searchPage.includes("FixtureBloom-1") && searchPage.includes("exact total"), "search page (items:search + facets)");
   const statusPage = await (await fetch(`${base}/status`)).text();
   assert(statusPage.includes("Telegram’s catalog") && statusPage.includes("model and pattern stickers") && !statusPage.includes("GiftChanges"), "media sources on status");
-  assert(statusPage.includes("foundation") && statusPage.includes("$0.679707") && statusPage.includes("$0.998835"), "exact GRAM and USDT rates");
+  assert(statusPage.includes("foundation") && statusPage.includes("$0.67970725") && statusPage.includes("$0.998835"), "exact GRAM and USDT rates");
   assert(statusPage.includes("Binance and Kraken") && statusPage.includes("Kraken · USDT/USD"), "FX source labels");
   assert(statusPage.includes("API operational") && statusPage.includes("unknown issued supply"), "API health and incomplete coverage");
   degraded = true;

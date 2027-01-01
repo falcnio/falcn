@@ -281,6 +281,9 @@ func TestDBFxSourceLatestPerCurrency(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	if _, err := db.ExecContext(ctx, `UPDATE fx_ticks SET usd_exact='2.00000025' WHERE source='fx-endpoint-test' AND currency='GRAM' AND usd_micro_per_unit=2000000`); err != nil {
+		t.Fatal(err)
+	}
 	rates, err := source.LatestTicks(ctx, nil, now)
 	if err != nil {
 		t.Fatal(err)
@@ -290,6 +293,7 @@ func TestDBFxSourceLatestPerCurrency(t *testing.T) {
 		byCurrency[rate.Currency] = rate
 	}
 	if len(rates) != 3 || byCurrency[money.USDT].UsdMicroPerMajorUnit != "998835" || byCurrency[money.Gram].UsdMicroPerMajorUnit != "2000000" ||
+		byCurrency[money.Gram].Decimal() != "2.00000025" || byCurrency[money.USDT].Decimal() != "0.998835" ||
 		!byCurrency[money.Gram].ObservedAt.Equal(now.Add(-10*time.Second)) ||
 		byCurrency[money.Stars].UsdMicroPerMajorUnit != "5000" {
 		t.Fatalf("latest ticks=%+v", rates)

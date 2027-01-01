@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import type { ItemSummary, MediaHotlink } from "@/lib/api";
 import { readCompare, toggleCompare, COMPARE_EVENT, COMPARE_MAX } from "@/lib/compare";
-import { formatMoney } from "@/lib/format";
+import { LivePrice, SecondaryPrice } from "./LivePrice";
+import { useOffers } from "@/lib/live-prices";
 import { collectionName } from "@/lib/names";
 
 type Props = {
   item: ItemSummary;
+  market?: string | null;
   media?: MediaHotlink;
   compareLabels: { add: string; remove: string; full: string };
   index?: number;
@@ -17,7 +19,15 @@ type Props = {
 // Shared gift card for grids (collection, search, lookup, compare).
 // Poster is hotlinked (never mirrored here); a failed poster falls
 // back to the item number so browsing never depends on upstream CDN.
-export default function ItemCard({ item, media, compareLabels, index = 0 }: Props) {
+export default function ItemCard({ item, market, media, compareLabels, index = 0 }: Props) {
+  const latest = useOffers(item.slug);
+  // An explicit Telegram check may be newer than the saved projection.
+  const checked = item.offers?.find(offer => offer.market === "telegram");
+  const saved = latest?.offers?.find(offer => offer.market === "telegram");
+  const offers = latest?.offers && checked && saved && checked.observed_at > saved.observed_at
+    ? latest.offers.map(offer => offer.market === "telegram" ? checked : offer)
+    : latest?.offers ?? item.offers;
+  const shown = market ? offers?.filter(offer => offer.market === market) : offers;
   const [imageFailed, setImageFailed] = useState(false);
   const [selected, setSelected] = useState(false);
   const [full, setFull] = useState(false);
@@ -82,12 +92,12 @@ export default function ItemCard({ item, media, compareLabels, index = 0 }: Prop
           <span className="gift-sub">
             {item.pattern} · {item.backdrop}
           </span>
-          {item.offers?.map(offer => (
+          {shown?.map(offer => (
             <span key={offer.market} className="gift-offer">
-              <strong>{formatMoney(offer.price)}</strong>
-              {offer.price_2 ? <span>{formatMoney(offer.price_2)}</span> : null}
+              <strong><LivePrice {...offer} /></strong>
+              <SecondaryPrice offer={offer} />
               <small>
-                {offer.market} · {offer.is_stale ? "Stale · " : ""}
+                {offer.market} · {latest?.failed || offer.is_stale ? "Stale · " : ""}
                 <time dateTime={offer.observed_at}>{offer.observed_at.slice(5, 16).replace("-", "/").replace("T", " ")} UTC</time>
               </small>
             </span>

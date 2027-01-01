@@ -26,37 +26,41 @@ func (f *FragmentSearch) Collect(ctx context.Context) {
 	}
 }
 
-// collectStep makes at most one read: the auction and sold lists every five
-// minutes, the sale list every fifteen, otherwise the page most in need.
+// marketLists is what the collector reads when: one step in every `every`, at
+// the given offset. Auctions and sales move fastest.
+var marketLists = []struct {
+	kind, filter  string
+	every, offset int
+}{
+	{"username", "auction", 30, 0}, {"number", "auction", 30, 5},
+	{"username", "sold", 30, 10}, {"number", "sold", 30, 15},
+	{"username", "sale", 90, 20}, {"number", "sale", 90, 50},
+}
+
+// collectStep makes at most one read: a market list when one is due, otherwise
+// the page most in need.
 func (f *FragmentSearch) collectStep(ctx context.Context, tick int, now time.Time) error {
 	ctx, cancel := context.WithTimeout(ctx, fragmentCollectEvery)
 	defer cancel()
-	list := ""
-	switch {
-	case tick%30 == 0:
-		list = "auction"
-	case tick%30 == 10:
-		list = "sold"
-	case tick%90 == 20:
-		list = "sale"
+	for _, list := range marketLists {
+		if tick%list.every == list.offset {
+			_, err := f.read(ctx, list.kind, "", list.filter, 0, now)
+			return err
+		}
 	}
-	if list != "" {
-		_, err := f.read(ctx, "", list, 0, now)
-		return err
-	}
-	name, err := f.Store.NextDue(ctx, now)
+	kind, value, err := f.Store.NextDue(ctx, now)
 	if errors.Is(err, ErrNotFound) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	_, err = f.page(ctx, name, now)
+	_, err = f.page(ctx, kind, value, now)
 	// A stored copy means the live read failed, like an error.
 	if errors.Is(err, errLookupBusy) {
 		return nil
 	}
-	if tried := f.Store.Tried(ctx, name, now); tried != nil {
+	if tried := f.Store.Tried(ctx, kind, value, now); tried != nil {
 		return tried
 	}
 	return err

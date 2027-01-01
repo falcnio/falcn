@@ -182,7 +182,7 @@ func usernamePageFixture() string {
 }
 
 func TestParseFragmentUsername(t *testing.T) {
-	page, err := parseFragmentUsername(usernamePageFixture(), "lotname")
+	page, err := parseFragmentPage(usernamePageFixture(), "username", "lotname")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,7 +197,7 @@ func TestParseFragmentUsername(t *testing.T) {
 	}
 	broken := strings.Replace(usernamePageFixture(), "<time datetime", "<span data-at", -1)
 	for name, changed := range map[string]string{"othername": usernamePageFixture(), "lotname": broken} {
-		if _, err := parseFragmentUsername(changed, name); err == nil {
+		if _, err := parseFragmentPage(changed, "username", name); err == nil {
 			t.Fatalf("%s: a wrong or changed page was read", name)
 		}
 	}
@@ -229,39 +229,40 @@ func TestUsernameFragmentRoute(t *testing.T) {
 // memoryStore keeps just enough to follow what the reader does with a store.
 type memoryStore struct {
 	names []MarketName
-	pages map[string]UsernamePage
+	pages map[string]FragmentPage
 	due   []string
 	tried []string
 }
 
-func (m *memoryStore) SaveNames(_ context.Context, names []MarketName, _ time.Time) error {
+func (m *memoryStore) SaveNames(_ context.Context, _ string, names []MarketName, _ time.Time) error {
 	m.names = append(m.names, names...)
 	return nil
 }
-func (m *memoryStore) SavePage(_ context.Context, page UsernamePage) error {
-	if old, ok := m.pages[page.Username]; ok {
+func (m *memoryStore) SavePage(_ context.Context, page FragmentPage) error {
+	_, value := page.name()
+	if old, ok := m.pages[value]; ok {
 		page.Bids = append(page.Bids, old.Bids...)
 	}
-	m.pages[page.Username] = page
+	m.pages[value] = page
 	return nil
 }
-func (m *memoryStore) Page(_ context.Context, name string) (UsernamePage, error) {
+func (m *memoryStore) Page(_ context.Context, _, name string) (FragmentPage, error) {
 	page, ok := m.pages[name]
 	if !ok {
-		return UsernamePage{}, ErrNotFound
+		return FragmentPage{}, ErrNotFound
 	}
 	return page, nil
 }
-func (m *memoryStore) Stored(context.Context, string, string, int) ([]StoredName, error) {
+func (m *memoryStore) Stored(context.Context, string, string, string, int) ([]StoredName, error) {
 	return []StoredName{{Username: "first", Status: "sold"}, {Username: "second", Status: "sold"}}, nil
 }
-func (m *memoryStore) NextDue(context.Context, time.Time) (string, error) {
+func (m *memoryStore) NextDue(context.Context, time.Time) (string, string, error) {
 	if len(m.due) == 0 {
-		return "", ErrNotFound
+		return "", "", ErrNotFound
 	}
-	return m.due[0], nil
+	return "username", m.due[0], nil
 }
-func (m *memoryStore) Tried(_ context.Context, name string, _ time.Time) error {
+func (m *memoryStore) Tried(_ context.Context, _, name string, _ time.Time) error {
 	m.tried = append(m.tried, name)
 	return nil
 }
@@ -281,7 +282,7 @@ func TestFragmentReadsAreStoredAndOutliveFragment(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	store := &memoryStore{pages: map[string]UsernamePage{}, due: []string{"lotname"}}
+	store := &memoryStore{pages: map[string]FragmentPage{}, due: []string{"lotname"}}
 	search := NewFragmentSearch()
 	search.base, search.Store = server.URL+"/", store
 	ctx, now := context.Background(), time.Now()
@@ -294,11 +295,11 @@ func TestFragmentReadsAreStoredAndOutliveFragment(t *testing.T) {
 		t.Fatalf("page step: %v %+v", err, store)
 	}
 	// A later read adds to what is held rather than replacing it.
-	if page, err := search.page(ctx, "lotname", now.Add(2*time.Minute)); err != nil || len(page.Bids) != 4 {
+	if page, err := search.page(ctx, "username", "lotname", now.Add(2*time.Minute)); err != nil || len(page.Bids) != 4 {
 		t.Fatalf("history: %v %d", err, len(page.Bids))
 	}
 	down = true
-	page, err := search.page(ctx, "lotname", now.Add(4*time.Minute))
+	page, err := search.page(ctx, "username", "lotname", now.Add(4*time.Minute))
 	if err == nil || !page.Stored || len(page.Bids) != 4 {
 		t.Fatalf("stored answer: %v %+v", err, page)
 	}
@@ -316,5 +317,59 @@ func TestFragmentReadsAreStoredAndOutliveFragment(t *testing.T) {
 	}
 	if w := call("/v1/usernames:stored?status=sold&limit=1"); w.Code != 200 || !strings.Contains(w.Body.String(), `"next":"first"`) || strings.Contains(w.Body.String(), "second") {
 		t.Fatalf("stored list: %d %s", w.Code, w.Body)
+	}
+}
+
+func numberRow(number, label, price string) string {
+	status := ""
+	if label != "" {
+		status = `<div class="table-cell-value tm-value tm-status-x">` + label + `</div>`
+	}
+	return `<tr class="tm-row-selectable"><td><a href="/number/` + number + `"><div class="table-cell-value tm-value">+888 0000</div></a></td><td><div class="icon-ton">` + price + `</div></td><td>` + status + `</td></tr>`
+}
+
+func TestNumbersSearchListsAndPages(t *testing.T) {
+	var asked []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked = append(asked, r.URL.Path+"?"+r.URL.RawQuery)
+		if r.URL.Path == "/number/88801920168" {
+			w.Write([]byte(`<span class="tm-section-header-domain">+888 0192 0168</span><span class="tm-section-header-status tm-status-avail">On auction</span>`))
+			return
+		}
+		w.Write([]byte("Search Results <th>Collectible Number</th>" + numberRow("88801920168", "For sale", "4,640")))
+	}))
+	defer server.Close()
+	store := &memoryStore{pages: map[string]FragmentPage{}}
+	search := NewFragmentSearch()
+	search.base, search.Store = server.URL+"/", store
+	gateway := New(Options{Fragment: search, APIKeys: []string{"test-key-0123456789abcdef0123456789"}})
+	call := func(target string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, target, nil)
+		r.Header.Set("X-API-Key", "test-key-0123456789abcdef0123456789")
+		w := httptest.NewRecorder()
+		gateway.ServeHTTP(w, r)
+		return w
+	}
+	for _, bad := range []string{"", "?status=taken", "?q=12", "?q=5327", "?q=abcd&status=sold"} {
+		if w := call("/v1/numbers:search" + bad); w.Code != 400 {
+			t.Fatalf("%q: %d %s", bad, w.Code, w.Body)
+		}
+	}
+	whole := call("/v1/numbers:search?q=%2B888+0192+0168")
+	if whole.Code != 200 || !strings.Contains(whole.Body.String(), `"number":"88801920168"`) || strings.Contains(whole.Body.String(), "username") {
+		t.Fatalf("whole number: %d %s", whole.Code, whole.Body)
+	}
+	call("/v1/numbers:search?q=5327&status=for_sale")
+	call("/v1/numbers:search?status=auction")
+	want := []string{"/numbers?query=88801920168", "/numbers?filter=sale&query=5327", "/numbers?filter=auction&sort=ending"}
+	if strings.Join(asked, " ") != strings.Join(want, " ") {
+		t.Fatalf("asked %v", asked)
+	}
+	page := call("/v1/numbers/88801920168/fragment")
+	if page.Code != 200 || !strings.Contains(page.Body.String(), `"number":"88801920168"`) || store.pages["88801920168"].Status != "auction" {
+		t.Fatalf("page: %d %s", page.Code, page.Body)
+	}
+	if _, err := parseFragmentPage(`<span class="tm-section-header-domain">+888 1111 2222</span><span class="tm-section-header-status tm-status-avail">Sold</span>`, "number", "88801920168"); err == nil {
+		t.Fatal("another number's page was read")
 	}
 }

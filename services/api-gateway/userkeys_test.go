@@ -188,7 +188,7 @@ func TestUserKeysRoutesAndLimits(t *testing.T) {
 }
 
 func TestOnlyListedRoutesAreOpenToUserKeys(t *testing.T) {
-	for _, path := range []string{"/v1/collections", "/v1/collections:grid", "/v1/collections/x/attributes", "/v1/items/A-1", "/v1/items/A-1/history", "/v1/usernames/a/purchase", "/v1/usernames/abcd/fragment", "/v1/numbers", "/v1/usernames:unowned", "/v1/usernames:search", "/v1/usernames:stored", "/v1/fx", "/v1/coverage"} {
+	for _, path := range []string{"/v1/collections", "/v1/collections:grid", "/v1/collections/x/attributes", "/v1/items/A-1", "/v1/items/A-1/history", "/v1/usernames/a/purchase", "/v1/usernames/abcd/fragment", "/v1/numbers", "/v1/usernames:unowned", "/v1/usernames:search", "/v1/usernames:stored", "/v1/numbers:search", "/v1/numbers:stored", "/v1/numbers/8888888/fragment", "/v1/fx", "/v1/coverage"} {
 		if !userRoute("GET", path) {
 			t.Errorf("%s should be open", path)
 		}

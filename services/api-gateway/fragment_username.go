@@ -10,11 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/falcnio/falcn/libs/ids"
 	"github.com/falcnio/falcn/libs/money"
 )
 
-// Fragment's page for one username shows its bids, owners and offers with the
+// Fragment's page for one username or number shows its bids, owners and offers with the
 // TON wallets behind them, all public chain data. The gateway reads that page,
 // keeps it (ADR 0043) and holds it for a minute in memory. Wallets are never
 // logged. Only what the page itself carries is read: older entries sit behind
@@ -34,8 +33,9 @@ type FragmentEntry struct {
 	Wallet      *FragmentWallet `json:"wallet,omitempty"`
 }
 
-type UsernamePage struct {
-	Username      string          `json:"username"`
+type FragmentPage struct {
+	Username      string          `json:"username,omitempty"`
+	Number        string          `json:"number,omitempty"`
 	Status        string          `json:"status"`
 	HighestBid    *money.Amount   `json:"highest_bid,omitempty"`
 	BidStep       *money.Amount   `json:"bid_step,omitempty"`
@@ -65,7 +65,24 @@ var (
 	pageRow       = regexp.MustCompile(`(?s)<tr[^>]*>(.*?)</tr>`)
 	pageWallet    = regexp.MustCompile(`(?s)href="https://[a-z.]{1,40}/address/([A-Za-z0-9_-]{48})" class="tm-wallet"[^>]*>(.*?)</a>`)
 	pageDomain    = regexp.MustCompile(`<span class="short">([^<]{1,140})</span>`)
+	pageNumber    = regexp.MustCompile(`tm-section-header-domain">(\+888[0-9 ]{1,24})<`)
 )
+
+func (p FragmentPage) name() (kind, value string) {
+	if p.Number != "" {
+		return "number", p.Number
+	}
+	return "username", p.Username
+}
+
+// headed reports whether the page is the one for this name.
+func headed(page, kind, value string) bool {
+	if kind == "username" {
+		return strings.Contains(page, `<span class="subdomain">`+value+`</span>`)
+	}
+	found := pageNumber.FindStringSubmatch(page)
+	return found != nil && strings.NewReplacer("+", "", " ", "").Replace(found[1]) == value
+}
 
 func walletIn(cell string) *FragmentWallet {
 	found := pageWallet.FindStringSubmatch(cell)
@@ -104,13 +121,16 @@ func timeIn(pattern *regexp.Regexp, text string) *time.Time {
 	return &at
 }
 
-// parseFragmentUsername reads a username page. Another name's page, an unknown
+// parseFragmentPage reads the page of one name. Another name's page, an unknown
 // status or a history none of whose rows can be read is an error.
-func parseFragmentUsername(page, username string) (UsernamePage, error) {
-	result := UsernamePage{Username: username, Bids: []FragmentEntry{}, Ownership: []FragmentEntry{}, Offers: []FragmentEntry{}}
-	changed := errors.New("unrecognised username page")
+func parseFragmentPage(page, kind, value string) (FragmentPage, error) {
+	result := FragmentPage{Username: value, Bids: []FragmentEntry{}, Ownership: []FragmentEntry{}, Offers: []FragmentEntry{}}
+	if kind == "number" {
+		result.Username, result.Number = "", value
+	}
+	changed := errors.New("unrecognised name page")
 	status := pageStatus.FindStringSubmatch(page)
-	if status == nil || !strings.Contains(page, `<span class="subdomain">`+username+`</span>`) {
+	if status == nil || !headed(page, kind, value) {
 		return result, changed
 	}
 	if result.Status = fragmentStates[strings.ToLower(strings.TrimSpace(status[1]))]; result.Status == "" {
@@ -175,34 +195,35 @@ func parseFragmentUsername(page, username string) (UsernamePage, error) {
 	return result, nil
 }
 
-// page reads one username's page. Fragment answers a name it has no page for
-// with a redirect to its search. With a store, the history holds every entry
-// seen, and the last stored page answers when Fragment cannot be read.
-func (f *FragmentSearch) page(ctx context.Context, username string, now time.Time) (UsernamePage, error) {
+// page reads one name's page. Fragment answers a name it has no page for with a
+// redirect to its search. With a store, the history holds every entry seen, and
+// the last stored page answers when Fragment cannot be read.
+func (f *FragmentSearch) page(ctx context.Context, kind, value string, now time.Time) (FragmentPage, error) {
+	key := kind + "/" + value
 	f.mu.Lock()
-	cached, ok := f.pages[username]
+	cached, ok := f.pages[key]
 	f.mu.Unlock()
 	if ok && now.Sub(cached.ObservedAt) < fragmentMarketTTL {
 		return cached, nil
 	}
-	result, err := f.readPage(ctx, username, now)
+	result, err := f.readPage(ctx, kind, value, now)
 	if errors.Is(err, errNoFragmentPage) {
-		return UsernamePage{}, err
+		return FragmentPage{}, err
 	}
 	if err != nil {
 		if f.Store != nil {
-			if stored, storeErr := f.Store.Page(ctx, username); storeErr == nil {
+			if stored, storeErr := f.Store.Page(ctx, kind, value); storeErr == nil {
 				stored.Stored = true
 				return stored, err
 			}
 		}
-		return UsernamePage{}, err
+		return FragmentPage{}, err
 	}
 	f.keep(ctx, func(ctx context.Context) error {
 		if err := f.Store.SavePage(ctx, result); err != nil {
 			return err
 		}
-		all, err := f.Store.Page(ctx, username)
+		all, err := f.Store.Page(ctx, kind, value)
 		if err == nil {
 			result.Bids, result.Ownership, result.Offers = all.Bids, all.Ownership, all.Offers
 		}
@@ -211,35 +232,39 @@ func (f *FragmentSearch) page(ctx context.Context, username string, now time.Tim
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.pages == nil || len(f.pages) >= fragmentCacheSize {
-		f.pages = map[string]UsernamePage{}
+		f.pages = map[string]FragmentPage{}
 	}
-	f.pages[username] = result
+	f.pages[key] = result
 	return result, nil
 }
 
-func (f *FragmentSearch) readPage(ctx context.Context, username string, now time.Time) (UsernamePage, error) {
-	body, err := f.fetch(ctx, "username/"+url.PathEscape(username), now)
+func (f *FragmentSearch) readPage(ctx context.Context, kind, value string, now time.Time) (FragmentPage, error) {
+	body, err := f.fetch(ctx, kind+"/"+url.PathEscape(value), now)
 	if err != nil {
-		return UsernamePage{}, err
+		return FragmentPage{}, err
 	}
-	result, err := parseFragmentUsername(body, username)
+	result, err := parseFragmentPage(body, kind, value)
 	if err != nil {
-		return UsernamePage{}, err
+		return FragmentPage{}, err
 	}
 	result.Source, result.ObservedAt = "fragment.com", now.UTC()
 	return result, nil
 }
 
-func (s *Server) usernameFragment(w http.ResponseWriter, r *http.Request) {
-	username, err := ids.Username(r.PathValue("username"))
-	if err != nil || len(username) < 4 {
-		s.problem(w, 400, "VALIDATION_FAILED", "A username has 4 to 32 letters, digits or underscores.")
+func (s *Server) nameFragment(w http.ResponseWriter, r *http.Request) {
+	kind, raw := "username", r.PathValue("username")
+	if raw == "" {
+		kind, raw = "number", r.PathValue("number")
+	}
+	value, err := normalizeNameValue(kind, raw)
+	if err != nil || len(value) < 4 || len(value) > 32 {
+		s.problem(w, 400, "VALIDATION_FAILED", "A username has 4 to 32 characters; a number starts with 888.")
 		return
 	}
 	if !s.fragmentReady(w) {
 		return
 	}
-	page, err := s.options.Fragment.page(r.Context(), username, time.Now())
+	page, err := s.options.Fragment.page(r.Context(), kind, value, time.Now())
 	if errors.Is(err, errNoFragmentPage) {
 		s.problem(w, 404, "NAME_NOT_FOUND", "Fragment has no page for this name.")
 		return

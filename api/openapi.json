@@ -872,6 +872,263 @@
         }
       }
     },
+    "/v1/numbers:search": {
+      "get": {
+        "operationId": "searchNumbers",
+        "summary": "+888 numbers on Fragment: a search, or the numbers on auction, for sale or sold.",
+        "description": "Requires an API key. Read on demand from Fragment's public pages, cached for one minute, stored, and limited with the username reads to 20 a minute. Only Fragment's first page is read, at most 500 numbers. Without status, q must be a whole number; with one, q may be part of a number. Without q, status is required.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 24
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auction",
+                "for_sale",
+                "sold"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Names with their state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberSearch"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/numbers:stored": {
+      "get": {
+        "operationId": "listStoredNumbers",
+        "summary": "Every +888 number read from Fragment and kept, in order.",
+        "description": "Requires an API key. Served from our own database, without reading Fragment. Each entry is as last seen, at seen_at: an auction may have ended since. Pass next as after for the following page.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auction",
+                "for_sale",
+                "sold"
+              ]
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Stored names.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredNumbers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/numbers/{number}/fragment": {
+      "get": {
+        "operationId": "getNumberOnFragment",
+        "summary": "One +888 number as Fragment shows it: prices, bids and owners with their TON wallets.",
+        "description": "Requires an API key. Read on demand from Fragment's public page for the name, stored and held for one minute in memory, limited with the username searches to 20 reads a minute. Histories hold every entry seen so far; a page carries only the newest ten, and more_* says Fragment has older ones, which may not be held. When Fragment cannot be read, the last stored page is returned with stored set.",
+        "parameters": [
+          {
+            "name": "number",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 33
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The name's page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FragmentNumber"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "RFC 9457 problem.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/usernames:unowned": {
       "get": {
         "operationId": "searchUnownedUsernames",
@@ -1915,6 +2172,221 @@
           }, "required": ["username", "status", "seen_at"]}}
         },
         "required": ["results"]
+      },
+      "NumberSearch": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Empty for a list."
+          },
+          "source": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "auction",
+                    "for_sale",
+                    "sold"
+                  ]
+                },
+                "price": {
+                  "$ref": "#/components/schemas/Money",
+                  "description": "Minimum bid when available or on auction, asking price when for sale, sale price when sold."
+                },
+                "ends_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When an auction or sale offer ends."
+                },
+                "sold_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resale": {
+                  "type": "boolean",
+                  "description": "An auction by an owner, not a first sale."
+                }
+              },
+              "required": [
+                "number",
+                "status"
+              ]
+            }
+          }
+        },
+        "required": [
+          "query",
+          "results",
+          "source",
+          "observed_at"
+        ]
+      },
+      "StoredNumbers": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "next": {
+            "type": "string"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "number": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "auction",
+                    "for_sale",
+                    "sold"
+                  ]
+                },
+                "price": {
+                  "$ref": "#/components/schemas/Money"
+                },
+                "ends_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "sold_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "resale": {
+                  "type": "boolean"
+                },
+                "seen_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "number",
+                "status",
+                "seen_at"
+              ]
+            }
+          }
+        },
+        "required": [
+          "results"
+        ]
+      },
+      "FragmentNumber": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "number": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "available",
+              "auction",
+              "for_sale",
+              "sold",
+              "taken",
+              "unavailable"
+            ]
+          },
+          "highest_bid": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "bid_step": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "minimum_bid": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "asking_price": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "sale_price": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "owner": {
+            "$ref": "#/components/schemas/FragmentWallet"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "purchased_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bids": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FragmentEntry"
+            }
+          },
+          "more_bids": {
+            "type": "boolean"
+          },
+          "ownership": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FragmentEntry"
+            }
+          },
+          "more_ownership": {
+            "type": "boolean"
+          },
+          "offers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FragmentEntry"
+            }
+          },
+          "more_offers": {
+            "type": "boolean"
+          },
+          "stored": {
+            "type": "boolean",
+            "description": "Fragment could not be read; this is what was read at observed_at."
+          },
+          "source": {
+            "type": "string"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "number",
+          "status",
+          "bids",
+          "more_bids",
+          "ownership",
+          "more_ownership",
+          "offers",
+          "more_offers",
+          "source",
+          "observed_at"
+        ]
       },
       "UnownedUsernames": {
         "type": "object",

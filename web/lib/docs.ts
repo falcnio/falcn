@@ -323,6 +323,25 @@ export const groups: Group[] = [
 }`,
       },
       {
+        method: "GET", path: "/v1/numbers:search", access: "key", title: "Numbers on auction, for sale or sold",
+        summary: "Search a number, or list a market state.",
+        params: [["q", "A whole number, or with a status part of one."], ["status", "auction, for_sale or sold. A list needs one."]],
+        returns: [["results[].number", "The number."], ["results[].status", "Its state on Fragment."], ["results[].price", "Minimum bid, asking price or sale price."]],
+        notes: ["Fragment's first page only.", "Shares the 20 reads a minute with usernames."],
+      },
+      {
+        method: "GET", path: "/v1/numbers/{number}/fragment", access: "key", title: "A number's bids and owners",
+        summary: "One number as Fragment shows it, with the TON wallets.",
+        params: [["number", "Such as 88801920168."]],
+        returns: [["status", "Its state on Fragment."], ["bids[], ownership[]", "Price, time and wallet of each."]],
+      },
+      {
+        method: "GET", path: "/v1/numbers:stored", access: "key", title: "Every number we have kept",
+        summary: "Numbers read from Fragment, from our own database.",
+        params: [["status", "auction, for_sale or sold. Optional."], ["after", "next from the previous page."], ["limit", "1–500, 100 by default."]],
+        returns: [["results[].number", "The number."], ["results[].seen_at", "When it was last seen."], ["next", "Present when there is more."]],
+      },
+      {
         method: "GET", path: "/v1/usernames:stored", access: "key", title: "Every name we have kept",
         summary: "Usernames read from Fragment, from our own database.",
         params: [["status", "available, auction, for_sale, sold, taken or unavailable. Optional."], ["after", "next from the previous page."], ["limit", "1–500, 100 by default."]],

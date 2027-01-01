@@ -4,6 +4,10 @@ export function formatNumberDisplay(value: string): string {
   if (value.startsWith("888") && value.length === 11) {
     return `+${value.slice(0, 3)} ${value.slice(3, 7)} ${value.slice(7)}`;
   }
+  // The short numbers, as Fragment writes them: +888 8 666.
+  if (value.startsWith("888") && value.length === 7) {
+    return `+888 ${value.slice(3, 4)} ${value.slice(4)}`;
+  }
   return `+${value}`;
 }
 

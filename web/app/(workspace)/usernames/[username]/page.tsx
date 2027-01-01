@@ -20,13 +20,13 @@ export default async function UsernameDetailPage({ params }: { params: Promise<{
   const result = await getName("username", username);
   if (result.ok) {
     return <NameDetailView item={result.data}
-      fragment={searchable ? <Suspense fallback={null}><FragmentState username={wanted} /></Suspense> : null}
-      history={searchable ? <Suspense fallback={null}><FragmentRecords username={wanted} /></Suspense> : null} />;
+      fragment={searchable ? <Suspense fallback={null}><FragmentState kind="username" value={wanted} /></Suspense> : null}
+      history={searchable ? <Suspense fallback={null}><FragmentRecords kind="username" value={wanted} /></Suspense> : null} />;
   }
   // No NFT record in this index: Fragment may still know the name.
   let status = result.status;
   if (status === 404 && searchable) {
-    const found = await readFragment(wanted);
+    const found = await readFragment("username", wanted);
     if (found.ok) return <FragmentDetail page={found.page} partial={found.partial} />;
     status = found.status;
   }

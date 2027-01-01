@@ -705,6 +705,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/numbers:search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * +888 numbers on Fragment: a search, or the numbers on auction, for sale or sold.
+         * @description Requires an API key. Read on demand from Fragment's public pages, cached for one minute, stored, and limited with the username reads to 20 a minute. Only Fragment's first page is read, at most 500 numbers. Without status, q must be a whole number; with one, q may be part of a number. Without q, status is required.
+         */
+        get: operations["searchNumbers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/numbers:stored": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every +888 number read from Fragment and kept, in order.
+         * @description Requires an API key. Served from our own database, without reading Fragment. Each entry is as last seen, at seen_at: an auction may have ended since. Pass next as after for the following page.
+         */
+        get: operations["listStoredNumbers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/numbers/{number}/fragment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One +888 number as Fragment shows it: prices, bids and owners with their TON wallets.
+         * @description Requires an API key. Read on demand from Fragment's public page for the name, stored and held for one minute in memory, limited with the username searches to 20 reads a minute. Histories hold every entry seen so far; a page carries only the newest ten, and more_* says Fragment has older ones, which may not be held. When Fragment cannot be read, the last stored page is returned with stored set.
+         */
+        get: operations["getNumberOnFragment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/usernames:unowned": {
         parameters: {
             query?: never;
@@ -1277,6 +1337,71 @@ export interface components {
                 /** Format: date-time */
                 seen_at: string;
             }[];
+        };
+        NumberSearch: {
+            /** @description Empty for a list. */
+            query: string;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
+            results: {
+                number: string;
+                /** @enum {string} */
+                status: "auction" | "for_sale" | "sold";
+                /** @description Minimum bid when available or on auction, asking price when for sale, sale price when sold. */
+                price?: components["schemas"]["Money"];
+                /**
+                 * Format: date-time
+                 * @description When an auction or sale offer ends.
+                 */
+                ends_at?: string;
+                /** Format: date-time */
+                sold_at?: string;
+                /** @description An auction by an owner, not a first sale. */
+                resale?: boolean;
+            }[];
+        };
+        StoredNumbers: {
+            next?: string;
+            results: {
+                number: string;
+                /** @enum {string} */
+                status: "auction" | "for_sale" | "sold";
+                price?: components["schemas"]["Money"];
+                /** Format: date-time */
+                ends_at?: string;
+                /** Format: date-time */
+                sold_at?: string;
+                resale?: boolean;
+                /** Format: date-time */
+                seen_at: string;
+            }[];
+        };
+        FragmentNumber: {
+            number: string;
+            /** @enum {string} */
+            status: "available" | "auction" | "for_sale" | "sold" | "taken" | "unavailable";
+            highest_bid?: components["schemas"]["Money"];
+            bid_step?: components["schemas"]["Money"];
+            minimum_bid?: components["schemas"]["Money"];
+            asking_price?: components["schemas"]["Money"];
+            sale_price?: components["schemas"]["Money"];
+            owner?: components["schemas"]["FragmentWallet"];
+            /** Format: date-time */
+            ends_at?: string;
+            /** Format: date-time */
+            purchased_at?: string;
+            bids: components["schemas"]["FragmentEntry"][];
+            more_bids: boolean;
+            ownership: components["schemas"]["FragmentEntry"][];
+            more_ownership: boolean;
+            offers: components["schemas"]["FragmentEntry"][];
+            more_offers: boolean;
+            /** @description Fragment could not be read; this is what was read at observed_at. */
+            stored?: boolean;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
         };
         UnownedUsernames: {
             query: string;
@@ -2810,6 +2935,192 @@ export interface operations {
             };
             /** @description RFC 9457 problem. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    searchNumbers: {
+        parameters: {
+            query?: {
+                q?: string;
+                status?: "auction" | "for_sale" | "sold";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Names with their state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NumberSearch"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listStoredNumbers: {
+        parameters: {
+            query?: {
+                status?: "auction" | "for_sale" | "sold";
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Stored names. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredNumbers"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getNumberOnFragment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The name's page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FragmentNumber"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

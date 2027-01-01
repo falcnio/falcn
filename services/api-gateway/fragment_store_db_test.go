@@ -43,17 +43,17 @@ func TestDBFragmentStoreKeepsHistory(t *testing.T) {
 		{Username: "storedsoon", Status: "auction", Price: price("11"), EndsAt: &soon},
 		{Username: "storedtaken", Status: "taken"},
 	}
-	if err := store.SaveNames(ctx, list, now); err != nil {
+	if err := store.SaveNames(ctx, "username", list, now); err != nil {
 		t.Fatal(err)
 	}
-	if due, err := store.NextDue(ctx, now); err != nil || due != "storedsoon" {
+	if _, due, err := store.NextDue(ctx, now); err != nil || due != "storedsoon" {
 		t.Fatalf("the auction ending first is due first: %q %v", due, err)
 	}
-	if _, err := store.Page(ctx, "storedsoon"); !errors.Is(err, ErrNotFound) {
+	if _, err := store.Page(ctx, "username", "storedsoon"); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a list row is not a page: %v", err)
 	}
 	wallet := &FragmentWallet{Address: "EQDx-3VRDlJ_q1MUaqvudwoXrW9ymdHEUWHtFm-2r0iu_cm6", Name: "dope.ton"}
-	page := UsernamePage{
+	page := FragmentPage{
 		Username: "storedsoon", Status: "auction", MinimumBid: price("11"), EndsAt: &soon, Source: "fragment.com", ObservedAt: now,
 		Bids:      []FragmentEntry{{Price: price("10"), At: now.Add(-time.Hour), Wallet: wallet}},
 		Ownership: []FragmentEntry{{Transferred: true, At: now.Add(-24 * time.Hour)}},
@@ -71,21 +71,37 @@ func TestDBFragmentStoreKeepsHistory(t *testing.T) {
 	if err := store.SavePage(ctx, page); err != nil {
 		t.Fatal(err)
 	}
-	held, err := store.Page(ctx, "storedsoon")
+	held, err := store.Page(ctx, "username", "storedsoon")
 	if err != nil || len(held.Bids) != 2 || len(held.Ownership) != 1 || held.Bids[0].Price.Decimal() != "12.000000001" || held.Bids[1].Wallet.Name != "dope.ton" || !held.Ownership[0].Transferred || held.Ownership[0].Wallet != nil {
 		t.Fatalf("history: %+v %v", held, err)
 	}
-	names, err := store.Stored(ctx, "auction", "storedlater", 10)
+	names, err := store.Stored(ctx, "username", "auction", "storedlater", 10)
 	if err != nil || len(names) != 1 || names[0].Username != "storedsoon" || names[0].Price.Decimal() != "11.000000000" {
 		t.Fatalf("stored: %+v %v", names, err)
 	}
-	if err := store.Tried(ctx, "storedlater", now); err != nil {
+	if err := store.Tried(ctx, "username", "storedlater", now); err != nil {
 		t.Fatal(err)
 	}
-	if due, err := store.NextDue(ctx, now.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
+	if _, due, err := store.NextDue(ctx, now.Add(time.Minute)); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("nothing is due just after reading: %q %v", due, err)
 	}
-	if _, err := db.ExecContext(ctx, `DELETE FROM fragment_names WHERE value LIKE 'stored%'`); err != nil {
+	// Numbers share the tables, apart from usernames.
+	if err := store.SaveNames(ctx, "number", []MarketName{{Number: "88801920168", Status: "auction", Price: price("12603"), EndsAt: &later}}, now); err != nil {
+		t.Fatal(err)
+	}
+	if kind, due, err := store.NextDue(ctx, now.Add(time.Minute)); err != nil || kind != "number" || due != "88801920168" {
+		t.Fatalf("number due: %s %q %v", kind, due, err)
+	}
+	if err := store.SavePage(ctx, FragmentPage{Number: "88801920168", Status: "auction", ObservedAt: now.Add(time.Minute), Bids: page.Bids}); err != nil {
+		t.Fatal(err)
+	}
+	if number, err := store.Page(ctx, "number", "88801920168"); err != nil || len(number.Bids) != 1 || number.Number != "88801920168" {
+		t.Fatalf("number page: %+v %v", number, err)
+	}
+	if numbers, err := store.Stored(ctx, "number", "", "", 10); err != nil || len(numbers) != 1 || numbers[0].Number != "88801920168" || numbers[0].Username != "" {
+		t.Fatalf("stored numbers: %+v %v", numbers, err)
+	}
+	if _, err := db.ExecContext(ctx, `DELETE FROM fragment_names WHERE value LIKE 'stored%' OR value = '88801920168'`); err != nil {
 		t.Fatal(err)
 	}
 }

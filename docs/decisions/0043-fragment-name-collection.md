@@ -1,7 +1,7 @@
 # ADR 0043: Store and serve Fragment's username and number data
 
-Status: accepted (project owner, 2027-01-01). Implemented for usernames; numbers
-are not yet collected.
+Status: accepted (project owner, 2027-01-01). Implemented for usernames and
++888 numbers.
 Date: 2027-01-01. Plan: §6.1, §6.4, §6.6, §16.
 
 ## Decision

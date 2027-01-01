@@ -37,9 +37,10 @@ type UnownedResult struct {
 	ObservedAt time.Time     `json:"observed_at"`
 }
 
-// MarketName is a username as Fragment shows it, in any state.
+// MarketName is a username or +888 number as Fragment shows it, in any state.
 type MarketName struct {
-	Username string `json:"username"`
+	Username string `json:"username,omitempty"`
+	Number   string `json:"number,omitempty"`
 	Status   string `json:"status"` // available, auction, for_sale, sold, taken or unavailable
 	// The minimum bid of an available or auctioned name, the asking price of
 	// one for sale, or what a sold one went for.
@@ -47,6 +48,13 @@ type MarketName struct {
 	EndsAt *time.Time    `json:"ends_at,omitempty"`
 	SoldAt *time.Time    `json:"sold_at,omitempty"`
 	Resale bool          `json:"resale,omitempty"`
+}
+
+func (m MarketName) value() string {
+	if m.Number != "" {
+		return m.Number
+	}
+	return m.Username
 }
 
 type MarketResult struct {
@@ -71,7 +79,7 @@ type FragmentSearch struct {
 
 	mu    sync.Mutex
 	cache map[string]MarketResult
-	pages map[string]UsernamePage
+	pages map[string]FragmentPage
 
 	// Store, when set before first use, keeps everything read.
 	Store   FragmentStore
@@ -154,7 +162,7 @@ func (f *FragmentSearch) fetch(ctx context.Context, target string, now time.Time
 
 // search keeps the names that are not NFTs.
 func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time) (UnownedResult, error) {
-	page, err := f.read(ctx, query, "", fragmentCacheTTL, now)
+	page, err := f.read(ctx, "username", query, "", fragmentCacheTTL, now)
 	if err != nil {
 		return UnownedResult{}, err
 	}
@@ -162,9 +170,10 @@ func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time
 }
 
 // read returns one Fragment page: a search for query, or a market list when
-// query is empty. filter is Fragment's own: "", auction, sale or sold.
-func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl time.Duration, now time.Time) (MarketResult, error) {
-	key := query + "\x00" + filter
+// query is empty. kind is username or number. filter is Fragment's own: "",
+// auction, sale or sold.
+func (f *FragmentSearch) read(ctx context.Context, kind, query, filter string, ttl time.Duration, now time.Time) (MarketResult, error) {
+	key := kind + "\x00" + query + "\x00" + filter
 	f.mu.Lock()
 	cached, ok := f.cache[key]
 	f.mu.Unlock()
@@ -173,11 +182,15 @@ func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl tim
 	}
 
 	values := url.Values{}
+	section, column := "", ">Username</th>"
+	if kind == "number" {
+		section, column = "numbers", ">Collectible Number</th>"
+	}
 	marker := "Search Results"
 	if query != "" {
 		values.Set("query", query)
 	} else {
-		marker = ">Username</th>"
+		marker = column
 		// Auctions ending soonest and the latest sales come first.
 		if filter == "auction" || filter == "sold" {
 			values.Set("sort", "ending")
@@ -186,7 +199,7 @@ func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl tim
 	if filter != "" {
 		values.Set("filter", filter)
 	}
-	page, err := f.fetch(ctx, "?"+values.Encode(), now)
+	page, err := f.fetch(ctx, section+"?"+values.Encode(), now)
 	if err != nil {
 		return MarketResult{}, err
 	}
@@ -195,7 +208,7 @@ func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl tim
 		return MarketResult{}, err
 	}
 	result := MarketResult{Query: query, Results: names, Source: "fragment.com", ObservedAt: now.UTC()}
-	f.keep(ctx, func(ctx context.Context) error { return f.Store.SaveNames(ctx, names, result.ObservedAt) })
+	f.keep(ctx, func(ctx context.Context) error { return f.Store.SaveNames(ctx, kind, names, result.ObservedAt) })
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.cache == nil || len(f.cache) >= fragmentCacheSize {
@@ -208,6 +221,7 @@ func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl tim
 var (
 	fragmentRow    = regexp.MustCompile(`(?s)<tr class="tm-row-selectable[^"]*"[^>]*>(.*?)</tr>`)
 	fragmentName   = regexp.MustCompile(`table-cell-value tm-value">@([A-Za-z0-9_]{1,32})<`)
+	fragmentNumber = regexp.MustCompile(`href="/number/(888[0-9]{1,16})"`)
 	fragmentStatus = regexp.MustCompile(`tm-value tm-status-[a-z]+">([^<]{1,40})<`)
 	fragmentPrice  = regexp.MustCompile(`icon-ton">([0-9][0-9,]{0,20}(?:\.[0-9]{1,9})?)<`)
 	fragmentTime   = regexp.MustCompile(`<time datetime="([^"]{1,40})"`)
@@ -235,11 +249,14 @@ func parseFragmentRows(page, marker string) ([]MarketName, error) {
 			continue
 		}
 		rows++
-		name := fragmentName.FindStringSubmatch(row[1])
-		if name == nil {
+		var entry MarketName
+		if number := fragmentNumber.FindStringSubmatch(row[1]); number != nil {
+			entry.Number = number[1]
+		} else if name := fragmentName.FindStringSubmatch(row[1]); name != nil {
+			entry.Username = strings.ToLower(name[1])
+		} else {
 			continue
 		}
-		entry := MarketName{Username: strings.ToLower(name[1])}
 		if status := fragmentStatus.FindStringSubmatch(row[1]); status != nil {
 			entry.Status = fragmentStates[strings.ToLower(strings.TrimSpace(html.UnescapeString(status[1])))]
 		} else if auctions {
@@ -313,33 +330,62 @@ func (s *Server) unownedUsernames(w http.ResponseWriter, r *http.Request) {
 	s.json(w, 200, result)
 }
 
-// marketUsernames answers a search with names in every state, or, without one,
+// A full number: +888 and four or eight digits.
+var fullNumber = regexp.MustCompile(`^888([0-9]{4}|[0-9]{8})$`)
+
+// marketQuery reads q for one kind of name. An empty string with true means a
+// list was asked for.
+func marketQuery(kind, raw, status string) (string, string, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return "", "", true
+	}
+	if kind == "username" {
+		name, err := ids.Username(raw)
+		if err != nil || len(name) < 4 {
+			return "", "Search needs a username of 4 to 32 letters, digits or underscores.", false
+		}
+		return name, "", true
+	}
+	digits := strings.NewReplacer("+", "", " ", "").Replace(raw)
+	if len(digits) < 3 || len(digits) > 15 || strings.Trim(digits, "0123456789") != "" {
+		return "", "Search needs 3 to 15 digits.", false
+	}
+	// Fragment finds part of a number only within one market state.
+	if status == "" && !fullNumber.MatchString(digits) {
+		return "", "Without a status, q must be a whole number.", false
+	}
+	return digits, "", true
+}
+
+// marketNames answers a search with names in every state, or, without one,
 // lists the names on auction, for sale or sold.
-func (s *Server) marketUsernames(w http.ResponseWriter, r *http.Request) {
+func (s *Server) marketNames(w http.ResponseWriter, r *http.Request) {
+	kind := "username"
+	if strings.HasPrefix(r.URL.Path, "/v1/numbers") {
+		kind = "number"
+	}
 	status := r.URL.Query().Get("status")
 	filter := map[string]string{"auction": "auction", "for_sale": "sale", "sold": "sold"}[status]
-	switch status {
-	case "", "available", "auction", "for_sale", "sold", "taken", "unavailable":
-	default:
+	// Only a username can be free, taken or unavailable.
+	known := status == "" || filter != "" || (kind == "username" && (status == "available" || status == "taken" || status == "unavailable"))
+	if !known {
 		s.problem(w, 400, "VALIDATION_FAILED", "Unknown status.")
 		return
 	}
-	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	if query != "" {
-		normalized, err := ids.Username(query)
-		if err != nil || len(normalized) < 4 {
-			s.problem(w, 400, "VALIDATION_FAILED", "Search needs a username of 4 to 32 letters, digits or underscores.")
-			return
-		}
-		query = normalized
-	} else if filter == "" {
+	query, problem, ok := marketQuery(kind, r.URL.Query().Get("q"), status)
+	if !ok {
+		s.problem(w, 400, "VALIDATION_FAILED", problem)
+		return
+	}
+	if query == "" && filter == "" {
 		s.problem(w, 400, "VALIDATION_FAILED", "Give q, or a status of auction, for_sale or sold.")
 		return
 	}
 	if !s.fragmentReady(w) {
 		return
 	}
-	result, err := s.options.Fragment.read(r.Context(), query, filter, fragmentMarketTTL, time.Now())
+	result, err := s.options.Fragment.read(r.Context(), kind, query, filter, fragmentMarketTTL, time.Now())
 	if err != nil {
 		s.fragmentProblem(w, err)
 		return

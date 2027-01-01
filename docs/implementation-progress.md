@@ -3333,3 +3333,20 @@ stored) and with TonAPI.
   pages. The SQL has not run on a real PostgreSQL yet: the DB test and
   constraint checks run in CI. Not deployed. Deploying needs `deploy_fx` too,
   which is what applies migrations.
+
+## +888 numbers from Fragment — 2027-01-01
+
+- Numbers now follow usernames: `GET /v1/numbers:search`, `/v1/numbers:stored`
+  and `/v1/numbers/{number}/fragment`, stored in the migration 018 tables
+  (no new migration). The collector shares its one read in ten seconds between
+  both; auctions ending within a day are re-read half-hourly, longer ones
+  six-hourly.
+- Fragment finds part of a number only within a market state, so a search
+  without a status needs the whole number. Numbers have no available, taken or
+  unavailable state.
+- Web: On auction, For sale and Sold tabs; number pages show bids and owners.
+- Verified on Windows: `go vet`, `go test ./...`, HTTP contract suite (316,
+  1 skipped), web typecheck, build and smoke, the parser on 23 saved real
+  pages, and a temporary test reading real fragment.com through the routes with
+  responses matching the contract. The changed database test runs in CI. Not
+  deployed.

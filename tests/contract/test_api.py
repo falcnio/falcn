@@ -137,6 +137,19 @@ class APIContract(unittest.TestCase):
             self.assertEqual(status, expected)
             self.validate_response("/v1/usernames:stored", status, headers, body)
 
+    def test_number_fragment_routes_validation_and_unavailable_source(self):
+        for path, template, expected in [("/v1/numbers:search?q=88801920168", "/v1/numbers:search", 503),
+                                         ("/v1/numbers:search?status=sold", "/v1/numbers:search", 503),
+                                         ("/v1/numbers:search?q=5327", "/v1/numbers:search", 400),
+                                         ("/v1/numbers:search?status=taken", "/v1/numbers:search", 400),
+                                         ("/v1/numbers:stored", "/v1/numbers:stored", 503),
+                                         ("/v1/numbers:stored?status=taken", "/v1/numbers:stored", 400),
+                                         ("/v1/numbers/88801920168/fragment", "/v1/numbers/{number}/fragment", 503),
+                                         ("/v1/numbers/12345/fragment", "/v1/numbers/{number}/fragment", 400)]:
+            status, headers, body = self.fetch(path)
+            self.assertEqual(status, expected, path)
+            self.validate_response(template, status, headers, body)
+
     def test_unimplemented_and_disallowed_requests_are_problems(self):
         for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:
             status, headers, body = self.fetch(path, method)

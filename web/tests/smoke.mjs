@@ -257,6 +257,23 @@ const fixture = createServer(async (req, res) => {
   ] });
   if (url.pathname === "/v1/usernames/freesample" || url.pathname === "/v1/usernames/voidx0") return send({}, 404);
   if (url.pathname.startsWith("/v1/usernames/")) return send(fixtureName("username", url.pathname.slice("/v1/usernames/".length)));
+  if (url.pathname === "/v1/numbers:search") {
+    const gram = (amount) => ({ currency: "GRAM", amount });
+    const status = url.searchParams.get("status");
+    const numbers = [
+      { number: "88801920168", status: "auction", price: gram("12603.000000000"), ends_at: "2027-03-04T15:44:06Z", resale: true },
+      { number: "8888666", status: "sold", price: gram("666666.000000000"), sold_at: "2026-08-25T10:17:44Z" },
+    ];
+    return send({ query: url.searchParams.get("q") ?? "", source: "fragment.com", observed_at: at, results: status ? numbers.filter((entry) => entry.status === status) : numbers });
+  }
+  if (url.pathname === "/v1/numbers/88801920168/fragment") {
+    return send({ number: "88801920168", status: "auction", highest_bid: { currency: "GRAM", amount: "3550.000000000" }, ends_at: "2027-03-04T15:44:06Z",
+      bids: [{ price: { currency: "GRAM", amount: "3550.000000000" }, at: "2026-12-28T21:32:00Z", wallet: { address: "EQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNtxl" } }], more_bids: false,
+      ownership: [{ transferred: true, at: "2026-04-04T11:25:00Z", wallet: { address: "EQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNtxl", name: "aquaman.ton" } }], more_ownership: true, offers: [], more_offers: false,
+      source: "fragment.com", observed_at: at });
+  }
+  if (url.pathname.startsWith("/v1/numbers/") && url.pathname.endsWith("/fragment")) return send({}, 404);
+  if (url.pathname === "/v1/numbers/88801920168") return send({}, 404);
   if (url.pathname === "/v1/numbers") return send({ names: [fixtureName("number", "88800001314")], next_cursor: null });
   if (url.pathname.startsWith("/v1/numbers/")) return send(fixtureName("number", url.pathname.slice("/v1/numbers/".length)));
   if (url.pathname === "/v1/items:search" && req.method === "POST") {
@@ -484,6 +501,12 @@ try {
   const unownedDetail = await (await authenticatedFetch(`${base}/usernames/freesample`)).text();
   assert(unownedDetail.includes("Can be auctioned on Fragment") && unownedDetail.includes("228 GRAM"), "not owned detail");
   assert(usernameDetail.includes("Bought for") && usernameDetail.includes("10 GRAM") && usernameDetail.includes("$7.04") && usernameDetail.includes("18 Jan 2026"), "purchase rows");
+  const onAuction = await (await authenticatedFetch(`${base}/numbers?state=auction`)).text();
+  assert(onAuction.includes("+888 0192 0168") && !onAuction.includes("+888 8 666"), "numbers on auction");
+  const soldNumbers = await (await authenticatedFetch(`${base}/numbers?state=sold&q=8666`)).text();
+  assert(soldNumbers.includes("+888 8 666") && soldNumbers.includes("666,666 GRAM"), "sold numbers, searched by part");
+  const numberLot = await (await authenticatedFetch(`${base}/numbers/88801920168`)).text();
+  assert(numberLot.includes("Bid history") && numberLot.includes("aquaman.ton") && numberLot.includes("fragment.com/number/88801920168"), "a number's bids and owners");
   const numberDetail = await (await authenticatedFetch(`${base}/numbers/88800001314`)).text();
   assert(numberDetail.includes("+888 0000 1314"), "number detail page");
   for (const [html, title] of [

@@ -3549,3 +3549,26 @@ stored) and with TonAPI.
   returns nothing.
 - `telegram_listed_count` is served on live collection attributes. Public pages
   answered 200. The signed-in filter pages were not opened on the live site.
+
+## FX deploy probe reliability — 2027-01-01
+
+- Reread §§6.7, 6.11 and 13.1. The `deploy_fx` probe failed at random with "FX
+  probe did not return both currencies" (all three attempts of run
+  53174643791); by hand on the server it returned GRAM in 4 of 8 runs.
+- Cause: a one-shot process sets up both connections inside the observation.
+  Binance is the slow leg, so Kraken's quote, stamped with a whole-second HTTP
+  Date, passed the two-second limit while waiting. A synthetic pair of feeds
+  dropped GRAM in 0/10 fetches with Binance 1.0 s behind, 5/10 at 1.4 s and
+  8/10 at 1.8 s. From a Windows machine (not the server), a new Binance
+  connection took 1.0 s and a reused one 0.23 s.
+- `SpotSource` now opens both connections on its first `Fetch` and discards
+  those replies before observing, so the probe measures what the long-running
+  worker does. The two-second limit and the probe script are unchanged; a feed
+  that is down or stays slow still leaves GRAM out. The first cycle of a process
+  makes two requests to each venue.
+- The test covers a slow new connection, a slow feed and a failing feed, and
+  fails without the change. `go vet ./...`, `go test ./...` and the contract
+  suite passed on Windows. The race detector was not run locally (no C
+  compiler). Kraken was unreachable from that machine and the server was not
+  accessed, so the probe has not been tried against the live feeds with this
+  change. Not merged or deployed.

@@ -14,3 +14,13 @@ export function friendlyAddress(raw: string | null | undefined, bounceable = tru
   bytes.push(crc >> 8, crc & 0xff);
   return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_");
 }
+
+// A wallet reads in the non-bounceable "UQ" form, as Fragment shows it. The
+// input is any user-friendly address.
+export function walletForm(address: string): string {
+  if (!/^[A-Za-z0-9_-]{48}$/.test(address)) return address;
+  const bytes = atob(address.replaceAll("-", "+").replaceAll("_", "/"));
+  let account = "";
+  for (let i = 2; i < 34; i++) account += bytes.charCodeAt(i).toString(16).padStart(2, "0");
+  return friendlyAddress(`${bytes.charCodeAt(1) === 0xff ? -1 : 0}:${account}`, false) ?? address;
+}

@@ -17,6 +17,9 @@ services:
       LOCHIN_DATABASE_URL: "${LOCHIN_DATABASE_URL:-}"
       LOCHIN_ALLOW_INSECURE_NO_AUTH: "${LOCHIN_ALLOW_INSECURE_NO_AUTH:-}"
       LOCHIN_API_KEYS: "${LOCHIN_API_KEYS:-}"
+      # "off" stops the background reads of Fragment (ADR 0043). They need
+      # LOCHIN_DATABASE_URL and migration 018.
+      LOCHIN_FRAGMENT_COLLECT: "${LOCHIN_FRAGMENT_COLLECT:-}"
     read_only: true
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]

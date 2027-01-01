@@ -23,7 +23,7 @@ function AddressGroups({ address }: { address: string }) {
   );
 }
 
-export default function NameDetailView({ item, fragment }: { item: NameDetail; fragment?: ReactNode }) {
+export default function NameDetailView({ item, fragment, history }: { item: NameDetail; fragment?: ReactNode; history?: ReactNode }) {
   const t = getDictionary("en");
   const kind = item.kind;
   const value = encodeURIComponent(item.value);
@@ -88,6 +88,7 @@ export default function NameDetailView({ item, fragment }: { item: NameDetail; f
               <div><dt>{t.updated}</dt><dd>{formatDateTime(item.updated_at) ?? "—"}</dd></div>
             </dl>
           </section>
+          {history}
           <div className="name-actions">
             <a className="button button-primary" href={`https://fragment.com/${kind}/${value}`} target="_blank" rel="noreferrer">Open on Fragment ↗</a>
           </div>

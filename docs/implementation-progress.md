@@ -3314,3 +3314,22 @@ stored) and with TonAPI.
   desktop and 375px, and a temporary test reading real fragment.com through
   the route, with responses matching the contract. Linux race test not run.
   Not deployed; needs both gateway and web.
+
+## Fragment data stored and served — 2027-01-01
+
+- Owner decision: keep what Fragment's public pages show, including wallets,
+  and serve it from our API. Updated plan §§6.1, 6.4, 6.6 and 16, `AGENTS.md`
+  and added ADR 0043.
+- `GET /v1/usernames/{username}/fragment` returns prices, bids, owners and
+  offers with wallets; the username page shows them. Migration 018 keeps names,
+  pages and entries, so histories grow past the ten a page carries. The last
+  stored page answers, marked `stored`, when Fragment cannot be read.
+- `GET /v1/usernames:stored` lists kept names. A collector in the gateway reads
+  the market lists and due pages, one read every ten seconds
+  (`LOCHIN_FRAGMENT_COLLECT=off` stops it). Numbers are not collected. Names
+  gain history only when a visitor or the collector reads them.
+- Verified on Windows: `go vet`, `go test ./...`, HTTP contract suite (315,
+  1 skipped), web typecheck, build and smoke, and the parser on 13 saved real
+  pages. The SQL has not run on a real PostgreSQL yet: the DB test and
+  constraint checks run in CI. Not deployed. Deploying needs `deploy_fx` too,
+  which is what applies migrations.

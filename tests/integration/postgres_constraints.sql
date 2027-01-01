@@ -176,4 +176,21 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 END $$;
+DO $$
+BEGIN
+  INSERT INTO fragment_names (kind, value, status, seen_at) VALUES (1, 'constraintname', 'auction', now());
+  INSERT INTO fragment_entries (kind, value, history, at, wallet, price, first_seen_at)
+    VALUES (1, 'constraintname', 1, '2027-01-01T00:00:00Z', 'w', NULL, now());
+  BEGIN
+    INSERT INTO fragment_entries (kind, value, history, at, wallet, price, first_seen_at)
+      VALUES (1, 'constraintname', 1, '2027-01-01T00:00:00Z', 'w', NULL, now());
+    RAISE EXCEPTION 'repeated Fragment entry accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    UPDATE fragment_names SET status = 'owned' WHERE value = 'constraintname';
+    RAISE EXCEPTION 'unknown Fragment status accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
 ROLLBACK;

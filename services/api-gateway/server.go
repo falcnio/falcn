@@ -141,8 +141,10 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("GET /v1/usernames", s.namesList)
 	s.mux.HandleFunc("GET /v1/usernames:unowned", s.unownedUsernames)
 	s.mux.HandleFunc("GET /v1/usernames:search", s.marketUsernames)
+	s.mux.HandleFunc("GET /v1/usernames:stored", s.storedUsernames)
 	s.mux.HandleFunc("GET /v1/usernames/{username}", s.nameDetail)
 	s.mux.HandleFunc("GET /v1/usernames/{username}/purchase", s.namePurchase)
+	s.mux.HandleFunc("GET /v1/usernames/{username}/fragment", s.usernameFragment)
 	s.mux.HandleFunc("GET /v1/numbers", s.namesList)
 	s.mux.HandleFunc("GET /v1/numbers/{number}", s.nameDetail)
 	s.mux.HandleFunc("GET /v1/numbers/{number}/purchase", s.namePurchase)
@@ -161,7 +163,7 @@ func New(options Options) *Server {
 
 func isKnownPath(path string) bool {
 	switch path {
-	case "/v1/media/gifts", "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned", "/v1/usernames:search", "/v1/account/keys":
+	case "/v1/media/gifts", "/v1/items:refreshTelegram", "/v1/collections:grid", "/v1/usernames:unowned", "/v1/usernames:search", "/v1/usernames:stored", "/v1/account/keys":
 		return true
 	case "/", "/health/live", "/health/ready", "/v1/status", "/v1/coverage", "/v1/fx", "/v1/schema", "/metrics", "/v1/collections", "/v1/items", "/v1/items:search", "/v1/items:prices", "/v1/items:batchGet", "/v1/media:resolve", "/v1/usernames", "/v1/numbers":
 		return true

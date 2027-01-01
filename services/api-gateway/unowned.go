@@ -5,6 +5,7 @@ import (
 	"errors"
 	"html"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
@@ -68,8 +69,13 @@ type FragmentSearch struct {
 	base   string
 	client *http.Client
 
-	mu      sync.Mutex
-	cache   map[string]MarketResult
+	mu    sync.Mutex
+	cache map[string]MarketResult
+	pages map[string]UsernamePage
+
+	// Store, when set before first use, keeps everything read.
+	Store   FragmentStore
+	Logger  *slog.Logger
 	fetches []time.Time
 }
 
@@ -81,7 +87,70 @@ func NewFragmentSearch() *FragmentSearch {
 	}}
 }
 
-var errLookupBusy = errors.New("lookup limit reached")
+func (f *FragmentSearch) warn(message string, err error) {
+	if f.Logger != nil {
+		f.Logger.Warn(message, "error", err)
+	}
+}
+
+// keep writes to the store without tying it to the visitor who caused the
+// read. A failed write never fails the read.
+func (f *FragmentSearch) keep(ctx context.Context, write func(context.Context) error) {
+	if f.Store == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	if err := write(ctx); err != nil {
+		f.warn("Fragment data was not stored", err)
+	}
+}
+
+var (
+	errLookupBusy     = errors.New("lookup limit reached")
+	errNoFragmentPage = errors.New("no page for this name")
+)
+
+// fetch reads one Fragment page within the shared limit.
+func (f *FragmentSearch) fetch(ctx context.Context, target string, now time.Time) (string, error) {
+	f.mu.Lock()
+	recent := f.fetches[:0]
+	for _, at := range f.fetches {
+		if now.Sub(at) < time.Minute {
+			recent = append(recent, at)
+		}
+	}
+	f.fetches = recent
+	if len(f.fetches) >= fragmentPerMinute {
+		f.mu.Unlock()
+		return "", errLookupBusy
+	}
+	f.fetches = append(f.fetches, now)
+	f.mu.Unlock()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.base+target, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", "Falcn/1.0")
+	response, err := f.client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer response.Body.Close()
+	// A name without a page is sent to the search for it.
+	if response.StatusCode == http.StatusFound && strings.Contains(response.Header.Get("Location"), "?query=") {
+		return "", errNoFragmentPage
+	}
+	if response.StatusCode != http.StatusOK {
+		return "", errors.New("search page unavailable")
+	}
+	page, err := io.ReadAll(io.LimitReader(response.Body, fragmentPageLimit))
+	if err != nil {
+		return "", err
+	}
+	return string(page), nil
+}
 
 // search keeps the names that are not NFTs.
 func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time) (UnownedResult, error) {
@@ -97,23 +166,11 @@ func (f *FragmentSearch) search(ctx context.Context, query string, now time.Time
 func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl time.Duration, now time.Time) (MarketResult, error) {
 	key := query + "\x00" + filter
 	f.mu.Lock()
-	if cached, ok := f.cache[key]; ok && now.Sub(cached.ObservedAt) < ttl {
-		f.mu.Unlock()
+	cached, ok := f.cache[key]
+	f.mu.Unlock()
+	if ok && now.Sub(cached.ObservedAt) < ttl {
 		return cached, nil
 	}
-	recent := f.fetches[:0]
-	for _, at := range f.fetches {
-		if now.Sub(at) < time.Minute {
-			recent = append(recent, at)
-		}
-	}
-	f.fetches = recent
-	if len(f.fetches) >= fragmentPerMinute {
-		f.mu.Unlock()
-		return MarketResult{}, errLookupBusy
-	}
-	f.fetches = append(f.fetches, now)
-	f.mu.Unlock()
 
 	values := url.Values{}
 	marker := "Search Results"
@@ -129,28 +186,16 @@ func (f *FragmentSearch) read(ctx context.Context, query, filter string, ttl tim
 	if filter != "" {
 		values.Set("filter", filter)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.base+"?"+values.Encode(), nil)
+	page, err := f.fetch(ctx, "?"+values.Encode(), now)
 	if err != nil {
 		return MarketResult{}, err
 	}
-	req.Header.Set("User-Agent", "Falcn/1.0")
-	response, err := f.client.Do(req)
-	if err != nil {
-		return MarketResult{}, err
-	}
-	defer response.Body.Close()
-	if response.StatusCode != http.StatusOK {
-		return MarketResult{}, errors.New("search page unavailable")
-	}
-	page, err := io.ReadAll(io.LimitReader(response.Body, fragmentPageLimit))
-	if err != nil {
-		return MarketResult{}, err
-	}
-	names, err := parseFragmentRows(string(page), marker)
+	names, err := parseFragmentRows(page, marker)
 	if err != nil {
 		return MarketResult{}, err
 	}
 	result := MarketResult{Query: query, Results: names, Source: "fragment.com", ObservedAt: now.UTC()}
+	f.keep(ctx, func(ctx context.Context) error { return f.Store.SaveNames(ctx, names, result.ObservedAt) })
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.cache == nil || len(f.cache) >= fragmentCacheSize {

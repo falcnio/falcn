@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { FragmentDetail, FragmentState } from "@/components/FragmentNames";
+import { FragmentDetail, FragmentRecords, FragmentState, readFragment } from "@/components/FragmentNames";
 import { RememberedLink } from "@/components/ListMemory";
 import NameDetailView from "@/components/NameDetailView";
-import { getName, searchUsernames } from "@/lib/api";
+import { getName } from "@/lib/api";
 import { getDictionary } from "@/lib/i18n";
 
 export const revalidate = 60;
@@ -19,16 +19,16 @@ export default async function UsernameDetailPage({ params }: { params: Promise<{
   const searchable = /^[a-z0-9_]{4,32}$/.test(wanted);
   const result = await getName("username", username);
   if (result.ok) {
-    return <NameDetailView item={result.data} fragment={searchable ? <Suspense fallback={null}><FragmentState username={wanted} /></Suspense> : null} />;
+    return <NameDetailView item={result.data}
+      fragment={searchable ? <Suspense fallback={null}><FragmentState username={wanted} /></Suspense> : null}
+      history={searchable ? <Suspense fallback={null}><FragmentRecords username={wanted} /></Suspense> : null} />;
   }
   // No NFT record in this index: Fragment may still know the name.
   let status = result.status;
   if (status === 404 && searchable) {
-    const search = await searchUsernames(wanted);
-    if (search.ok) {
-      const item = search.data.results.find((entry) => entry.username === wanted);
-      if (item) return <FragmentDetail item={item} observedAt={search.data.observed_at} />;
-    } else status = search.status;
+    const found = await readFragment(wanted);
+    if (found.ok) return <FragmentDetail page={found.page} partial={found.partial} />;
+    status = found.status;
   }
   if (status === 404) notFound();
   return (

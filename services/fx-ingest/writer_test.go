@@ -97,6 +97,7 @@ func TestInsertTicksAgainstTestDB(t *testing.T) {
 		tick(base, "1950000", "median:feed-a+feed-b"),
 		tick(base.Add(time.Second), "1960000", "median:feed-a+feed-b"),
 	}
+	batch[0].USDExact = "1.950000123"
 	res, err := writer.InsertTicks(ctx, batch)
 	if err != nil {
 		t.Fatal(err)
@@ -114,14 +115,14 @@ func TestInsertTicksAgainstTestDB(t *testing.T) {
 		t.Fatalf("replay insert = %+v, want 0 written / 2 conflicts", res)
 	}
 	// Read back exactly what was stored.
-	var rate, source string
+	var rate, source, exact string
 	var at time.Time
 	if err := db.QueryRowContext(ctx,
-		`SELECT usd_micro_per_unit::text, observed_at, source FROM fx_ticks WHERE currency='GRAM' AND observed_at=$1`,
-		base).Scan(&rate, &at, &source); err != nil {
+		`SELECT usd_micro_per_unit::text, observed_at, source, usd_exact FROM fx_ticks WHERE currency='GRAM' AND observed_at=$1`,
+		base).Scan(&rate, &at, &source, &exact); err != nil {
 		t.Fatal(err)
 	}
-	if rate != "1950000" || source != "median:feed-a+feed-b" || !at.Equal(base) {
+	if rate != "1950000" || exact != batch[0].USDExact || source != "median:feed-a+feed-b" || !at.Equal(base) {
 		t.Fatalf("stored row = rate %s at %v source %q", rate, at, source)
 	}
 	// An invalid tick fails the whole batch before anything writes.

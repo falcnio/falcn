@@ -124,6 +124,7 @@ func (s *Server) refreshTelegram(w http.ResponseWriter, r *http.Request) {
 		var result verifiedPage
 		result, err = refresh.check(ctx, collection, req)
 		if err == nil {
+			s.giftRates(r).items(result.Items)
 			s.json(w, 200, result)
 			return
 		}

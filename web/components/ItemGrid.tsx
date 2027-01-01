@@ -36,6 +36,7 @@ export default function ItemGrid({
   compareRemoveLabel,
   compareFullLabel,
 }: Props) {
+  const market = new URLSearchParams(queryBase).get("market");
   const [items, setItems] = useState(initialItems);
   const [cursor, setCursor] = useState(initialCursor);
   const [media, setMedia] = useState(initialMedia);
@@ -111,6 +112,7 @@ export default function ItemGrid({
           <ItemCard
             key={item.slug}
             item={current}
+            market={market}
             media={media[item.slug]}
             index={i}
             compareLabels={{ add: compareAddLabel, remove: compareRemoveLabel, full: compareFullLabel }}

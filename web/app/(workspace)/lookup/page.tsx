@@ -2,7 +2,7 @@ import Link from "next/link";
 import ItemCard from "@/components/ItemCard";
 import DataState from "@/components/DataState";
 import { batchGetItems, itemSummaryFromDetail, parseListParam } from "@/lib/api";
-import { formatMoney, lowestByCurrency } from "@/lib/format";
+import { LiveFloors } from "@/components/LivePrice";
 import { getDictionary } from "@/lib/i18n";
 
 export const metadata = { title: "Batch lookup" };
@@ -83,9 +83,9 @@ export default async function LookupPage({
                     index={i}
                     compareLabels={{ add: t.compareAdd, remove: t.compareRemove, full: t.compareFull }}
                   />
-                  {e.item && lowestByCurrency(e.item.listings).length ? (
+                  {e.item ? (
                     <p className="hint mt-1 text-center">
-                      {t.floors}: {lowestByCurrency(e.item.listings).map((m) => formatMoney(m)).join(" · ")}
+                      {t.floors}: <LiveFloors slug={e.item.slug} listings={e.item.listings} />
                     </p>
                   ) : null}
                 </div>

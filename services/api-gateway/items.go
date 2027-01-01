@@ -51,10 +51,12 @@ func assessFreshness(now, observed time.Time, target time.Duration) *freshness.F
 }
 
 // ListingDetail is one active listing. Price is exact money (minor units in
-// storage, decimal string on the wire); USD is never estimated here.
+// storage, decimal string on the wire). USD is a separate reference quote.
 type ListingDetail struct {
-	Market string       `json:"market"`
-	Price  money.Amount `json:"price"`
+	USDQuote
+	confirmedAt time.Time
+	Market      string       `json:"market"`
+	Price       money.Amount `json:"price"`
 	// Price2 is the second observed price of the same listing
 	// (dual-currency Telegram listings); nil for single-currency.
 	Price2         *money.Amount    `json:"price_2"`
@@ -66,6 +68,7 @@ type ListingDetail struct {
 
 // ListingFloor is the cheapest active listing for one currency basis.
 type ListingFloor struct {
+	USDQuote
 	Market string       `json:"market"`
 	Price  money.Amount `json:"price"`
 }
@@ -160,6 +163,7 @@ type ItemSummary struct {
 }
 
 type ItemOffer struct {
+	USDQuote
 	Market     string        `json:"market"`
 	Price      money.Amount  `json:"price"`
 	Price2     *money.Amount `json:"price_2,omitempty"`
@@ -240,6 +244,7 @@ func (s *Server) collectionDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.withIndexSeq(w, r, source)
+	s.giftRates(r).floors(collection.Floors)
 	s.json(w, 200, collection)
 }
 
@@ -270,6 +275,7 @@ func (s *Server) collectionsList(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.withIndexSeq(w, r, source)
+	s.giftRates(r).collections(page.Collections)
 	s.json(w, 200, page)
 }
 
@@ -289,6 +295,7 @@ func (s *Server) itemDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.withIndexSeq(w, r, source)
+	s.giftRates(r).detail(&item)
 	s.json(w, 200, item)
 }
 
@@ -407,6 +414,7 @@ func (s *Server) itemsList(w http.ResponseWriter, r *http.Request) {
 	} else {
 		s.withIndexSeq(w, r, source)
 	}
+	s.giftRates(r).items(page.Items)
 	s.json(w, 200, page)
 }
 

@@ -48,8 +48,64 @@ var ErrFxRate = errors.New("invalid FX rate")
 type FxRate struct {
 	Currency             Currency
 	UsdMicroPerMajorUnit string // canonical digits, >0, <=38 digits
+	USDExact             string // optional unrounded decimal USD per major unit
 	ObservedAt           time.Time
 	Source               string
+}
+
+// Decimal returns the observed precision, including for older micro-only ticks.
+func (r FxRate) Decimal() string {
+	if r.USDExact != "" {
+		return r.USDExact
+	}
+	amount, _ := FromMinor("USD", r.UsdMicroPerMajorUnit)
+	return amount.Decimal()
+}
+
+// Validated checks the optional higher-precision observation against the
+// legacy representation. The accepted decimal domain is deliberately bounded.
+func (r FxRate) Validated() (FxRate, error) {
+	valid, err := NewFxRate(string(r.Currency), r.UsdMicroPerMajorUnit, r.ObservedAt, r.Source)
+	if err != nil || r.USDExact == "" {
+		return valid, err
+	}
+	whole, fraction, hasPoint := strings.Cut(r.USDExact, ".")
+	if len(whole) > 38 || !digits(whole) || (hasPoint && (len(fraction) > 40 || !digits(fraction))) {
+		return FxRate{}, ErrFxRate
+	}
+	value, ok := new(big.Rat).SetString(r.USDExact)
+	if !ok || MicroDollars(value) != valid.UsdMicroPerMajorUnit {
+		return FxRate{}, ErrFxRate
+	}
+	valid.USDExact = r.USDExact
+	return valid, nil
+}
+
+// ExactDecimal is for finite decimal products of exchange quotes and native
+// amounts. FloatString uses rational arithmetic, without a binary float.
+func ExactDecimal(value *big.Rat) string {
+	places, exact := value.FloatPrec()
+	if !exact {
+		return ""
+	}
+	return value.FloatString(places)
+}
+
+// QuoteUSD converts a native GRAM amount at the supplied market rate without
+// rounding the rate first. The event-time microdollar projection stays separate.
+func (r FxRate) QuoteUSD(amount Amount) string {
+	if r.Currency != Gram || amount.Currency() != Gram {
+		return ""
+	}
+	value, ok := new(big.Rat).SetString(amount.Decimal())
+	if !ok {
+		return ""
+	}
+	rate, ok := new(big.Rat).SetString(r.Decimal())
+	if !ok {
+		return ""
+	}
+	return ExactDecimal(value.Mul(value, rate))
 }
 
 // NewFxRate validates and builds a tick. The currency is canonicalized

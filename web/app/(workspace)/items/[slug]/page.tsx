@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { FreshnessBadge, LiveListings } from "@/components/LiveListings";
 import AddressLine from "@/components/AddressLine";
 import DataState from "@/components/DataState";
 import { ItemBackLink } from "@/components/ListMemory";
@@ -9,9 +10,8 @@ import {
   getItem,
   getItemHistory,
   getItemMedia,
-  type FreshnessField,
 } from "@/lib/api";
-import { formatAgeMs, formatDateTime, formatMoney, formatPermille } from "@/lib/format";
+import { formatDateTime, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { friendlyAddress } from "@/lib/ton";
 import { collectionName } from "@/lib/names";
@@ -37,24 +37,6 @@ function activityLabel(type: string): string {
     "sale.completed": "Sale recorded",
   };
   return labels[type] ?? type.replaceAll(".", " ").replaceAll("_", " ");
-}
-
-function FreshnessBadge({ freshness }: { freshness?: FreshnessField }) {
-  const t = getDictionary("en");
-  if (!freshness?.state) return null;
-  const labels: Record<string, string> = {
-    fresh: t.freshnessFresh,
-    delayed: t.freshnessDelayed,
-    stale: t.freshnessStale,
-    unavailable: t.freshnessUnavailable,
-  };
-  const age = formatAgeMs(freshness.age_ms);
-  return (
-    <span className={`fresh-badge fresh-${freshness.state}`}>
-      {labels[freshness.state] ?? freshness.state}
-      {age ? <span className="opacity-75">· {age} old</span> : null}
-    </span>
-  );
 }
 
 export default async function ItemPage({
@@ -119,19 +101,7 @@ export default async function ItemPage({
           </header>
 
           <section className="price-panel fade-up" aria-label={t.listings} style={{ "--i": 2 } as React.CSSProperties}>
-            {listings.length ? listings.map((l, i) => (
-              <div key={`${l.market}-${i}`} className="price-row">
-                <div>
-                  <p className="price-label">For sale on <span className="capitalize">{l.market}</span></p>
-                  <p className="price-value">{formatMoney(l.price)}</p>
-                </div>
-                <div className="price-meta">
-                  <FreshnessBadge freshness={l.freshness} />
-                  {l.is_stale && l.freshness?.state !== "stale" ? <span className="fresh-badge fresh-stale">{t.stale}</span> : null}
-                  <span>Listed {formatDateTime(l.listed_at) ?? formatDateTime(l.price_changed_at) ?? "—"}</span>
-                </div>
-              </div>
-            )) : <p className="price-label">{t.noListings}</p>}
+            <LiveListings slug={item.slug} listings={listings} />
             {item.offer_min_stars ? <p className="price-label">Offers from {item.offer_min_stars} STARS</p> : null}
           </section>
 

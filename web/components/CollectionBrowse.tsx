@@ -7,7 +7,7 @@ import DataState from "@/components/DataState";
 import TraitPicker, { traitOptions } from "@/components/TraitPicker";
 import { PageSkeleton } from "@/components/Skeleton";
 import { itemsQuery, collectionPageSize, collectionFilters, type ApiResult, type CollectionAttributes, type ItemPage, type TelegramPage } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { LivePrice, SecondaryPrice } from "./LivePrice";
 import { getDictionary } from "@/lib/i18n";
 
 function navigate(event: MouseEvent<HTMLAnchorElement>) {
@@ -132,7 +132,7 @@ function Results({ id, initial, initialQuery, query, filters }: Props & {
     {verified && !filters.market && verified.items.length > 0 && <details className="mb-3">
       <summary className="hint cursor-pointer">View checked Telegram listings</summary>
       {verified.items.map(item => <a key={item.slug} href={`/items/${encodeURIComponent(item.slug)}`} className="block text-sm py-1">
-        {item.slug} · {item.offers?.map(o => [o.price, o.price_2].filter(p => p !== undefined).map(formatMoney).join(" · "))}
+        {item.slug} · {item.offers?.map(o => <span key={o.market}><LivePrice {...o} /> <SecondaryPrice offer={o} /></span>)}
       </a>)}
     </details>}
     {firstPage && firstPage.has_more && <p className="hint mb-3">Showing the first Telegram page. <button type="button" className="text-link" onClick={() => setVerified(null)}>Browse saved listings</button></p>}

@@ -32,11 +32,12 @@ const fxFutureSkew = 60 * time.Second
 const fxMaxCurrencies = 16
 
 // FxTick is one currency's latest observed tick on the wire. The rate
-// is integer USD micro-dollars per one major unit (libs/money
-// semantics), carried as a string so it never passes through a float.
+// is an exact decimal string alongside the legacy integer USD microdollars
+// per major unit. Both representations avoid binary floating point.
 type FxTick struct {
 	Currency             string    `json:"currency"`
 	UsdMicroPerMajorUnit string    `json:"usd_micro_per_major_unit"`
+	USDPerMajorUnit      string    `json:"usd_per_major_unit"`
 	ObservedAt           time.Time `json:"observed_at"`
 	Source               string    `json:"source"`
 	UsdStale             bool      `json:"usd_stale"`
@@ -166,7 +167,7 @@ func latestFxTicks(rates []money.FxRate, requested []money.Currency, now time.Ti
 		if rate.ObservedAt.After(cutoff) {
 			continue
 		}
-		valid, err := money.NewFxRate(string(rate.Currency), rate.UsdMicroPerMajorUnit, rate.ObservedAt, rate.Source)
+		valid, err := rate.Validated()
 		if err != nil {
 			return nil, err
 		}
@@ -188,6 +189,7 @@ func latestFxTicks(rates []money.FxRate, requested []money.Currency, now time.Ti
 		ticks = append(ticks, FxTick{
 			Currency:             string(rate.Currency),
 			UsdMicroPerMajorUnit: rate.UsdMicroPerMajorUnit,
+			USDPerMajorUnit:      rate.Decimal(),
 			ObservedAt:           rate.ObservedAt.UTC(),
 			Source:               rate.Source,
 			UsdStale:             now.Sub(rate.ObservedAt) > money.FxFreshnessTTL,

@@ -28,13 +28,14 @@ import (
 // price-sorted pages and totals, mirroring the native-basis exclusion.
 // listing.currency leaves still name native currencies only (STARS/GRAM).
 type SearchQuery struct {
-	Where        *BoolNode
-	Facets       []FacetRequest
-	SortField    string // "", "num", "price"
-	SortDesc     bool
-	SortCurrency string // "STARS" | "GRAM" | "USD"; required (or derivable) for price sorts
-	Limit        int
-	Cursor       *SearchCursor
+	IncludeOffers bool
+	Where         *BoolNode
+	Facets        []FacetRequest
+	SortField     string // "", "num", "price"
+	SortDesc      bool
+	SortCurrency  string // "STARS" | "GRAM" | "USD"; required (or derivable) for price sorts
+	Limit         int
+	Cursor        *SearchCursor
 }
 
 type SearchCursor struct {
@@ -101,6 +102,7 @@ var searchFacetFields = map[string]bool{
 }
 
 type searchRequestJSON struct {
+	Offers bool             `json:"offers"`
 	Where  *json.RawMessage `json:"where"`
 	Facets []struct {
 		Field string `json:"field"`
@@ -130,7 +132,7 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		s.problem(w, 400, "VALIDATION_FAILED", "Invalid search request body.")
 		return
 	}
-	query := SearchQuery{Limit: 50}
+	query := SearchQuery{Limit: 50, IncludeOffers: req.Offers}
 	if req.Where != nil {
 		node, err := parseBoolNode(*req.Where, 0, &leafCount{})
 		if err != nil {
@@ -266,6 +268,13 @@ func (s *Server) itemsSearch(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Falcn-Index-Seq", strconv.FormatUint(*result.indexSeq, 10))
 	} else {
 		s.withIndexSeq(w, r, source)
+	}
+	rates := s.giftRates(r)
+	rates.items(result.Items)
+	for _, facet := range result.Facets {
+		for _, value := range facet.Values {
+			rates.floors(value.Floors)
+		}
 	}
 	s.json(w, 200, result)
 }

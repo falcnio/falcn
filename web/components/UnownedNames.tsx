@@ -3,7 +3,8 @@ import type { CSSProperties } from "react";
 import CopyButton from "@/components/CopyButton";
 import UsernameCard from "@/components/UsernameCard";
 import type { UnownedName } from "@/lib/api";
-import { formatDateTime, formatMoney } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
+import { LivePrice } from "./LivePrice";
 
 export const unownedStatus: Record<UnownedName["status"], { label: string; note: string }> = {
   available: { label: "Available", note: "Can be auctioned on Fragment" },
@@ -24,7 +25,7 @@ export function UnownedList({ names, grid }: { names: UnownedName[]; grid: boole
             <div>
               <Link href={link(item.username)} prefetch={false}>{`@${item.username}`}</Link>
               <span className={`status-${item.status}`}>{unownedStatus[item.status].label}</span>
-              <small>{item.minimum_bid ? `From ${formatMoney(item.minimum_bid)}` : unownedStatus[item.status].note}</small>
+              <small>{item.minimum_bid ? <>From <LivePrice price={item.minimum_bid} /></> : unownedStatus[item.status].note}</small>
             </div>
           </article>
         ))}
@@ -46,7 +47,7 @@ export function UnownedList({ names, grid }: { names: UnownedName[]; grid: boole
                 </div>
               </div>
             </td>
-            <td>{item.minimum_bid ? <span className="market-price">{formatMoney(item.minimum_bid)}</span> : <span className="market-none">Not for sale</span>}</td>
+            <td>{item.minimum_bid ? <span className="market-price"><LivePrice price={item.minimum_bid} /></span> : <span className="market-none">Not for sale</span>}</td>
             <td><small>{unownedStatus[item.status].note}</small></td>
             <td><span className={`status-${item.status}`}>{unownedStatus[item.status].label}</span></td>
           </tr>
@@ -72,7 +73,7 @@ export function UnownedDetail({ item, observedAt }: { item: UnownedName; observe
           <div className="tg-card-body">
             <dl className="tg-table">
               <div><dt>Status</dt><dd>{status.note}</dd></div>
-              {item.minimum_bid && <div><dt>Minimum bid</dt><dd><strong>{formatMoney(item.minimum_bid)}</strong></dd></div>}
+              {item.minimum_bid && <div><dt>Minimum bid</dt><dd><strong><LivePrice price={item.minimum_bid} /></strong></dd></div>}
             </dl>
             <CopyButton text={`https://t.me/${item.username}`} className="button button-primary">Copy Link</CopyButton>
           </div>

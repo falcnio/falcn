@@ -3245,6 +3245,32 @@ stored) and with TonAPI.
   These times describe HTTP observations, not trades. The two-second target
   remains unverified.
 
+## Live gift prices and exact FX quotes — 2027-01-01
+
+- Reread §§6.7, 6.11, 11.5, 13.1 and 19.1. Binance GRAM/USDT and Kraken
+  TON/USD reported 0.001 price increments. Kraken USDT/USD reported 0.00001.
+  The cross can have more than six fractional digits. Migration 017 stores
+  the full decimal alongside the microdollar tick. Older observations retain
+  their recorded precision. The worker compares exact rational rates.
+- The API returns `usd_per_major_unit` and exact GRAM reference values in
+  `price_usd` and `price_2_usd` with `usd_rate`. Missing or stale rates
+  suppress conversion. The listing observation has its own freshness.
+  Search accepts `offers: true`. USD search ordering uses the event-time
+  projection. `items:prices` reads active offers by exact slug in one query.
+- Visible tabs share one public rate snapshot per second and recheck gift
+  offers and collection floors every ten seconds. These intervals describe
+  client refreshes. Marketplace updates still depend on ingestion. Status
+  shows the full rate and gift cards show a compact value with exact detail.
+- Verified all 17 migrations on a disposable lochin-testing database.
+  Rollback checks left zero FX rows. Go vet, unit tests and Linux race tests
+  passed. The HTTP contract suite ran 312 tests with one skip. Local browser
+  fixtures verified 60 cards sharing rate reads, a changed GRAM amount,
+  stale FX suppression, listing removal and Status updates at 390px width.
+  Production latency remains unmeasured.
+- The first PR #74 PostgreSQL run included a gift seeded by an earlier
+  coverage test. Scoped the search regression check to its own collection
+  and verified the returned slug alongside the offer.
+
 ## Filters kept when returning from a gift (2027-01-01)
 
 - Site links now return to each list as it was last filtered in the same browser

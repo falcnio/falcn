@@ -130,7 +130,7 @@ export const groups: Group[] = [
         summary: "Gifts in number order. You can filter them.",
         tryPath: "v1/items?collection=SakuraFlower&listed=true&offers=true&limit=3",
         params: [["collection", "id, slug prefix or gift_id."], ["model, pattern, backdrop", "Exact names. Use commas for several."], ["listed", "true: only gifts on sale. false: only the rest."], ["market", "telegram, getgems or fragment."], ["offers", "true: also return prices."], ["owner_wallet", "Only on-chain gifts owned by this TON address."], ...paging],
-        returns: [["slug", "The gift's link name. Case matters."], ["num", "Its number in the collection."], ["model, pattern, backdrop", "Its three traits."], ["offers", "Only with offers=true: market, price, a second price, time seen, is_stale."], nextCursor],
+        returns: [["slug", "The gift's link name. Case matters."], ["num", "Its number in the collection."], ["model, pattern, backdrop", "Its three traits."], ["offers", "Only with offers=true: market, price, a second price, time seen, is_stale and the USD reference for GRAM."], nextCursor],
         notes: ["An input we do not know gives an error."],
         response: `{
   "items": [{
@@ -145,7 +145,7 @@ export const groups: Group[] = [
         method: "GET", path: "/v1/items/{slug}", access: "key", title: "Everything about one gift",
         summary: "Traits, owner type, state, listings and pictures.",
         params: [["slug", "Such as SakuraFlower-5."]],
-        returns: [["collection", "The collection it belongs to."], ["attributes", "Model, pattern and backdrop, with rarity."], ["owner", "kind (hidden, ton_wallet, telegram_peer) and wallet. A wallet only for TON owners; for a gift on sale it is the seller. A gift with an NFT can still be held in Telegram: then state is in_telegram and there is no wallet. May add label (the wallet’s public name), is_contract and checked_at (when owners were last compared with the chain)."], ["state", "in_telegram, hosted, on_chain, market_escrow, burned or unknown."], ["nft_address", "Address on TON, if it is an NFT."], ["listings", "Where it is on sale: market, price, listed_at (when we first saw it), is_stale."], ["checked_at, updated_at", "When we last looked, and last changed it."]],
+        returns: [["collection", "The collection it belongs to."], ["attributes", "Model, pattern and backdrop, with rarity."], ["owner", "kind (hidden, ton_wallet, telegram_peer) and wallet. A wallet only for TON owners; for a gift on sale it is the seller. A gift with an NFT can still be held in Telegram: then state is in_telegram and there is no wallet. May add label (the wallet’s public name), is_contract and checked_at (when owners were last compared with the chain)."], ["state", "in_telegram, hosted, on_chain, market_escrow, burned or unknown."], ["nft_address", "Address on TON, if it is an NFT."], ["listings", "Market, native prices, listed_at, is_stale and USD equivalents for GRAM."], ["checked_at, updated_at", "When we last looked, and last changed it."]],
         response: `{
   "asset_type": "gift", "slug": "SakuraFlower-5", "num": 5,
   "collection": { "title": "Sakura Flower", "issued": 88383 },
@@ -192,6 +192,13 @@ export const groups: Group[] = [
 }`,
       },
       {
+        method: "POST", path: "/v1/items:prices", access: "key", title: "Refresh gift prices",
+        summary: "Read the latest recorded offers for up to 500 gifts in one request.",
+        params: [["slugs", "Exact gift slugs. Case matters."]],
+        returns: [["items", "One entry per known slug. An empty offers array means no active listing."], ["price_usd, price_2_usd", "Exact USD decimals for the corresponding GRAM amounts, when a current rate is available."], ["usd_rate", "The rate used, its source and observation time."]],
+        body: `{ "slugs": ["SakuraFlower-5", "SakuraFlower-9"] }`,
+      },
+      {
         method: "POST", path: "/v1/items:batchGet", access: "site", title: "Many gifts in one call",
         summary: "Full facts for up to 500 gifts.",
         params: [["slugs", "A list of 1–500 gift slugs."]],
@@ -223,14 +230,15 @@ export const groups: Group[] = [
       {
         method: "POST", path: "/v1/items:search", access: "site", title: "Search gifts",
         summary: "Filter, sort and count across every gift we have.",
-        params: [["where", "Your conditions. See “How to search”."], ["sort", "One sort: num, listing.price.stars or listing.price.gram."], ["page", "limit (1–200) and cursor."], ["facets", "Optional counts per model, pattern, backdrop, market or collection."]],
-        returns: [["items", "Matching gifts, without prices."], ["total", "The exact number of matches."], ["facets", "Counts and lowest prices, if you asked."], nextCursor],
-        notes: ["To show prices, send the slugs to “Many gifts in one call”."],
+        params: [["where", "Your conditions. See “How to search”."], ["sort", "One sort: num, listing.price.stars or listing.price.gram."], ["page", "limit (1–200) and cursor."], ["offers", "Set true to include prices with each gift."], ["facets", "Optional counts per model, pattern, backdrop, market or collection."]],
+        returns: [["items", "Matching gifts with optional offers."], ["total", "The exact number of matches."], ["facets", "Counts and lowest prices, if you asked."], nextCursor],
+        notes: ["USD sorting uses the projection recorded at listing time. Displayed USD equivalents use the current rate."],
         body: `{
   "where": { "and": [
     { "collection": { "in": ["gift-5167939598143193218"] } },
     { "listed": { "eq": true } }
   ] },
+  "offers": true,
   "sort": [{ "field": "listing.price.stars", "dir": "asc" }],
   "page": { "limit": 2 }
 }`,
@@ -329,12 +337,12 @@ export const groups: Group[] = [
         summary: "USD reference rates for GRAM and USDT. Stars appear when available.",
         tryPath: "v1/fx",
         params: [["currency", "GRAM, USDT, STARS or TON. Use GRAM,USDT for both prices."]],
-        returns: [["ticks", "Rates. usd_micro_per_major_unit is millionths of a dollar for 1 coin."], ["usd_stale", "The rate is more than 5 minutes old."]],
-        notes: ["USDT uses Kraken’s USD midpoint. GRAM uses the lower of Kraken’s direct USD midpoint and Binance’s GRAM/USDT midpoint converted with Kraken’s USDT rate. An absent rate is unavailable."],
+        returns: [["ticks", "Use usd_per_major_unit for the full decimal rate. usd_micro_per_major_unit is rounded to millionths of a dollar."], ["usd_stale", "The rate is more than 5 minutes old."]],
+        notes: ["USDT uses Kraken’s USD midpoint. GRAM uses the lower of Kraken’s direct USD midpoint and Binance’s GRAM/USDT midpoint converted with Kraken’s USDT rate. An absent rate is unavailable. The public /api/rates snapshot refreshes once a second."],
         response: `{
   "ticks": [
-    { "currency": "GRAM", "usd_micro_per_major_unit": "679707", "source": "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false },
-    { "currency": "USDT", "usd_micro_per_major_unit": "998835", "source": "kraken-usdtusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false }
+    { "currency": "GRAM", "usd_micro_per_major_unit": "679707", "usd_per_major_unit": "0.6797072175", "source": "median:binance-gramusdt-kraken-usdtusd+kraken-tonusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false },
+    { "currency": "USDT", "usd_micro_per_major_unit": "998835", "usd_per_major_unit": "0.998835", "source": "kraken-usdtusd", "observed_at": "2026-12-31T17:49:20Z", "usd_stale": false }
   ],
   "generated_at": "2026-12-31T17:49:21Z"
 }`,

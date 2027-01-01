@@ -3507,6 +3507,49 @@ stored) and with TonAPI.
   the address styles at desktop and phone widths and of the gift page's
   ownership table on its own. No signed-in gift page was opened. Not deployed.
 
+## Search and collection filter fixes — 2027-01-01
+
+- Reviewed the search and collection-page filters against §§9.3–9.5 and fixed
+  ten defects. Query: a facet now leaves out its own filter when it is the only
+  clause; a market and a currency describe one listing, and price sorts use only
+  the chosen listings; GRAM includes a dual-currency listing's second price
+  (Stars still counts the first only, so TON-only gifts stay out).
+- Web: a new search shows loading instead of old results; several collections
+  are counted and their facet chips named; "Previous page" returns one page (the
+  URL keeps passed cursors) and reads "First page" without history; a reversed
+  number range is swapped; trait counts follow the sale scope (new
+  `telegram_listed_count` on collection attributes); pattern and backdrop start
+  closed and their lists no longer trap scrolling.
+- Checked: `go vet ./...`, `go test ./...`, web typecheck, webpack build and
+  smoke, and the built app against a stub API in the browser. Database tests,
+  including the new ones, were skipped (no local PostgreSQL) and the contract
+  suite was not run; both run in CI. No query was timed against real data.
+- Limits: facet floors still follow neither the market nor the currency; search
+  page trait counts for Getgems, Fragment or a currency show all-market listed
+  counts.
+- Deploy: migration `021_gram_price_indexes`. On the live catalog build its two
+  indexes `CONCURRENTLY` first. Not merged or deployed.
+
+## Search filter fixes deployed — 2027-01-01
+
+- Merged falcnio/falcn#87 (`e6431b0`; all CI jobs passed, including the
+  database tests). Built both GRAM indexes `CONCURRENTLY` on production (about 5 s
+  each, 37 MB each, valid; an ordered GRAM page reads in 2 ms).
+- The first deploy run (53174643791) failed at the FX probe before migrating or
+  switching anything. By hand the probe returned GRAM in 4 of 8 runs: a fresh
+  process often ends with quotes older than the 2 s limit. The second run
+  (53175056018) deployed gateway, web and FX and recorded migration 021.
+- Gateway, same searches before and after (first read): GRAM filter 1.6 s to
+  2.7–3.4 s and 365,903 to 939,235 results; cheapest GRAM 1.5 s to 2.7–3.1 s;
+  Stars filter 1.9 s to 2.5–4.0 s. The time is the exact count (2.3–2.7 s in
+  `EXPLAIN`); repeats take about 10 ms unless the projector has moved the
+  checkpoint. NFR-01's 60 ms is still not met.
+- "Getgems + Stars" went from 29 results to 0, correctly: Getgems has 864 active
+  listings, all in GRAM. Fragment has no active gift listings, so its market box
+  returns nothing.
+- `telegram_listed_count` is served on live collection attributes. Public pages
+  answered 200. The signed-in filter pages were not opened on the live site.
+
 ## Chain-only gifts — 2027-01-01
 
 - Reread §§6.3.2, 6.3.4, 6.9 and 16. The chain walk dropped every NFT whose

@@ -53,7 +53,7 @@ func TestSearchOrderDescPriceCursorKeepsAscTiebreaks(t *testing.T) {
 		SortCurrency: "STARS",
 		Cursor:       &SearchCursor{SortKey: "100", GiftID: 5000000000000000001, Num: 2},
 	}
-	order, cursor := src.searchOrder(q, "$1", "best.p", &params)
+	order, cursor := src.searchOrder(q, "best.p", &params)
 	if order != "best.p DESC, i.gift_id ASC, i.num ASC" {
 		t.Fatalf("order: %s", order)
 	}
@@ -77,7 +77,7 @@ func TestSearchOrderAscPriceAndNumDescCursors(t *testing.T) {
 	order, cursor := src.searchOrder(SearchQuery{
 		SortField: "price",
 		Cursor:    &SearchCursor{SortKey: "100", GiftID: 9, Num: 3},
-	}, "$8", "best.p", &params)
+	}, "best.p", &params)
 	if !strings.Contains(order, "best.p ASC") || !strings.Contains(cursor, "best.p > $1::numeric") {
 		t.Fatalf("asc price: order=%q cursor=%q", order, cursor)
 	}
@@ -87,7 +87,7 @@ func TestSearchOrderAscPriceAndNumDescCursors(t *testing.T) {
 		SortField: "num",
 		SortDesc:  true,
 		Cursor:    &SearchCursor{GiftID: 9, Num: 3},
-	}, "", "best.p", &params)
+	}, "best.p", &params)
 	if !strings.Contains(order, "i.num DESC") || !strings.Contains(cursor, "i.num < $1") || !strings.Contains(cursor, "i.gift_id > $2") {
 		t.Fatalf("num desc: order=%q cursor=%q", order, cursor)
 	}
@@ -100,7 +100,7 @@ func TestSearchOrderPriceWalkBreaksTiesOnListings(t *testing.T) {
 		SortField: "price",
 		SortDesc:  true,
 		Cursor:    &SearchCursor{SortKey: "100", GiftID: 9, Num: 3},
-	}, "$1", "best.price_native", &params)
+	}, "best.price_native", &params)
 	if order != "best.price_native DESC, best.gift_id ASC, best.num ASC" {
 		t.Fatalf("order: %s", order)
 	}

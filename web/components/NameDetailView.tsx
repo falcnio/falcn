@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { Suspense } from "react";
 import AddressLine from "@/components/AddressLine";
 import CopyButton from "@/components/CopyButton";
+import { RememberedLink } from "@/components/ListMemory";
 import NamePurchaseRows from "@/components/NamePurchaseRows";
 import NumberArt from "@/components/NumberArt";
 import UsernameCard from "@/components/UsernameCard";
@@ -38,7 +38,7 @@ export default function NameDetailView({ item }: { item: NameDetail }) {
   ] : [];
   return (
     <div>
-      <Link href={kind === "username" ? "/usernames" : "/numbers"} className="breadcrumb">← {kind === "username" ? t.usernames : t.numbers}</Link>
+      <RememberedLink href={kind === "username" ? "/usernames" : "/numbers"} className="breadcrumb">← {kind === "username" ? t.usernames : t.numbers}</RememberedLink>
       <div className="name-head">
         <h1>{kind === "username" ? `${item.value}.t.me` : label}</h1>
         <span className={`status-badge status-${item.state}`}>{states[item.state] ?? item.state}</span>

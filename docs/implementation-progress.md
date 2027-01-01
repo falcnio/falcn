@@ -3283,3 +3283,14 @@ stored) and with TonAPI.
   `smoke`, and click-through in the synthetic preview. "Load more" pages and
   scroll position are not restored. Go checks were not run (web-only change);
   not deployed.
+
+## Username search keeps its tab and text — 2027-01-01
+
+- A search with no NFT record no longer redirects to "Not owned": on "All" the
+  Fragment results show in place. Status and view tabs keep the search text; an
+  exact match opens its page only from the search box and otherwise lists in
+  place. Numbers share the same behaviour, without the Fragment fallback.
+  Name detail back links return to the list as it was last viewed.
+- Verified locally on Windows: `npm --prefix web run typecheck`, `build`,
+  `smoke` (new checks for these cases) and a synthetic-preview click-through.
+  Go checks were not run (web-only change); not deployed.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import CopyButton from "@/components/CopyButton";
+import { RememberedLink } from "@/components/ListMemory";
 import UsernameCard from "@/components/UsernameCard";
 import type { UnownedName } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
@@ -62,7 +63,7 @@ export function UnownedDetail({ item, observedAt }: { item: UnownedName; observe
   const status = unownedStatus[item.status];
   return (
     <div>
-      <Link href="/usernames?state=unowned" className="breadcrumb">← Not owned</Link>
+      <RememberedLink href="/usernames" className="breadcrumb">← Usernames</RememberedLink>
       <div className="name-head">
         <h1>{`${item.username}.t.me`}</h1>
         <span className={`status-badge status-${item.status}`}>{status.label}</span>

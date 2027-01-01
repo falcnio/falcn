@@ -36,21 +36,25 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
   const cursor = typeof searchParams.cursor === "string" ? searchParams.cursor : undefined;
   const states: Record<string, string> = { for_sale: t.forSale, owned: t.owned, auction: t.auction, available: t.available, assigned: t.assigned };
 
-  let missing = "";
-  if (q && !unowned) {
-    const found = await getName(kind, q);
-    if (found.ok) redirect(`${base}/${encodeURIComponent(found.data.value)}`);
-    // A username with no NFT record may still have a status on Fragment.
-    if (found.status === 404 && kind === "username" && q.length >= 4) redirect(`${base}?state=unowned&q=${encodeURIComponent(q)}`);
-    missing = found.status === 404 ? `${nameDisplay(kind, q)}: ${t.nameNotFound}` : t.unavailable;
-  }
-  const search = unowned && q.length >= 4 ? await getUnownedUsernames(q) : null;
-  const list = unowned ? null : await getNames(kind, { state: state || undefined, limit: 48, cursor });
+  const found = q && !unowned ? await getName(kind, q) : null;
+  // Only the search box opens an exact match. A tab keeps the search and shows
+  // the match in its own list, so the chosen category never changes by itself.
+  if (found?.ok && searchParams.lookup === "1") redirect(`${base}/${encodeURIComponent(found.data.value)}`);
+  // A username with no NFT record may still have a status on Fragment.
+  const unrecorded = !state && kind === "username" && q.length >= 4 && found?.ok === false && found.status === 404;
+  const search = (unowned && q.length >= 4) || unrecorded ? await getUnownedUsernames(q) : null;
+  const list = unowned || unrecorded ? null
+    : !found ? await getNames(kind, { state: state || undefined, limit: 48, cursor })
+    : found.ok ? { ok: true as const, data: { names: !state || found.data.state === state ? [found.data] : [], next_cursor: null } }
+    : found.status === 404 ? { ok: true as const, data: { names: [], next_cursor: null } }
+    : found;
+  const empty = !found ? t.noNames
+    : found.ok ? `${nameDisplay(kind, q)} is not under “${states[state]}”.`
+    : `${nameDisplay(kind, q)}: ${t.nameNotFound}`;
 
   function href(next: { state?: string; view?: string; cursor?: string }) {
     const params = new URLSearchParams();
-    // The search term only belongs to the Not owned results.
-    const merged = { state, view: grid ? "grid" : "", cursor: "", q: unowned && next.state === undefined ? q : "", ...next };
+    const merged = { q, state, view: grid ? "grid" : "", cursor: "", ...next };
     for (const [key, value] of Object.entries(merged)) if (value) params.set(key, value);
     return params.size ? `${base}?${params}` : base;
   }
@@ -66,16 +70,17 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
         <form action={base} className="market-search" role="search">
           <Icon name="search" width="19" />
           {kind === "number" && <span className="prefix" aria-hidden="true">+888</span>}
-          {unowned && <input type="hidden" name="state" value="unowned" />}
-          <input type="search" name="q" data-search-input aria-label={t.search} defaultValue={unowned ? q : undefined}
+          <input type="hidden" name="lookup" value="1" />
+          {state && <input type="hidden" name="state" value={state} />}
+          {grid && <input type="hidden" name="view" value="grid" />}
+          <input key={q} type="search" name="q" data-search-input aria-label={t.search} defaultValue={q}
             placeholder={kind === "username" ? "Enter a Telegram username…" : "Enter a number…"} />
           <button type="submit" className="button button-primary button-sm">{t.search}</button>
         </form>
-        {missing && <p className="market-note" role="status">{missing}</p>}
       </header>
 
       <div className="market-tools">
-        <h2>{unowned ? "Not owned" : state ? states[state] : kind === "username" ? "All usernames" : "All numbers"}</h2>
+        <h2>{unowned ? "Not owned" : state ? states[state] : q ? `Results for ${nameDisplay(kind, q)}` : kind === "username" ? "All usernames" : "All numbers"}</h2>
         <nav className="segmented" aria-label="Status">
           {tabs.map(([key, label]) => (
             <Link key={key || "all"} href={href({ state: key })} prefetch={false} aria-current={state === key ? "true" : undefined}>{label}</Link>
@@ -94,13 +99,15 @@ export default async function NameMarket({ kind, searchParams }: { kind: NameKin
             {!q && <p className="unowned-examples">Try {["otabek", "crypto", "durov"].map((name) => <Link key={name} className="chip" prefetch={false} href={href({ state: "unowned" }) + `&q=${name}`}>{name}</Link>)}</p>}
           </div>
         ) : !search.ok ? <p className="card">{search.status === 429 ? "Username search is busy. Try again shortly." : t.unavailable}</p>
-          : !search.data.results.length ? <p className="card">{`Every name Fragment shows for “${q}” is already an NFT.`}</p>
+          : !search.data.results.length ? <p className="card">{unrecorded
+            ? `No record of @${q} here, and Fragment shows no unowned name like it.`
+            : `Every name Fragment shows for “${q}” is already an NFT.`}</p>
           : <>
-              <p className="hint mb-3" role="status">{`${search.data.results.length} not owned for “${q}”, as read from Fragment`}</p>
+              <p className="hint mb-3" role="status">{`${unrecorded ? `No NFT record of @${q} here. ` : ""}${search.data.results.length} not owned for “${q}”, as read from Fragment`}</p>
               <UnownedList names={search.data.results} grid={grid} />
             </>
       ) : !list.ok ? <p className="card">{t.unavailable}</p>
-        : !list.data.names.length ? <p className="card">{t.noNames}</p>
+        : !list.data.names.length ? <p className="card">{empty}</p>
         : grid ? (
           <div className="name-grid">
             {list.data.names.map((item, index) => {

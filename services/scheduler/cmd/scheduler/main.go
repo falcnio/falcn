@@ -322,19 +322,16 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 		// (DB snapshot, snapshot file, or empty first-observation). The
 		// snapshot load itself is read-only; the sink appends events.
 		ctx := context.Background()
-		snap, err := deps.Snapshots.Snapshot(ctx)
-		if err != nil {
-			return nil, exitPassError, err
+		var report scheduler.BackfillReport
+		var outcome scheduler.SinkBatchResult
+		var err error
+		if dbSnapshotInst != nil {
+			// Collection by collection: the whole-database snapshot does
+			// not fit once active listings pass its bound.
+			report, outcome, err = scheduler.ApplyBackfillBundle(ctx, deps.Sink, bundle, dbSnapshotInst, time.Now().UTC())
+		} else {
+			report, outcome, err = emitAgainstSnapshot(ctx, deps, bundle)
 		}
-		previousSupply := make(map[string]sources.Collection, len(snap.Collections))
-		for _, c := range snap.Collections {
-			previousSupply[c.GiftID] = sources.Collection{GiftID: c.GiftID, Issued: c.Issued, Total: c.Total}
-		}
-		var previousListings []sources.Listing
-		for _, set := range snap.PreviousTelegram {
-			previousListings = append(previousListings, set...)
-		}
-		report, outcome, err := scheduler.EmitBackfillBundle(ctx, deps.Sink, bundle, previousSupply, previousListings, time.Now().UTC())
 		if err != nil {
 			return nil, exitPassError, err
 		}
@@ -348,9 +345,6 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 		if dbSinkInst != nil {
 			out["sink"] = dbSinkInst.Stats()
 			out["events_emitted"] = dbSinkInst.Stats().Emitted
-		}
-		if dbSnapshotInst != nil {
-			out["db_snapshot"] = dbSnapshotInst.LastInfo()
 		}
 		code := exitOK
 		if outcome.Rejected > 0 && !bundleBenignConflicts(outcome) {
@@ -507,6 +501,24 @@ func bundleBenignConflicts(outcome scheduler.SinkBatchResult) bool {
 		}
 	}
 	return true
+}
+
+// emitAgainstSnapshot converts a bundle against a snapshot file, or against
+// nothing (a first observation).
+func emitAgainstSnapshot(ctx context.Context, deps scheduler.Deps, bundle scheduler.BackfillBundle) (scheduler.BackfillReport, scheduler.SinkBatchResult, error) {
+	snap, err := deps.Snapshots.Snapshot(ctx)
+	if err != nil {
+		return scheduler.BackfillReport{}, scheduler.SinkBatchResult{}, err
+	}
+	previousSupply := make(map[string]sources.Collection, len(snap.Collections))
+	for _, c := range snap.Collections {
+		previousSupply[c.GiftID] = sources.Collection{GiftID: c.GiftID, Issued: c.Issued, Total: c.Total}
+	}
+	var previousListings []sources.Listing
+	for _, set := range snap.PreviousTelegram {
+		previousListings = append(previousListings, set...)
+	}
+	return scheduler.EmitBackfillBundle(ctx, deps.Sink, bundle, previousSupply, previousListings, time.Now().UTC())
 }
 
 // passSummary builds the counts-only per-pass loop summary: pass

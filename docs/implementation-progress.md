@@ -3267,3 +3267,6 @@ stored) and with TonAPI.
   fixtures verified 60 cards sharing rate reads, a changed GRAM amount,
   stale FX suppression, listing removal and Status updates at 390px width.
   Production latency remains unmeasured.
+- The first PR #74 PostgreSQL run included a gift seeded by an earlier
+  coverage test. Scoped the search regression check to its own collection
+  and verified the returned slug alongside the offer.

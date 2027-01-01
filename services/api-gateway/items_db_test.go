@@ -153,8 +153,12 @@ func TestDBItemSourceReadsProjectedState(t *testing.T) {
 	if item.Collection.ListedCount != 1 || len(item.Collection.Floors) != 1 || item.Collection.Floors[0].Price.Decimal() != "140000" {
 		t.Fatalf("nested collection listings=%+v", item.Collection)
 	}
-	withOffers, err := source.Search(ctx, SearchQuery{Limit: 10, IncludeOffers: true})
-	if err != nil || len(withOffers.Items) != 1 || len(withOffers.Items[0].Offers) != 1 || withOffers.Items[0].Offers[0].Price.Decimal() != "140000" {
+	withOffers, err := source.Search(ctx, SearchQuery{
+		Where: &BoolNode{Op: "leaf", Leaf: &Leaf{Field: "collection", Op: "eq", Values: []string{collection.GiftID}}},
+		Limit: 10, IncludeOffers: true,
+	})
+	if err != nil || len(withOffers.Items) != 1 || withOffers.Items[0].Slug != gift.Slug ||
+		len(withOffers.Items[0].Offers) != 1 || withOffers.Items[0].Offers[0].Price.Decimal() != "140000" {
 		t.Fatalf("search with offers: %+v %v", withOffers, err)
 	}
 	for _, id := range []string{"ItemsBloom", "gift-" + collection.GiftID, collection.GiftID} {

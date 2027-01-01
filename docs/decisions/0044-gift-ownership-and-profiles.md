@@ -34,9 +34,12 @@ not possible: there is no account to read.
 
 ## History
 
-For on-chain gifts, `fragment.com/gift/<slug>` shows the owner wallet, the mint
-and every ownership change, as username pages do. Read, store and serve it the
-same way (ADR 0043). Other gifts have only what we observe.
+For on-chain gifts, `fragment.com/gift/<slug>` shows the owner wallet and the
+ownership history, as username pages do. Other gifts have only what we observe.
+
+Update, 2027-01-01: the owner approved this step alone and it is built
+([ADR 0045](0045-fragment-gift-history.md)). Measured since: a page carries only
+the newest five changes, not every one.
 
 ## Value
 

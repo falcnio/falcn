@@ -4,14 +4,16 @@ import { Suspense } from "react";
 import { FreshnessBadge, LiveListings } from "@/components/LiveListings";
 import AddressLine from "@/components/AddressLine";
 import DataState from "@/components/DataState";
+import { History, Wallet } from "@/components/FragmentHistory";
 import { ItemBackLink } from "@/components/ListMemory";
 import MediaViewer from "@/components/MediaViewer";
 import {
   getItem,
+  getItemFragment,
   getItemHistory,
   getItemMedia,
 } from "@/lib/api";
-import { formatDateTime, formatPermille } from "@/lib/format";
+import { formatDateTime, formatMoney, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { friendlyAddress } from "@/lib/ton";
 import { collectionName } from "@/lib/names";
@@ -145,6 +147,8 @@ export default async function ItemPage({
             </dl>
           </section>
 
+          <Suspense fallback={<section className="card"><h2 className="font-semibold">On the blockchain</h2><div className="skeleton skeleton-row mt-4" /></section>}><ChainHistory slug={item.slug} onChain={Boolean(item.nft_address)} /></Suspense>
+
           <Suspense fallback={<section className="card"><h2 className="font-semibold">Recorded activity</h2><div className="skeleton skeleton-row mt-4" /></section>}><ItemHistory slug={slug} historyCursor={historyCursor} /></Suspense>
         </div>
       </div>
@@ -158,6 +162,48 @@ async function ItemMediaPanel({ item }: { item: import("@/lib/api").ItemDetailEx
   const media = item.media ?? (fallback?.ok ? fallback.data : null);
   if (!media) return <div className="empty-state"><p>A preview is not available for this item yet.</p></div>;
   return <MediaViewer posterUrl={media.poster_url} lottieUrl={media.lottie_url} credit={media.credit} title={item.slug} playLabel={t.playAnimation} stopLabel={t.stopAnimation} />;
+}
+
+// The owner wallet and ownership changes as Fragment shows them. Only a gift
+// seen on chain is asked for, so others never cause a read.
+async function ChainHistory({ slug, onChain }: { slug: string; onChain: boolean }) {
+  const result = onChain ? await getItemFragment(slug) : null;
+  const gift = result?.ok ? result.data : null;
+  const source = `https://fragment.com/gift/${encodeURIComponent(slug.toLowerCase())}`;
+  return (
+    <>
+      <section className="card fade-up text-sm" aria-label="On the blockchain">
+        <h2 className="font-bold mb-3">On the blockchain</h2>
+        {!result ? (
+          <p className="opacity-70">This gift has not been seen on the TON blockchain, so there is no on-chain history.</p>
+        ) : !gift ? (
+          <p className="opacity-70">{result.ok || result.status !== 404 ? "On-chain history is unavailable right now." : "Fragment has no page for this gift."}</p>
+        ) : (
+          <dl className="detail-grid">
+            <dt>Held by</dt>
+            <dd>
+              {gift.owner ? <Wallet wallet={gift.owner} /> : "—"}
+              <span className="block mt-1 text-xs opacity-60">While listed on a marketplace, this is its sale contract.</span>
+            </dd>
+            <dt>Minted</dt>
+            <dd>{formatDateTime(gift.minted_at) ?? "—"}</dd>
+            {gift.sale_price ? (
+              <>
+                <dt>Last sale on Fragment</dt>
+                <dd>{formatMoney(gift.sale_price)}{gift.purchased_at ? ` · ${formatDateTime(gift.purchased_at)}` : ""}</dd>
+              </>
+            ) : null}
+            <dt>Read from Fragment</dt>
+            <dd>
+              {formatDateTime(gift.observed_at)} · <a className="underline" href={source} target="_blank" rel="noreferrer">Open on Fragment ↗</a>
+              {gift.stored ? <span className="block mt-1 text-xs opacity-60">Fragment could not be read just now; this is what was read then.</span> : null}
+            </dd>
+          </dl>
+        )}
+      </section>
+      {gift ? <History title="Ownership history" headings={["Change", "New holder"]} entries={gift.ownership} more={gift.more_ownership} source={source} /> : null}
+    </>
+  );
 }
 
 async function ItemHistory({ slug, historyCursor }: { slug: string; historyCursor?: string }) {

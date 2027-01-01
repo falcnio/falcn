@@ -193,4 +193,26 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 END $$;
+DO $$
+BEGIN
+  INSERT INTO fragment_gifts (slug, page, read_at) VALUES ('constraintgift-1', '{}', now());
+  INSERT INTO fragment_gift_entries (slug, at, position, wallet, price, first_seen_at)
+    VALUES ('constraintgift-1', '2027-01-01T00:00:00Z', 0, 'w', NULL, now());
+  BEGIN
+    INSERT INTO fragment_gift_entries (slug, at, position, wallet, price, first_seen_at)
+      VALUES ('constraintgift-1', '2027-01-01T00:00:00Z', 1, 'w', NULL, now());
+    RAISE EXCEPTION 'repeated Fragment gift change accepted';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    UPDATE fragment_gift_entries SET wallet_name = 'someone.t.me' WHERE slug = 'constraintgift-1';
+    RAISE EXCEPTION 'Telegram username stored beside a gift wallet';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+  BEGIN
+    INSERT INTO fragment_gifts (slug, page, read_at) VALUES ('Constraint Gift', '{}', now());
+    RAISE EXCEPTION 'malformed gift slug accepted';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+END $$;
 ROLLBACK;

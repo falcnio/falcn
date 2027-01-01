@@ -28,6 +28,7 @@ type FragmentWallet struct {
 // FragmentEntry is one bid, sale, transfer or offer.
 type FragmentEntry struct {
 	Price       *money.Amount   `json:"price,omitempty"`
+	Minted      bool            `json:"minted,omitempty"` // gift histories only
 	Transferred bool            `json:"transferred,omitempty"`
 	At          time.Time       `json:"at"`
 	Wallet      *FragmentWallet `json:"wallet,omitempty"`
@@ -121,6 +122,21 @@ func timeIn(pattern *regexp.Regexp, text string) *time.Time {
 	return &at
 }
 
+// bidInfo hands each column of a page's summary box to read.
+func bidInfo(page string, read func(heading, cell string)) {
+	_, summary, found := strings.Cut(page, `tm-section-bid-info">`)
+	if !found {
+		return
+	}
+	summary, _, _ = strings.Cut(summary, "</table>")
+	headings := pageHeading.FindAllStringSubmatch(summary, -1)
+	_, body, _ := strings.Cut(summary, "<tbody>")
+	cells := strings.Split(body, "<td")[1:]
+	for i := 0; i < len(headings) && i < len(cells); i++ {
+		read(strings.TrimSuffix(headings[i][1], " *"), cells[i])
+	}
+}
+
 // parseFragmentPage reads the page of one name. Another name's page, an unknown
 // status or a history none of whose rows can be read is an error.
 func parseFragmentPage(page, kind, value string) (FragmentPage, error) {
@@ -139,28 +155,22 @@ func parseFragmentPage(page, kind, value string) (FragmentPage, error) {
 	result.EndsAt = timeIn(pageEnds, page)
 	result.PurchasedAt = timeIn(pagePurchased, page)
 
-	if _, summary, found := strings.Cut(page, `tm-section-bid-info">`); found {
-		summary, _, _ = strings.Cut(summary, "</table>")
-		headings := pageHeading.FindAllStringSubmatch(summary, -1)
-		_, body, _ := strings.Cut(summary, "<tbody>")
-		cells := strings.Split(body, "<td")[1:]
-		for i := 0; i < len(headings) && i < len(cells); i++ {
-			switch strings.TrimSuffix(headings[i][1], " *") {
-			case "Highest Bid":
-				result.HighestBid = priceIn(cells[i])
-			case "Bid Step":
-				result.BidStep = priceIn(cells[i])
-			case "Minimum Bid":
-				result.MinimumBid = priceIn(cells[i])
-			case "Sell Price":
-				result.AskingPrice = priceIn(cells[i])
-			case "Sale Price":
-				result.SalePrice = priceIn(cells[i])
-			case "Owner":
-				result.Owner = walletIn(cells[i])
-			}
+	bidInfo(page, func(heading, cell string) {
+		switch heading {
+		case "Highest Bid":
+			result.HighestBid = priceIn(cell)
+		case "Bid Step":
+			result.BidStep = priceIn(cell)
+		case "Minimum Bid":
+			result.MinimumBid = priceIn(cell)
+		case "Sell Price":
+			result.AskingPrice = priceIn(cell)
+		case "Sale Price":
+			result.SalePrice = priceIn(cell)
+		case "Owner":
+			result.Owner = walletIn(cell)
 		}
-	}
+	})
 
 	for _, section := range strings.Split(page, `<h3 class="tm-section-header-text">`)[1:] {
 		title, table, _ := strings.Cut(section, "<")

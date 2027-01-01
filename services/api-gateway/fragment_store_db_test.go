@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,5 +104,88 @@ func TestDBFragmentStoreKeepsHistory(t *testing.T) {
 	}
 	if _, err := db.ExecContext(ctx, `DELETE FROM fragment_names WHERE value LIKE 'stored%' OR value = '88801920168'`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Runs only with LOCHIN_TEST_DATABASE_URL set (disposable DB, all migrations).
+func TestDBFragmentStoreKeepsGiftHistory(t *testing.T) {
+	dsn := os.Getenv("LOCHIN_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("LOCHIN_TEST_DATABASE_URL not set")
+	}
+	ctx := context.Background()
+	db, err := sql.Open("postgres", dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store, err := NewDBFragmentStore(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const slug = "storedgift-1"
+	clean := func() {
+		if _, err := db.ExecContext(ctx, `DELETE FROM fragment_gifts WHERE slug = $1`, slug); err != nil {
+			t.Fatal(err)
+		}
+	}
+	clean()
+	defer clean()
+	if _, err := store.Gift(ctx, slug); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("nothing read yet: %v", err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	minted, second := now.Add(-48*time.Hour), now.Add(-24*time.Hour)
+	wallet := func(tag, name string) *FragmentWallet {
+		return &FragmentWallet{Address: giftAddress(tag), Name: name}
+	}
+	first := FragmentGift{
+		Slug: slug, Owner: wallet("Buyer", ""), MintedAt: &minted, Source: "fragment.com", ObservedAt: now,
+		// Two changes of one second, newest first.
+		Ownership: []FragmentEntry{
+			{At: second, Transferred: true, Wallet: wallet("Buyer", "")},
+			{At: second, Transferred: true, Wallet: wallet("Market", "")},
+			{At: minted, Minted: true, Wallet: wallet("Minter", "fixture.ton")},
+		},
+	}
+	if err := store.SaveGift(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	// A later page is cut off: no mint, one new change and one already held.
+	sale, err := money.Parse("GRAM", "12.5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	later := FragmentGift{
+		Slug: slug, Owner: wallet("Holder", ""), SalePrice: &sale, MoreOwnership: true, Source: "fragment.com", ObservedAt: now.Add(time.Hour),
+		Ownership: []FragmentEntry{{At: now, Price: &sale, Wallet: wallet("Holder", "")}, first.Ownership[0]},
+	}
+	for range 2 {
+		if err := store.SaveGift(ctx, later); err != nil {
+			t.Fatal(err)
+		}
+	}
+	held, err := store.Gift(ctx, slug)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, entry := range held.Ownership {
+		got = append(got, entry.Wallet.Address)
+	}
+	want := []string{giftAddress("Holder"), giftAddress("Buyer"), giftAddress("Market"), giftAddress("Minter")}
+	if strings.Join(got, " ") != strings.Join(want, " ") {
+		t.Fatalf("history order: %v", got)
+	}
+	if held.Owner.Address != giftAddress("Holder") || held.MintedAt == nil || !held.MintedAt.Equal(minted) || !held.MoreOwnership ||
+		held.Ownership[0].Price.Decimal() != "12.500000000" || !held.Ownership[3].Minted || held.Ownership[3].Wallet.Name != "fixture.ton" {
+		t.Fatalf("held: %+v", held)
+	}
+	// An older read does not replace a newer page.
+	if err := store.SaveGift(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	if held, err = store.Gift(ctx, slug); err != nil || held.Owner.Address != giftAddress("Holder") {
+		t.Fatalf("older read won: %v %+v", err, held)
 	}
 }

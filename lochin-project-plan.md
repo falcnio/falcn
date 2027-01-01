@@ -419,6 +419,7 @@ Priority key: **P0** = in the MVP, **P1** = in v1, **P2** = after v1.
 | **Partner ingest** | Listings, sales, offers from custodial or off-chain venues | Primary for those venues | Signed push under an agreement |
 | **Public pages and CDN** (`t.me/nft/<slug>`, `nft.fragment.com/gift/<slug>.*`) | Owner display, attributes, media | Verification, media origin, emergency fallback | Rate-limited; **not** a crawl path |
 | **Fragment public pages** (username and number pages and market lists) | State, prices, bids, owners, offers and their TON wallets | Primary for Fragment's view of a name (§6.6) | Owner-approved 2027-01-01 (ADR 0043). Rate-limited reads, stored and served by our API; no private interface or token |
+| **Fragment gift pages** (`fragment.com/gift/<slug>`) | Owner wallet and the newest five ownership changes of an on-chain gift | Fragment's view of a gift's history | Owner-approved 2027-01-01 (ADR 0045). Read only when someone opens that gift, inside the same limit; no bulk reads |
 | **FX feeds** | Gram/USD, Stars/USD | Normalization | At least two independent feeds |
 
 ### 6.2 Telegram MTProto ingestion (`tg-ingest`)
@@ -510,7 +511,7 @@ Events are published as `pending` immediately and upgraded to `final` after conf
 |---|---|---|---|
 | **Telegram market** | listings, offers, sales | MTProto (listings) plus on-chain contracts (sales and offers since 2026-11-26) | Official |
 | **Getgems** | listings, sales, auctions | Public API with key plus on-chain sale and auction contracts | 2% fee on gifts ✅ |
-| **Fragment** | username and number auctions and sales; gift listings | On-chain telemint contracts; Fragment's public username and number pages (§6.6); `getUniqueStarGiftValueInfo` exposes Fragment listed counts ✅ | No official public API known ⚠️ |
+| **Fragment** | username and number auctions and sales; gift listings | On-chain telemint contracts; Fragment's public username and number pages (§6.6) and, per opened gift, its gift page (ADR 0045); `getUniqueStarGiftValueInfo` exposes Fragment listed counts ✅ | No official public API known ⚠️ |
 | **MRKT** | listings, sales, offers | Partner ingest (preferred) or an official partner API | Largest venue (44.1% of 30-day volume) |
 | **Portals** | listings, sales, offers | Same | 34.1% |
 | **Tonnel and others** | listings, sales, offers | Same | TBD |

@@ -32,6 +32,7 @@ export type NameSearch = Omit<UsernameSearch, "results"> & { results: FragmentNa
 export type FragmentPage = Omit<components["schemas"]["FragmentUsername"], "username"> & Named;
 export type FragmentEntry = components["schemas"]["FragmentEntry"];
 export type FragmentWallet = components["schemas"]["FragmentWallet"];
+export type FragmentGift = components["schemas"]["FragmentGift"];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -236,6 +237,11 @@ export function searchNames(kind: "username" | "number", q: string, status?: str
 // One name's Fragment page: prices, bids, owners and offers with wallets.
 export function getNamePage(kind: "username" | "number", value: string): Promise<ApiResult<FragmentPage>> {
   return getJSON<FragmentPage>(`/v1/${kind}s/${encodeURIComponent(value)}/fragment`, []);
+}
+
+// An on-chain gift's Fragment page: who holds the NFT and how it got there.
+export function getItemFragment(slug: string): Promise<ApiResult<FragmentGift>> {
+  return getJSON<FragmentGift>(`/v1/items/${encodeURIComponent(slug)}/fragment`, []);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

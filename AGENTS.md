@@ -12,14 +12,16 @@
   coverage and pending/final event identity. Missing data must be unavailable,
   not fabricated or labeled fresh.
 - Do not persist original gift sender/recipient/message or bidder identities.
-  The one exception is the public TON wallets on Fragment's username and number
-  pages (ADR 0043). Never link them to Telegram accounts.
+  The exceptions are the public TON wallets on Fragment's username and number
+  pages (ADR 0043) and gift pages (ADR 0045). Never link them to Telegram
+  accounts. A gift page's "Gifted to" line is never read.
   Typed payloads, encryption and privacy checks must precede live personal data.
   No machine learning on Telegram-sourced data, unofficial venue tokens or HTML
   bulk crawls, other than the rate-limited Fragment username and number reads of
-  ADR 0043. Media stays hotlink-only until rights are resolved, except the
-  plain-gift, model and pattern sticker copies the owner approved hosting on
-  2026-12-31.
+  ADR 0043. A Fragment gift page is read only when someone opens that on-chain
+  gift (ADR 0045), never in bulk. Media stays hotlink-only until rights are
+  resolved, except the plain-gift, model and pattern sticker copies the owner
+  approved hosting on 2026-12-31.
 - The authorized test server is documented in `ops/server-testing.md`. Use its
   isolated Compose project for Docker testing. Keep service ports on loopback.
   Keep SSH keys, sessions, `.env` and other secrets outside source archives,

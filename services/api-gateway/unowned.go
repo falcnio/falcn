@@ -80,6 +80,7 @@ type FragmentSearch struct {
 	mu    sync.Mutex
 	cache map[string]MarketResult
 	pages map[string]FragmentPage
+	gifts map[string]giftRead
 
 	// Store, when set before first use, keeps everything read.
 	Store   FragmentStore
@@ -116,7 +117,7 @@ func (f *FragmentSearch) keep(ctx context.Context, write func(context.Context) e
 
 var (
 	errLookupBusy     = errors.New("lookup limit reached")
-	errNoFragmentPage = errors.New("no page for this name")
+	errNoFragmentPage = errors.New("no page on Fragment")
 )
 
 // fetch reads one Fragment page within the shared limit.
@@ -146,9 +147,13 @@ func (f *FragmentSearch) fetch(ctx context.Context, target string, now time.Time
 		return "", err
 	}
 	defer response.Body.Close()
-	// A name without a page is sent to the search for it.
-	if response.StatusCode == http.StatusFound && strings.Contains(response.Header.Get("Location"), "?query=") {
-		return "", errNoFragmentPage
+	// A name without a page is sent to the search for it, a gift without one to
+	// the home page.
+	if response.StatusCode == http.StatusFound {
+		location := response.Header.Get("Location")
+		if strings.Contains(location, "?query=") || (strings.HasPrefix(target, "gift/") && (location == "/" || location == f.base)) {
+			return "", errNoFragmentPage
+		}
 	}
 	if response.StatusCode != http.StatusOK {
 		return "", errors.New("search page unavailable")

@@ -761,6 +761,21 @@
         }
       }
     },
+    "/v1/items/{slug}/ownership": {
+      "get": {
+        "operationId": "getItemOwnership",
+        "summary": "An on-chain gift's full ownership history from the TON blockchain: the mint and every change of holder.",
+        "description": "Requires an API key. Read from Toncenter only when asked for, and only for a gift seen on the TON blockchain (otherwise 404 GIFT_NOT_ON_CHAIN). The mint and every transfer are kept as events, and the chain is asked for newer ones at most every ten minutes. A history read from the chain never changes the owner in the item itself. complete is false when the history does not start at the mint or has a gap. Transfers that happened together are one change, so a listing is one change and not two owners. A price is shown only where a stored Fragment page had one for the same second and wallet. When the chain cannot be read, what was stored is returned with stored set.",
+        "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The gift's history.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ChainOwnership"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}/media": {
       "get": {
         "operationId": "getItemMedia",
@@ -2161,6 +2176,48 @@
           "observed_at": {"type": "string", "format": "date-time"}
         },
         "required": ["slug", "ownership", "more_ownership", "source", "observed_at"]
+      },
+      "ChainAccount": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "address": {"type": "string", "description": "Raw TON address, workchain:hex."},
+          "kind": {"type": "string", "enum": ["wallet", "sale", "auction", "telegram"], "description": "sale and auction are a marketplace's contracts. telegram holds the NFTs of gifts kept in Telegram. Absent when not known."},
+          "name": {"type": "string", "description": "A .ton domain, when the address has one."}
+        },
+        "required": ["address"]
+      },
+      "ChainChange": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "kind": {"type": "string", "enum": ["mint", "transfer", "listed", "unlisted", "sold"], "description": "listed: moved to a marketplace's contract. unlisted: back to the wallet that listed it. sold: left the contract for another wallet."},
+          "at": {"type": "string", "format": "date-time"},
+          "from": {"$ref": "#/components/schemas/ChainAccount", "description": "Absent for the mint."},
+          "to": {"$ref": "#/components/schemas/ChainAccount"},
+          "via": {"type": "array", "items": {"type": "string"}, "description": "Addresses the gift passed through on the way, such as a marketplace's router."},
+          "tx_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$", "description": "The NFT's transaction that ended the change."},
+          "trace_id": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "price": {"$ref": "#/components/schemas/Money"}
+        },
+        "required": ["kind", "at", "to", "tx_hash", "trace_id"]
+      },
+      "ChainOwnership": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "nft_address": {"type": "string"},
+          "holder": {"$ref": "#/components/schemas/ChainAccount", "description": "Who holds the NFT after the last change read. Absent when the history is cut off."},
+          "seller": {"$ref": "#/components/schemas/ChainAccount", "description": "The wallet that listed the gift, while a marketplace's contract holds it."},
+          "minted_at": {"type": "string", "format": "date-time", "description": "When the NFT was created."},
+          "changes": {"type": "array", "items": {"$ref": "#/components/schemas/ChainChange"}, "description": "Newest first."},
+          "complete": {"type": "boolean", "description": "Every change from the mint to the last read is here."},
+          "source": {"type": "string"},
+          "observed_at": {"type": "string", "format": "date-time"},
+          "stored": {"type": "boolean", "description": "The chain could not be read; this is what was read at observed_at."}
+        },
+        "required": ["slug", "nft_address", "changes", "complete", "source", "observed_at"]
       },
       "FragmentUsername": {
         "type": "object",

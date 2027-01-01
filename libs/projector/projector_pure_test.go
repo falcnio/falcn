@@ -286,3 +286,25 @@ func TestApplyRejectsBadArgsWithoutDB(t *testing.T) {
 		t.Fatalf("limit 0: err=%v, want ErrInvalid", err)
 	}
 }
+
+// A past transfer is a record, not a claim about who holds the gift now: it
+// changes nothing, so it needs no database.
+func TestHistoryTransferNeverChangesTheOwner(t *testing.T) {
+	slug, to := "FixtureBloom-1", "0:"+strings.Repeat("3", 64)
+	payload, err := json.Marshal(events.OwnerChangedPayload{
+		Slug: &slug, NFTAddress: "0:" + strings.Repeat("1", 64), CollectionAddress: "0:" + strings.Repeat("c", 64),
+		ToWallet: &to, TxHash: strings.Repeat("a", 64), LT: "105", TraceID: strings.Repeat("b", 64), Basis: events.BasisHistory,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var p Projector
+	result, err := p.applyOwnerChanged(context.Background(), nil, pendingEvent{typ: "item.owner_changed", payload: payload}, ownerModeFinal)
+	if err != nil || result.kind != outcomeNoop {
+		t.Fatalf("result=%+v err=%v", result, err)
+	}
+	var poisoned *quarantineError
+	if _, err := p.applyOwnerChanged(context.Background(), nil, pendingEvent{payload: payload}, ownerModePending); !errors.As(err, &poisoned) {
+		t.Fatalf("pending history applied: %v", err)
+	}
+}

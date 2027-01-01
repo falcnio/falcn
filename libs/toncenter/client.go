@@ -42,11 +42,15 @@ func NewClient(apiKey string) (*Client, error) {
 	if !regexp.MustCompile(`^[A-Za-z0-9_-]{16,256}$`).MatchString(apiKey) {
 		return nil, ErrInvalid
 	}
+	return newClient(apiKey), nil
+}
+
+func newClient(apiKey string) *Client {
 	return &Client{apiKey: apiKey, http: &http.Client{
 		Timeout:       20 * time.Second,
 		Transport:     sourceTransport(),
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}, now: func() time.Time { return time.Now().UTC() }}, nil
+	}, now: func() time.Time { return time.Now().UTC() }}
 }
 
 func (c *Client) get(ctx context.Context, endpoint string, query url.Values) ([]byte, Call, error) {
@@ -66,7 +70,9 @@ func (c *Client) request(ctx context.Context, method, endpoint, target string, b
 	if err != nil {
 		return nil, call, ErrInvalid
 	}
-	request.Header.Set("X-API-Key", c.apiKey)
+	if c.apiKey != "" { // absent only for the public history reader
+		request.Header.Set("X-API-Key", c.apiKey)
+	}
 	request.Header.Set("Accept", "application/json")
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")

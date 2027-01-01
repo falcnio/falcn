@@ -106,6 +106,17 @@ func main() {
 						options.Fragment.Store = store
 					}
 				}
+				chainCtx, chainCancel := context.WithTimeout(context.Background(), 2*time.Second)
+				chainStore, chainErr := gateway.NewDBChainStore(chainCtx, db)
+				chainCancel()
+				if chainErr != nil {
+					logger.Warn("gift chain history is unavailable", "error", chainErr)
+				} else if chain, err := gateway.NewChainHistory(os.Getenv("LOCHIN_TONCENTER_API_KEY"), chainStore); err != nil {
+					logger.Error("gift chain history is unavailable: LOCHIN_TONCENTER_API_KEY is malformed")
+				} else {
+					chain.Logger = logger
+					options.Chain = chain
+				}
 				if keys, sourceErr := gateway.NewDBKeyStore(db); sourceErr == nil {
 					options.Keys = keys
 				}

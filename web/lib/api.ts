@@ -33,6 +33,9 @@ export type FragmentPage = Omit<components["schemas"]["FragmentUsername"], "user
 export type FragmentEntry = components["schemas"]["FragmentEntry"];
 export type FragmentWallet = components["schemas"]["FragmentWallet"];
 export type FragmentGift = components["schemas"]["FragmentGift"];
+export type ChainOwnership = components["schemas"]["ChainOwnership"];
+export type ChainChange = components["schemas"]["ChainChange"];
+export type ChainAccount = components["schemas"]["ChainAccount"];
 export type SearchRequest = components["schemas"]["SearchRequest"];
 export type SearchResult = components["schemas"]["SearchResult"];
 export type BatchGetResult = components["schemas"]["BatchGetResult"];
@@ -76,7 +79,7 @@ async function getJSON<T>(path: string, tags: string[], body?: unknown): Promise
       body: body === undefined ? undefined : JSON.stringify(body),
       // Match the route's budget. Optional media/health never holds up
       // a primary data read; expensive search remains independently streamed.
-      signal: AbortSignal.timeout(path.includes("media") ? 4_000 : path === "/v1/items:search" ? 22_000 : path.startsWith("/v1/collections?") || path.startsWith("/v1/items?") ? 16_000 : 7_000),
+      signal: AbortSignal.timeout(path.endsWith("/ownership") ? 21_000 : path.includes("media") ? 4_000 : path === "/v1/items:search" ? 22_000 : path.startsWith("/v1/collections?") || path.startsWith("/v1/items?") ? 16_000 : 7_000),
       redirect: "error",
       ...(body === undefined && !path.startsWith("/health/") && !path.startsWith("/v1/items") && !path.startsWith("/v1/collections") && !path.startsWith("/v1/usernames:search") && !path.startsWith("/v1/numbers:search") && !path.endsWith("/fragment") && path !== "/v1/status" && path !== "/v1/fx" ? { next: { tags, revalidate: 60 } } : { cache: "no-store" as const }),
     });
@@ -242,6 +245,11 @@ export function getNamePage(kind: "username" | "number", value: string): Promise
 // An on-chain gift's Fragment page: who holds the NFT and how it got there.
 export function getItemFragment(slug: string): Promise<ApiResult<FragmentGift>> {
   return getJSON<FragmentGift>(`/v1/items/${encodeURIComponent(slug)}/fragment`, []);
+}
+
+// An on-chain gift's whole history from the TON blockchain.
+export function getItemOwnership(slug: string): Promise<ApiResult<ChainOwnership>> {
+  return getJSON<ChainOwnership>(`/v1/items/${encodeURIComponent(slug)}/ownership`, []);
 }
 
 // --- Search, batch lookup, FX and meta (previously unexposed in the UI) ---

@@ -165,7 +165,7 @@ export const groups: Group[] = [
         tryPath: "v1/items/SakuraFlower-5/history",
         params: [["limit", "1–200. Normally 50."], ["cursor", "Send back next_cursor."]],
         returns: [["event_type", "item.minted (first seen), listing.created, listing.price_changed or listing.removed."], ["event_time", "When we saw it."], ["source", "telegram or ton."], ["finality", "pending or final."], ["payload", "Extra details. Its shape can change. Amounts are in the smallest unit."]],
-        notes: ["History starts when we first saw the gift, not when it was made."],
+        notes: ["History starts when we first saw the gift, not when it was made.", "Past transfers read for /ownership also appear here, with basis history in the payload, in the order we recorded them."],
         response: `{
   "slug": "SakuraFlower-5",
   "events": [{
@@ -176,6 +176,26 @@ export const groups: Group[] = [
     "payload": { "num": 5, "origin": "upgrade", "custody": "on_chain" }
   }],
   "next_cursor": "2221030"
+}`,
+      },
+      {
+        method: "GET", path: "/v1/items/{slug}/ownership", access: "key", title: "Every owner of an on-chain gift",
+        summary: "When the gift was made on TON and every change of holder since, from the blockchain.",
+        params: [["slug", "Such as SakuraFlower-5."]],
+        returns: [["holder", "Who holds the NFT now. kind can be wallet, sale, auction or telegram."], ["seller", "Who listed it, while a marketplace's contract holds it."], ["minted_at", "When the NFT was made."], ["changes", "Newest first: kind (mint, transfer, listed, unlisted, sold), at, from, to, tx_hash and, when Fragment showed one, price."], ["complete", "false when some changes may be missing."], ["observed_at, stored", "When the blockchain was read. stored: true when it could not be read just now."]],
+        notes: ["Only for gifts with an nft_address. Others give an error.", "The first request for a gift reads the blockchain, so it can be slow or answer 429. Try again after Retry-After."],
+        response: `{
+  "slug": "SakuraFlower-5",
+  "nft_address": "0:7f086e42…e40992",
+  "holder": { "address": "0:5d5aa7b0…1f3c", "kind": "wallet", "name": "example.ton" },
+  "minted_at": "2026-06-29T10:36:40Z",
+  "changes": [
+    { "kind": "transfer", "at": "2026-08-26T16:08:12Z", "from": { "address": "0:d5a2…" }, "to": { "address": "0:5d5a…" }, "tx_hash": "…", "trace_id": "…" },
+    { "kind": "mint", "at": "2026-06-29T10:36:40Z", "to": { "address": "0:d5a2…" }, "tx_hash": "…", "trace_id": "…" }
+  ],
+  "complete": true,
+  "source": "toncenter.com",
+  "observed_at": "2027-01-01T12:00:00Z"
 }`,
       },
       {

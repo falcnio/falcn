@@ -49,7 +49,7 @@ runner_dsn="postgres://lochin:${POSTGRES_PASSWORD:-lochin-local-only}@127.0.0.1:
 LOCHIN_DATABASE_URL="$runner_dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
 LOCHIN_DATABASE_URL="$runner_dsn" go run ./services/migrate/cmd/migrate -dir ops/postgres
 "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d "$test_db" < tests/integration/postgres_constraints.sql
-# The gift history store against the freshly migrated database (ADR 0045).
-LOCHIN_TEST_DATABASE_URL="$runner_dsn" go test -count=1 -run '^TestDBFragmentStoreKeepsGiftHistory$' -v ./services/api-gateway/
+# The gift history stores against the freshly migrated database (ADR 0045, 0046).
+LOCHIN_TEST_DATABASE_URL="$runner_dsn" go test -count=1 -run '^(TestDBFragmentStoreKeepsGiftHistory|TestDBChainStoreKeepsGiftHistory)$' -v ./services/api-gateway/
 "${compose[@]}" exec -T postgres psql -v ON_ERROR_STOP=1 -U lochin -d lochin -c 'TABLE schema_migrations;'
 printf 'Foundation HTTP probes, existing-database constraints and fresh-database migration replay passed.\n'

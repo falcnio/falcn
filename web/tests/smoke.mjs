@@ -201,7 +201,17 @@ const fixture = createServer(async (req, res) => {
     const { slugs } = JSON.parse(text);
     return send({ requested: slugs.length, found: slugs.length, entries: slugs.map((slug) => ({ slug, media })) });
   }
-  if (url.pathname === "/v1/items/FixtureBloom-2/fragment") {
+  if (url.pathname === "/v1/items/FixtureBloom-2/ownership") {
+    const contract = { address: "0:" + "c".repeat(64), kind: "sale" };
+    const seller = { address: "0:" + "a".repeat(64), kind: "wallet", name: "fixtureholder.ton" };
+    const move = { tx_hash: "d".repeat(64), trace_id: "e".repeat(64) };
+    return send({ slug: "FixtureBloom-2", nft_address: "0:" + "1".repeat(64), holder: contract, seller, minted_at: "2026-06-29T10:36:40Z", changes: [
+      { ...move, kind: "listed", at: "2026-11-28T11:07:22Z", from: seller, to: contract, price: { amount: "12.5", currency: "GRAM" } },
+      { ...move, tx_hash: "f".repeat(64), kind: "mint", at: "2026-06-29T10:36:40Z", to: seller },
+    ], complete: false, source: "toncenter.com", observed_at: at });
+  }
+  if (url.pathname === "/v1/items/FixtureBloom-3/ownership") return send({ detail: "Unavailable" }, 503);
+  if (url.pathname === "/v1/items/FixtureBloom-2/fragment" || url.pathname === "/v1/items/FixtureBloom-3/fragment") {
     chainReads++;
     const holder = { address: "EQBsfrfaZbp2AZsMTXjrO5h7SxegzOkMfYkiHq8hEmspNtxl", name: "fixtureholder.ton" };
     return send({ slug: "FixtureBloom-2", owner: holder, minted_at: "2026-06-29T10:36:40Z", ownership: [
@@ -209,13 +219,17 @@ const fixture = createServer(async (req, res) => {
     ], more_ownership: true, source: "fragment.com", observed_at: at });
   }
   if (url.pathname.endsWith("/history")) return send({ slug: "FixtureBloom-1", next_cursor: null, events: [{ seq: 1,
-    event_id: "1".repeat(64), event_type: "item.minted", event_time: at, ingested_at: at, source: "telegram", finality: "final", payload: {} }] });
+    event_id: "1".repeat(64), event_type: "item.minted", event_time: at, ingested_at: at, source: "telegram", finality: "final", payload: {} },
+    // A past transfer read from the chain belongs to the ownership table only.
+    { seq: 2, event_id: "2".repeat(64), event_type: "item.owner_changed", event_time: at, ingested_at: at, source: "ton", finality: "final", payload: { basis: "history" } }] });
   if (url.pathname.startsWith("/v1/items/") && url.pathname.endsWith("/media")) return send(media);
   if (url.pathname.startsWith("/v1/items/")) return send({ ...items[url.pathname === "/v1/items/FixtureBloom-2" ? 1 : 0], asset_type: "gift", collection: collections[0],
     attributes: { model: attribute("Model A"), pattern: attribute("Stars"), backdrop: attribute("Blue") },
-    owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: url.pathname === "/v1/items/FixtureBloom-2" ? "0:" + "1".repeat(64) : null, flags: {}, media,
+    owner: { kind: "hidden", wallet: null }, state: "in_telegram", nft_address: /\/FixtureBloom-[23]$/.test(url.pathname) ? "0:" + "1".repeat(64) : null, flags: {}, media,
     listings: [{ ...offer, price_2: { amount: "5000", currency: "STARS" }, listed_at: at, price_changed_at: at }],
-    offer_min_stars: null, seq: 1, checked_at: at, updated_at: at });
+    offer_min_stars: null, seq: 1, checked_at: at, updated_at: at,
+    // A third gift, on chain, whose chain history cannot be read.
+    ...(url.pathname === "/v1/items/FixtureBloom-3" ? { slug: "FixtureBloom-3" } : {}) });
   if (url.pathname === "/v1/coverage") {
     const unknown = { issued: null, known: null, coverage_ratio: null, gap_count: null };
     return send({ as_of: at, totals: { collections: collections.length, ...unknown }, collections: collections.map(({ id }) => ({ id, ...unknown, last_full_reconcile_at: null })) });
@@ -424,7 +438,10 @@ try {
   assert(item.includes("1,234.123456789 GRAM") && item.includes("Item observed"), "exact decimal money and activity");
   assert(item.includes("has not been seen on the TON blockchain") && chainReads === 0, "a gift not seen on chain is never read");
   const chained = await (await authenticatedFetch(`${base}/items/FixtureBloom-2`)).text();
-  assert(chained.includes("Held by") && chained.includes("Ownership history") && chained.includes("fixtureholder.ton") && chained.includes("Minted") && chained.includes("Older ones may not be listed") && chained.includes("fragment.com/gift/fixturebloom-2"), "on-chain holder and history");
+  assert(chained.includes("Held by") && chained.includes("Ownership history") && chained.includes("Listed on a marketplace") && chained.includes("Listed by") && chained.includes("fixtureholder.ton") && chained.includes("Minted") && chained.includes("12.5 GRAM") && chained.includes("Some changes may be missing") && chained.includes("fragment.com/gift/fixturebloom-2"), "on-chain holder and history from the chain");
+  assert(!chained.includes("Ownership observation"), "past transfers are not repeated as activity");
+  const fallback = await (await authenticatedFetch(`${base}/items/FixtureBloom-3`)).text();
+  assert(fallback.includes("Read from Fragment") && fallback.includes("Ownership history") && fallback.includes("Older ones may not be listed"), "Fragment stands in when the chain cannot be read");
   const next = await authenticatedFetch(`${base}/backend/v1/items?collection=gift-1&limit=100&cursor=100`);
   assert.equal(next.status, 200, "authenticated browser pagination");
   assert.equal((await next.json()).items.length, 100);

@@ -288,8 +288,14 @@ func (p CustodyChangedPayload) Validate() error {
 // holder differs from what was stored, and no transaction is known.
 const BasisState = "state"
 
+// BasisHistory marks a past transfer, or the mint, read from the chain after
+// the fact (ADR 0046). It records what happened and never says who owns the
+// gift now.
+const BasisHistory = "history"
+
 // OwnerChangedPayload is the item.owner_changed payload (§7.7), built from a
-// chain transfer observation or, with Basis "state", from the current holder.
+// chain transfer observation, with Basis "state" from the current holder, or
+// with Basis "history" from a past transaction, where the mint has no sender.
 // Slug stays null on transfers until a general NFT-address-to-slug mapping is
 // proven; wallet addresses are public chain facts, never Telegram peer
 // identities.
@@ -306,6 +312,8 @@ type OwnerChangedPayload struct {
 	// ToLabel and ToIsWallet describe the new holder; state basis only.
 	ToLabel    *string `json:"to_label,omitempty"`
 	ToIsWallet *bool   `json:"to_is_wallet,omitempty"`
+	// TraceID joins the transfers that happened together; history basis only.
+	TraceID string `json:"trace_id,omitempty"`
 }
 
 // maxWalletLabel bounds a provider's public name for an address.
@@ -320,7 +328,15 @@ func (p OwnerChangedPayload) Validate() error {
 	if !rawAddress(p.NFTAddress) || !rawAddress(p.CollectionAddress) {
 		return ErrInvalidPayload
 	}
+	if p.TraceID != "" && p.Basis != BasisHistory {
+		return ErrInvalidPayload
+	}
 	switch p.Basis {
+	case BasisHistory:
+		if p.Slug == nil || p.ToWallet == nil || p.MsgIndex != 0 || !lowerHex(p.TxHash, 64) ||
+			!canonicalUint64(p.LT) || !lowerHex(p.TraceID, 64) || p.ToLabel != nil || p.ToIsWallet != nil {
+			return ErrInvalidPayload
+		}
 	case BasisState:
 		if p.TxHash != "" || p.LT != "" || p.MsgIndex != 0 || p.ToWallet == nil {
 			return ErrInvalidPayload

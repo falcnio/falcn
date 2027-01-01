@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { FreshnessBadge, LiveListings } from "@/components/LiveListings";
 import AddressLine from "@/components/AddressLine";
+import ChainHistory, { ChainWallet } from "@/components/ChainHistory";
 import DataState from "@/components/DataState";
 import { History, Wallet } from "@/components/FragmentHistory";
 import { ItemBackLink } from "@/components/ListMemory";
@@ -12,6 +13,7 @@ import {
   getItemFragment,
   getItemHistory,
   getItemMedia,
+  getItemOwnership,
 } from "@/lib/api";
 import { formatDateTime, formatMoney, formatPermille } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
@@ -147,7 +149,7 @@ export default async function ItemPage({
             </dl>
           </section>
 
-          <Suspense fallback={<section className="card"><h2 className="font-semibold">On the blockchain</h2><div className="skeleton skeleton-row mt-4" /></section>}><ChainHistory slug={item.slug} onChain={Boolean(item.nft_address)} /></Suspense>
+          <Suspense fallback={<section className="card"><h2 className="font-semibold">On the blockchain</h2><div className="skeleton skeleton-row mt-4" /></section>}><OnChain slug={item.slug} onChain={Boolean(item.nft_address)} /></Suspense>
 
           <Suspense fallback={<section className="card"><h2 className="font-semibold">Recorded activity</h2><div className="skeleton skeleton-row mt-4" /></section>}><ItemHistory slug={slug} historyCursor={historyCursor} /></Suspense>
         </div>
@@ -164,44 +166,60 @@ async function ItemMediaPanel({ item }: { item: import("@/lib/api").ItemDetailEx
   return <MediaViewer posterUrl={media.poster_url} lottieUrl={media.lottie_url} credit={media.credit} title={item.slug} playLabel={t.playAnimation} stopLabel={t.stopAnimation} />;
 }
 
-// The owner wallet and ownership changes as Fragment shows them. Only a gift
-// seen on chain is asked for, so others never cause a read.
-async function ChainHistory({ slug, onChain }: { slug: string; onChain: boolean }) {
-  const result = onChain ? await getItemFragment(slug) : null;
-  const gift = result?.ok ? result.data : null;
+// Who holds the NFT and how it got there, from the TON blockchain. Fragment adds
+// its sale price, and stands in when the chain cannot be read. Only a gift seen
+// on chain is asked for, so others never cause a read.
+async function OnChain({ slug, onChain }: { slug: string; onChain: boolean }) {
+  // Fragment first: the chain history takes its prices from the stored page.
+  const fragment = onChain ? await getItemFragment(slug) : null;
+  const chain = onChain ? await getItemOwnership(slug) : null;
+  const gift = fragment?.ok ? fragment.data : null;
+  const ownership = chain?.ok ? chain.data : null;
   const source = `https://fragment.com/gift/${encodeURIComponent(slug.toLowerCase())}`;
+  const minted = ownership ? ownership.minted_at : gift?.minted_at;
+  const market = ownership?.holder?.kind === "sale" || ownership?.holder?.kind === "auction";
   return (
     <>
       <section className="card fade-up text-sm" aria-label="On the blockchain">
         <h2 className="font-bold mb-3">On the blockchain</h2>
-        {!result ? (
+        {!onChain ? (
           <p className="opacity-70">This gift has not been seen on the TON blockchain, so there is no on-chain history.</p>
-        ) : !gift ? (
-          <p className="opacity-70">{result.ok || result.status !== 404 ? "On-chain history is unavailable right now." : "Fragment has no page for this gift."}</p>
+        ) : !ownership && !gift ? (
+          <p className="opacity-70">On-chain history is unavailable right now.</p>
         ) : (
           <dl className="detail-grid">
             <dt>Held by</dt>
             <dd>
-              {gift.owner ? <Wallet wallet={gift.owner} /> : "—"}
-              <span className="block mt-1 text-xs opacity-60">While listed on a marketplace, this is its sale contract.</span>
+              {ownership?.holder ? <ChainWallet account={ownership.holder} /> : !ownership && gift?.owner ? <Wallet wallet={gift.owner} /> : "—"}
+              {ownership?.holder?.kind === "telegram" ? <span className="block mt-1 text-xs opacity-60">The gift is kept in Telegram.</span> : null}
+              {market ? <span className="block mt-1 text-xs opacity-60">A marketplace’s contract holds it while it is for sale.</span> : null}
+              {!ownership ? <span className="block mt-1 text-xs opacity-60">While listed on a marketplace, this is its sale contract.</span> : null}
             </dd>
+            {ownership?.seller ? (
+              <>
+                <dt>Listed by</dt>
+                <dd><ChainWallet account={ownership.seller} /></dd>
+              </>
+            ) : null}
             <dt>Minted</dt>
-            <dd>{formatDateTime(gift.minted_at) ?? "—"}</dd>
-            {gift.sale_price ? (
+            <dd>{formatDateTime(minted) ?? "—"}</dd>
+            {gift?.sale_price ? (
               <>
                 <dt>Last sale on Fragment</dt>
                 <dd>{formatMoney(gift.sale_price)}{gift.purchased_at ? ` · ${formatDateTime(gift.purchased_at)}` : ""}</dd>
               </>
             ) : null}
-            <dt>Read from Fragment</dt>
+            <dt>{ownership ? "Read from the blockchain" : "Read from Fragment"}</dt>
             <dd>
-              {formatDateTime(gift.observed_at)} · <a className="underline" href={source} target="_blank" rel="noreferrer">Open on Fragment ↗</a>
-              {gift.stored ? <span className="block mt-1 text-xs opacity-60">Fragment could not be read just now; this is what was read then.</span> : null}
+              {formatDateTime(ownership ? ownership.observed_at : gift?.observed_at)}
+              {gift ? <> · <a className="underline" href={source} target="_blank" rel="noreferrer">Open on Fragment ↗</a></> : null}
+              {ownership?.stored ? <span className="block mt-1 text-xs opacity-60">The blockchain could not be read just now; this is what was read then.</span> : null}
+              {!ownership && gift?.stored ? <span className="block mt-1 text-xs opacity-60">Fragment could not be read just now; this is what was read then.</span> : null}
             </dd>
           </dl>
         )}
       </section>
-      {gift ? <History title="Ownership history" headings={["Change", "New holder"]} entries={gift.ownership} more={gift.more_ownership} source={source} /> : null}
+      {ownership ? <ChainHistory ownership={ownership} /> : gift ? <History title="Ownership history" headings={["Change", "New holder"]} entries={gift.ownership} more={gift.more_ownership} source={source} /> : null}
     </>
   );
 }
@@ -209,16 +227,18 @@ async function ChainHistory({ slug, onChain }: { slug: string; onChain: boolean 
 async function ItemHistory({ slug, historyCursor }: { slug: string; historyCursor?: string }) {
   const t = getDictionary("en");
   const history = await getItemHistory(slug, historyCursor);
+  // Past transfers read from the chain have their own table above.
+  const events = history.ok ? history.data.events.filter((event) => (event.payload as { basis?: string }).basis !== "history") : [];
   return (
           <section className="card fade-up" aria-label={t.history} style={{ "--i": 5 } as React.CSSProperties}>
             <h2 className="font-bold">{t.history}</h2>
             {!history.ok ? (
               <p className="mt-3 text-sm opacity-70">{t.historyUnavailable}</p>
-            ) : history.data.events.length === 0 ? (
+            ) : events.length === 0 ? (
               <p className="mt-3 text-sm opacity-70">{t.noHistory}</p>
             ) : (
               <ol className="timeline">
-                {history.data.events.map((event) => (
+                {events.map((event) => (
                   <li key={event.event_id}>
                     <p className="font-semibold">{activityLabel(event.event_type)}</p>
                     <time dateTime={event.event_time} className="mt-0.5 block text-xs opacity-60">

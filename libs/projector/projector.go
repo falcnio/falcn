@@ -1052,6 +1052,14 @@ func (p *Projector) applyOwnerChanged(ctx context.Context, tx *sql.Tx, r pending
 	if payload.Validate() != nil {
 		return applyResult{}, &quarantineError{reason: reasonInvalidPayload}
 	}
+	if payload.Basis == events.BasisHistory {
+		// A past transfer recorded later: it must not replace a newer holder,
+		// here or on a rebuild (ADR 0046).
+		if mode == ownerModePending {
+			return applyResult{}, &quarantineError{reason: reasonInvalidFinality}
+		}
+		return applyResult{kind: outcomeNoop}, nil
+	}
 	if payload.ToWallet == nil {
 		// Unchanged from the previous projector: a payload with no
 		// destination wallet is validly typed but records no owner for

@@ -3507,17 +3507,37 @@ stored) and with TonAPI.
   the address styles at desktop and phone widths and of the gift page's
   ownership table on its own. No signed-in gift page was opened. Not deployed.
 
-## Chain-only gifts: counting first — 2027-01-01
+## Chain-only gifts — 2027-01-01
 
-- Reread §§6.3.2, 6.3.4, 6.9 and 16. The chain walk drops every NFT whose
-  address is not already on an item.
+- Reread §§6.3.2, 6.3.4, 6.9 and 16. The chain walk dropped every NFT whose
+  address was not already on an item. The last complete production sweep read
+  1,853,702 NFTs over 126 collections and matched 246,971, so about 1.6 million
+  on-chain gifts were not matched.
 - Sampled 300 Chill Flame NFTs from TonAPI without a key: each carries the gift
   number, a media address with the lower-case prefix and the model, backdrop and
   symbol names. None carries rarity, sticker documents or backdrop colors, which
   `item.minted` requires. Some also carry the original sender, recipient and
   message; these are never decoded.
-- `ton-gifts-indexer -dry-run` now counts unknown NFTs per collection: unreadable
-  metadata, numbers already stored with or without an address, and new gifts
-  whose trait names are or are not stored. Nothing is recorded.
-- Not done: the counts themselves need the production database, and recording is
-  waiting for approval of the change to how `item.minted` is filled.
+- The owner approved filling rarity and art from the trait names already stored,
+  and read-only production counts ([ADR 0047](decisions/0047-chain-only-gifts.md)).
+  Read-only queries: 963,260 items, 249,562 with an address; a tiered model
+  matched Telegram's crafted flag on every item; all 42,805 trait rows are
+  complete; 27 of 153 collections have no prefix and no chain item.
+- `ton-gifts-indexer -mint` (off by default, bounded by `-mint-limit`) records
+  unknown NFTs and adds the address of a gift stored without one. `-dry-run`
+  counts per collection. The projector fills a missing address; one gift stays
+  one row.
+- Storage, from production table and row sizes: about 2.4 KB a gift (mint and
+  owner events with indexes, and the item row), so about 4 GB for 1.6 million,
+  on a 7.7 GB database with 18 GB free. Backups grow with it. Projector
+  throughput, memory use under load and index effects were not measured. The
+  backfill worker's folder already takes 12 GB and is still growing.
+- Verified on Windows: `go vet ./...`, `go test ./...` and the contract suite
+  (329 tests, 1 skipped). Database tests for eventstore, projector and projector
+  service passed in a throwaway PostgreSQL container on the server. The race
+  detector runs in CI.
+- The per-collection dry run on production was still running when this was
+  written. Nothing was written to production and nothing is deployed.
+- To deploy: remove the old projector binary, rebuild and restart it (the host
+  script rebuilds only when `replay.go` changes); then replace the indexer; then
+  add `-mint -mint-limit` to the sweep script, with approval.

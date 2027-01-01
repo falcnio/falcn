@@ -86,6 +86,22 @@ type BackfillBundle struct {
 	Gifts         []sources.Gift       `json:"gifts"`
 	Listings      []sources.Listing    `json:"listings"`
 	InvalidNums   []BackfillInvalidNum `json:"invalid_nums"`
+	// GuardOff switches the mass-miss guard off for this apply. It is set by
+	// the operator (MassMissGuardOff), never read from a bundle file.
+	GuardOff bool `json:"-"`
+}
+
+// MassMissGuardOff reports whether the mass-miss guard is switched off at now.
+// until is empty (guard on) or the RFC 3339 time at which the switch runs out.
+func MassMissGuardOff(until string, now time.Time) (bool, error) {
+	if until == "" {
+		return false, nil
+	}
+	end, err := time.Parse(time.RFC3339, until)
+	if err != nil {
+		return false, ErrInvalid
+	}
+	return now.Before(end), nil
 }
 
 // LoadBackfillBundle parses and structurally validates a bundle without
@@ -134,6 +150,9 @@ type BackfillReport struct {
 	// >20% of previous listings were unseen: nothing was deactivated
 	// or miss-incremented for them this round (recorded in apply log).
 	MassMissGuardCollections int `json:"mass_miss_guard_collections"`
+	// MassMissGuardOffCollections counts those over 20% that were diffed
+	// anyway because the guard is switched off.
+	MassMissGuardOffCollections int `json:"mass_miss_guard_off_collections"`
 }
 
 // BundleEvents converts a validated bundle into ordered events:
@@ -367,10 +386,16 @@ func BundleEvents(bundle BackfillBundle, previousSupply map[string]sources.Colle
 			}
 			diffEvents, err = listingdiff.Diff(prevC, merged, now)
 		case coll.SweepComplete:
+			diff := listingdiff.DiffSweepComplete
 			if listingdiff.MassMissGuardTripped(prevC, nextC) {
-				report.MassMissGuardCollections++
+				if bundle.GuardOff {
+					report.MassMissGuardOffCollections++
+					diff = listingdiff.DiffSweepCompleteUnguarded
+				} else {
+					report.MassMissGuardCollections++
+				}
 			}
-			diffEvents, err = listingdiff.DiffSweepComplete(prevC, nextC, now)
+			diffEvents, err = diff(prevC, nextC, now)
 		case bundle.Complete:
 			diffEvents, err = listingdiff.Diff(prevC, nextC, now)
 		default:

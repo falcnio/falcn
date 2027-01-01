@@ -3403,3 +3403,16 @@ stored) and with TonAPI.
   server (37,446 listings: 2,909 price or miss updates, 19 removals, one
   collection held by the guard; 13 s, 372 MB against 326 MB before). The
   database test of removal runs in CI. Not deployed.
+
+- Deployed 2027-01-01 (PR #81, tag 20270101-de8bfc9); account 1 worker restarted
+  08:43 UTC with a new listing round. First hour: 1,992 listings flagged stale;
+  waits were served in place and no flood ended a turn; one gap turn did about
+  1,500 one-by-one reads and three sweeps in 29 minutes (about 38,000 reads a
+  day if that holds; one hour measured).
+- Open: the mass-miss guard holds the backlog. Two large sweeps were 31.9% and
+  42.4% unseen against Telegram counts that match what the sweep saw, and 3 of
+  18 earlier sweeps were over 20%. No first miss from the new program and no
+  removal has been seen on the server yet.
+- Owner approved switching the guard off for one week to clear the backlog
+  (`LOCHIN_LISTING_GUARD_OFF_UNTIL=2027-01-08T12:00:00Z` on account 1's
+  worker). It ends by itself; the 20% rule is otherwise unchanged.

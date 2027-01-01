@@ -90,6 +90,7 @@ const (
 const (
 	envTONAPICredentialsFile = "LOCHIN_TONAPI_CREDENTIALS_FILE"
 	envTONCollectionMapJSON  = "LOCHIN_TON_COLLECTION_MAP_JSON"
+	envGuardOffUntil         = "LOCHIN_LISTING_GUARD_OFF_UNTIL"
 )
 
 func readBounded(path string, limit int64) ([]byte, error) {
@@ -200,6 +201,10 @@ func runWithWriter(args []string, stdout io.Writer) (map[string]any, int, error)
 			return nil, exitUsage, err
 		}
 		bundle = loaded
+		bundle.GuardOff, err = scheduler.MassMissGuardOff(os.Getenv(envGuardOffUntil), time.Now())
+		if err != nil {
+			return nil, exitUsage, err
+		}
 		bundleLoaded = true
 	case "replay":
 		if *fixturePath == "" {

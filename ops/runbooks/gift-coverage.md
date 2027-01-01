@@ -55,3 +55,15 @@ A sweep is complete when it saw at least 95% of Telegram's reported count, in
 one run, with nothing skipped. A collection where more than 20% of listings are
 unseen keeps them all (the mass-miss guard), and the batch summary counts it in
 `mass_miss_guard_collections`.
+
+To clear removals that piled up, the guard can be switched off until a date
+(owner approved one week from 2027-01-01). Add to the drop-in above and restart:
+
+```ini
+Environment=LOCHIN_LISTING_GUARD_OFF_UNTIL=2027-01-08T12:00:00Z
+```
+
+The guard is back by itself at that time. Meanwhile the summary counts those
+collections in `mass_miss_guard_off_collections`. Removal still takes two
+complete sweeps. A short answer from Telegram on both would remove real
+listings until they are seen again.

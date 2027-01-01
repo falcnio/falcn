@@ -187,7 +187,7 @@ func ApplyBackfillBundle(ctx context.Context, sink EventSink, bundle BackfillBun
 
 	subset := func(chosen []BackfillCollection, catalog *sources.Catalog) BackfillBundle {
 		sub := BackfillBundle{Catalog: catalog, SchemaVersion: bundle.SchemaVersion, ObservedAt: bundle.ObservedAt,
-			Complete: bundle.Complete, Collections: chosen, Gifts: []sources.Gift{}, Listings: []sources.Listing{},
+			Complete: bundle.Complete, GuardOff: bundle.GuardOff, Collections: chosen, Gifts: []sources.Gift{}, Listings: []sources.Listing{},
 			InvalidNums: []BackfillInvalidNum{}}
 		for _, c := range chosen {
 			sub.Gifts = append(sub.Gifts, gifts[c.GiftID]...)
@@ -233,6 +233,7 @@ func ApplyBackfillBundle(ctx context.Context, sink EventSink, bundle BackfillBun
 		report.Burned += done.Burned
 		report.Events += done.Events
 		report.MassMissGuardCollections += done.MassMissGuardCollections
+		report.MassMissGuardOffCollections += done.MassMissGuardOffCollections
 		for kind, count := range done.EventsByType {
 			report.EventsByType[kind] += count
 		}

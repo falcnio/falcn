@@ -3504,5 +3504,5 @@ stored) and with TonAPI.
   numbers): it is listed with the other results and opens when clicked.
 - Verified on Windows: `go vet ./...`, `go test ./...`, the contract suite (328
   tests, 1 skipped), web typecheck, build and smoke, and a synthetic preview of
-  the address styles at desktop and phone widths. The preview did not include a
-  signed-in gift page. Not deployed.
+  the address styles at desktop and phone widths and of the gift page's
+  ownership table on its own. No signed-in gift page was opened. Not deployed.

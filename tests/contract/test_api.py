@@ -150,6 +150,11 @@ class APIContract(unittest.TestCase):
             self.assertEqual(status, expected, path)
             self.validate_response(template, status, headers, body)
 
+    def test_gift_fragment_route_without_a_database(self):
+        status, headers, body = self.fetch("/v1/items/FixtureBloom-1/fragment")
+        self.assertEqual(status, 503)
+        self.validate_response("/v1/items/{slug}/fragment", status, headers, body)
+
     def test_unimplemented_and_disallowed_requests_are_problems(self):
         for path, method, expected in [("/v1/items", "GET", 503), ("/v1/status", "POST", 405)]:
             status, headers, body = self.fetch(path, method)

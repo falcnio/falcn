@@ -131,6 +131,7 @@ func New(options Options) *Server {
 	s.mux.HandleFunc("POST /v1/media:resolve", s.mediaResolve)
 	s.mux.HandleFunc("GET /v1/items/{slug}", s.itemDetail)
 	s.mux.HandleFunc("GET /v1/items/{slug}/history", s.itemHistory)
+	s.mux.HandleFunc("GET /v1/items/{slug}/fragment", s.itemFragment)
 	s.mux.HandleFunc("GET /v1/items/{slug}/media", s.itemMedia)
 	if options.Keys != nil {
 		s.users = newUserKeys(options.Keys, options.Now())
@@ -186,7 +187,7 @@ func isKnownPath(path string) bool {
 	}
 	if strings.HasPrefix(path, "/v1/items/") {
 		rest := strings.TrimPrefix(path, "/v1/items/")
-		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history") || strings.HasSuffix(rest, "/media")
+		return !strings.Contains(rest, "/") || strings.HasSuffix(rest, "/history") || strings.HasSuffix(rest, "/media") || strings.HasSuffix(rest, "/fragment")
 	}
 	return false
 }

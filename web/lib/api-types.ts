@@ -554,6 +554,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/items/{slug}/fragment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An on-chain gift as Fragment shows it: the wallet holding its NFT and its ownership changes.
+         * @description Requires an API key. Read from Fragment's public gift page only when asked for, and only for a gift seen on the TON blockchain (otherwise 404 GIFT_NOT_ON_CHAIN). Stored, and read again at most every ten minutes, within the limit of 20 reads a minute shared with usernames and numbers. A page carries only the newest five changes: the history holds every one seen so far, and more_ownership says Fragment has others, which may be missing. When Fragment cannot be read or no longer has the page, the last stored one is returned with stored set.
+         */
+        get: operations["getItemOnFragment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/items/{slug}/media": {
         parameters: {
             query?: never;
@@ -1285,16 +1305,42 @@ export interface components {
         FragmentWallet: {
             /** @description TON address as Fragment links it. */
             address: string;
-            /** @description The domain Fragment shows for it. */
+            /** @description The domain Fragment shows for it. Gift histories keep only .ton domains. */
             name?: string;
         };
         FragmentEntry: {
             price?: components["schemas"]["Money"];
+            /** @description The mint; gift histories only. */
+            minted?: boolean;
             /** @description Passed on without a sale. */
             transferred?: boolean;
             /** Format: date-time */
             at: string;
             wallet?: components["schemas"]["FragmentWallet"];
+        };
+        FragmentGift: {
+            slug: string;
+            /** @description Holds the NFT as the page shows it. While the gift is listed on a marketplace this is its sale contract, not the seller. */
+            owner?: components["schemas"]["FragmentWallet"];
+            /**
+             * Format: date-time
+             * @description Absent when neither the page nor an earlier read showed it.
+             */
+            minted_at?: string;
+            /** @description The last sale made on Fragment itself. */
+            sale_price?: components["schemas"]["Money"];
+            /**
+             * Format: date-time
+             * @description When that sale was made.
+             */
+            purchased_at?: string;
+            ownership: components["schemas"]["FragmentEntry"][];
+            more_ownership: boolean;
+            /** @description Fragment could not be read or had no page; this is what was read at observed_at. */
+            stored?: boolean;
+            source: string;
+            /** Format: date-time */
+            observed_at: string;
         };
         FragmentUsername: {
             username: string;
@@ -2491,6 +2537,64 @@ export interface operations {
             };
             /** @description RFC 9457 problem. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getItemOnFragment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The gift's page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FragmentGift"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RFC 9457 problem. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

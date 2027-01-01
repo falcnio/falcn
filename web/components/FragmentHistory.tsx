@@ -13,7 +13,7 @@ export function Wallet({ wallet }: { wallet: FragmentWallet }) {
   );
 }
 
-function History({ title, headings, entries, more, source }: {
+export function History({ title, headings, entries, more, source }: {
   title: string; headings: [string, string]; entries: FragmentEntry[]; more: boolean; source: string;
 }) {
   if (!entries.length) return null;
@@ -25,7 +25,7 @@ function History({ title, headings, entries, more, source }: {
         <tbody>
           {entries.map((entry, index) => (
             <tr key={index}>
-              <td>{entry.price ? <strong>{formatMoney(entry.price)}</strong> : entry.transferred ? "Transferred" : "—"}</td>
+              <td>{entry.price ? <strong>{formatMoney(entry.price)}</strong> : entry.minted ? "Minted" : entry.transferred ? "Transferred" : "—"}</td>
               <td>{formatDateTime(entry.at)}</td>
               <td>{entry.wallet ? <Wallet wallet={entry.wallet} /> : "—"}</td>
             </tr>

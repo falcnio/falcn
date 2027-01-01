@@ -230,8 +230,21 @@ func TestUsernameFragmentRoute(t *testing.T) {
 type memoryStore struct {
 	names []MarketName
 	pages map[string]FragmentPage
+	gifts map[string]FragmentGift
 	due   []string
 	tried []string
+}
+
+func (m *memoryStore) SaveGift(_ context.Context, gift FragmentGift) error {
+	m.gifts[gift.Slug] = gift
+	return nil
+}
+func (m *memoryStore) Gift(_ context.Context, slug string) (FragmentGift, error) {
+	gift, ok := m.gifts[slug]
+	if !ok {
+		return FragmentGift{}, ErrNotFound
+	}
+	return gift, nil
 }
 
 func (m *memoryStore) SaveNames(_ context.Context, _ string, names []MarketName, _ time.Time) error {

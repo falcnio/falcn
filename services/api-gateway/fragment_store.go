@@ -46,6 +46,10 @@ type FragmentStore interface {
 	NextDue(ctx context.Context, now time.Time) (kind, value string, err error)
 	// Tried records a failed read, so that one name cannot hold up the rest.
 	Tried(ctx context.Context, kind, value string, at time.Time) error
+	// SaveGift keeps a gift's page and adds its ownership changes to the history.
+	SaveGift(ctx context.Context, gift FragmentGift) error
+	// Gift returns the last stored page with every change seen, or ErrNotFound.
+	Gift(ctx context.Context, slug string) (FragmentGift, error)
 }
 
 type DBFragmentStore struct{ db *sql.DB }
@@ -281,6 +285,101 @@ func (s *DBFragmentStore) NextDue(ctx context.Context, now time.Time) (string, s
 func (s *DBFragmentStore) Tried(ctx context.Context, kind, value string, at time.Time) error {
 	_, err := s.db.ExecContext(ctx, `UPDATE fragment_names SET page_read_at = $2 WHERE kind = $3 AND value = $1`, value, at, kindID(kind))
 	return err
+}
+
+// SaveGift needs migration 019; without it gift pages are read and not kept.
+func (s *DBFragmentStore) SaveGift(ctx context.Context, gift FragmentGift) error {
+	gift.Stored = false
+	encoded, err := json.Marshal(gift)
+	if err != nil {
+		return err
+	}
+	type row struct {
+		At          time.Time `json:"at"`
+		Position    int       `json:"position"`
+		Wallet      string    `json:"wallet"`
+		WalletName  *string   `json:"wallet_name"`
+		Price       *string   `json:"price"`
+		Minted      bool      `json:"minted"`
+		Transferred bool      `json:"transferred"`
+	}
+	rows := []row{}
+	for i, entry := range gift.Ownership {
+		next := row{At: entry.At, Price: minorUnits(entry.Price), Minted: entry.Minted, Transferred: entry.Transferred}
+		// Changes of one second keep the order the page gave them.
+		if i > 0 && entry.At.Equal(rows[i-1].At) {
+			next.Position = rows[i-1].Position + 1
+		}
+		if entry.Wallet != nil {
+			next.Wallet = entry.Wallet.Address
+			if entry.Wallet.Name != "" {
+				name := entry.Wallet.Name
+				next.WalletName = &name
+			}
+		}
+		rows = append(rows, next)
+	}
+	entries, err := json.Marshal(rows)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	// A later page may no longer show the mint: what was read of it stays.
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fragment_gifts (slug, page, read_at) VALUES ($1, $2, $3)
+		ON CONFLICT (slug) DO UPDATE SET read_at = excluded.read_at, page = CASE
+			WHEN fragment_gifts.page ? 'minted_at' AND NOT excluded.page ? 'minted_at'
+			THEN excluded.page || jsonb_build_object('minted_at', fragment_gifts.page->'minted_at')
+			ELSE excluded.page END
+		WHERE fragment_gifts.read_at <= excluded.read_at`, gift.Slug, string(encoded), gift.ObservedAt); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fragment_gift_entries (slug, at, position, wallet, wallet_name, price, minted, transferred, first_seen_at)
+		SELECT $1::text, r.at, r.position, r.wallet, r.wallet_name, r.price, r.minted, r.transferred, $3::timestamptz
+		FROM jsonb_to_recordset($2::jsonb) AS r(at timestamptz, position smallint, wallet text, wallet_name text, price numeric, minted boolean, transferred boolean)
+		ON CONFLICT DO NOTHING`, gift.Slug, string(entries), gift.ObservedAt); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *DBFragmentStore) Gift(ctx context.Context, slug string) (FragmentGift, error) {
+	var encoded []byte
+	err := s.db.QueryRowContext(ctx, `SELECT page FROM fragment_gifts WHERE slug = $1`, slug).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return FragmentGift{}, ErrNotFound
+	}
+	if err != nil {
+		return FragmentGift{}, err
+	}
+	var gift FragmentGift
+	if err := json.Unmarshal(encoded, &gift); err != nil {
+		return FragmentGift{}, err
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT at, wallet, wallet_name, price::text, minted, transferred
+		FROM fragment_gift_entries WHERE slug = $1 ORDER BY at DESC, position LIMIT 1000`, slug)
+	if err != nil {
+		return FragmentGift{}, err
+	}
+	defer rows.Close()
+	gift.Ownership = []FragmentEntry{}
+	for rows.Next() {
+		var entry FragmentEntry
+		var wallet string
+		var price, name sql.NullString
+		if err := rows.Scan(&entry.At, &wallet, &name, &price, &entry.Minted, &entry.Transferred); err != nil {
+			return FragmentGift{}, err
+		}
+		entry.At, entry.Price = entry.At.UTC(), gramAmount(price)
+		if wallet != "" {
+			entry.Wallet = &FragmentWallet{Address: wallet, Name: name.String}
+		}
+		gift.Ownership = append(gift.Ownership, entry)
+	}
+	return gift, rows.Err()
 }
 
 func (s *Server) storedNames(w http.ResponseWriter, r *http.Request) {

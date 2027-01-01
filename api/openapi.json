@@ -746,6 +746,21 @@
         }
       }
     },
+    "/v1/items/{slug}/fragment": {
+      "get": {
+        "operationId": "getItemOnFragment",
+        "summary": "An on-chain gift as Fragment shows it: the wallet holding its NFT and its ownership changes.",
+        "description": "Requires an API key. Read from Fragment's public gift page only when asked for, and only for a gift seen on the TON blockchain (otherwise 404 GIFT_NOT_ON_CHAIN). Stored, and read again at most every ten minutes, within the limit of 20 reads a minute shared with usernames and numbers. A page carries only the newest five changes: the history holds every one seen so far, and more_ownership says Fragment has others, which may be missing. When Fragment cannot be read or no longer has the page, the last stored one is returned with stored set.",
+        "parameters": [{"name": "slug", "in": "path", "required": true, "schema": {"type": "string"}}],
+        "responses": {
+          "200": {"description": "The gift's page.", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/FragmentGift"}}}},
+          "401": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "404": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "429": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}},
+          "503": {"description": "RFC 9457 problem.", "content": {"application/problem+json": {"schema": {"$ref": "#/components/schemas/Problem"}}}}
+        }
+      }
+    },
     "/v1/items/{slug}/media": {
       "get": {
         "operationId": "getItemMedia",
@@ -2121,14 +2136,31 @@
       "FragmentWallet": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {"address": {"type": "string", "description": "TON address as Fragment links it."}, "name": {"type": "string", "description": "The domain Fragment shows for it."}},
+        "properties": {"address": {"type": "string", "description": "TON address as Fragment links it."}, "name": {"type": "string", "description": "The domain Fragment shows for it. Gift histories keep only .ton domains."}},
         "required": ["address"]
       },
       "FragmentEntry": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {"price": {"$ref": "#/components/schemas/Money"}, "transferred": {"type": "boolean", "description": "Passed on without a sale."}, "at": {"type": "string", "format": "date-time"}, "wallet": {"$ref": "#/components/schemas/FragmentWallet"}},
+        "properties": {"price": {"$ref": "#/components/schemas/Money"}, "minted": {"type": "boolean", "description": "The mint; gift histories only."}, "transferred": {"type": "boolean", "description": "Passed on without a sale."}, "at": {"type": "string", "format": "date-time"}, "wallet": {"$ref": "#/components/schemas/FragmentWallet"}},
         "required": ["at"]
+      },
+      "FragmentGift": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "slug": {"type": "string"},
+          "owner": {"$ref": "#/components/schemas/FragmentWallet", "description": "Holds the NFT as the page shows it. While the gift is listed on a marketplace this is its sale contract, not the seller."},
+          "minted_at": {"type": "string", "format": "date-time", "description": "Absent when neither the page nor an earlier read showed it."},
+          "sale_price": {"$ref": "#/components/schemas/Money", "description": "The last sale made on Fragment itself."},
+          "purchased_at": {"type": "string", "format": "date-time", "description": "When that sale was made."},
+          "ownership": {"type": "array", "items": {"$ref": "#/components/schemas/FragmentEntry"}},
+          "more_ownership": {"type": "boolean"},
+          "stored": {"type": "boolean", "description": "Fragment could not be read or had no page; this is what was read at observed_at."},
+          "source": {"type": "string"},
+          "observed_at": {"type": "string", "format": "date-time"}
+        },
+        "required": ["slug", "ownership", "more_ownership", "source", "observed_at"]
       },
       "FragmentUsername": {
         "type": "object",

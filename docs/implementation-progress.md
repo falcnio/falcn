@@ -3416,3 +3416,28 @@ stored) and with TonAPI.
 - Owner approved switching the guard off for one week to clear the backlog
   (`LOCHIN_LISTING_GUARD_OFF_UNTIL=2027-01-08T12:00:00Z` on account 1's
   worker). It ends by itself; the 20% rule is otherwise unchanged.
+
+## Gift history from Fragment — 2027-01-01
+
+- Reread §§6.1, 6.4, 6.6 and 16. The owner approved reading
+  `fragment.com/gift/<slug>` for this, recorded in ADR 0045; `AGENTS.md` and the
+  §6.1 source map now name it. Step 2 of ADR 0044.
+- Measured on nine real gift pages and two gifts without one, by hand: owner
+  wallet and history are there, but **only the newest five changes**, so the mint
+  is missing for a gift that has moved often. A gift without a page is redirected
+  to the home page. Some pages name the original recipient. While listed on
+  another marketplace the owner shown is its sale contract (one gift checked).
+- Built: `GET /v1/items/{slug}/fragment` and an "On the blockchain" panel on the
+  gift page. A page is read only when a gift seen on chain is opened, at most
+  every ten minutes, within the 20 reads a minute shared with names. Migration
+  019 keeps the page and every change seen. Only `.ton` wallet domains are kept;
+  the recipient line is never read.
+- Verified on Windows: `go vet ./...`, `go test ./...`, the contract suite (328
+  tests, 1 skipped) with the project's Python environment, web typecheck, build,
+  smoke and a synthetic-preview look at both panel states. The parser was also
+  run once over the downloaded real pages, which were then deleted; tests use
+  synthetic pages.
+- Not verified here: migration 019, its constraint checks and the database store
+  test need PostgreSQL, which this machine has not; `ops/check-foundation.sh`
+  runs all three in CI. Race detector is CI only. No gift listed for sale or
+  auction on Fragment and no priced history row was seen. Not merged or deployed.

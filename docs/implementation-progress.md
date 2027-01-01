@@ -3602,8 +3602,17 @@ stored) and with TonAPI.
   (329 tests, 1 skipped). Database tests for eventstore, projector and projector
   service passed in a throwaway PostgreSQL container on the server. The race
   detector runs in CI.
-- The per-collection dry run on production was still running when this was
-  written. Nothing was written to production and nothing is deployed.
+- Production dry run with `-mint` (126 collections, 1,855,313 NFTs, nothing
+  written): 1,571,879 gifts would be recorded and 17,713 addresses added. Left
+  out: 9,483 unreadable, 4,659 with 814 unstored trait names, 245 whose stored
+  traits differ, 222 stored under another address. About 53,000 Getgems and
+  Fragment listing events would also be appended.
+- **Open, before any `-mint` run:** 3,652 of 251,112 gifts already on record by
+  address (1.5%) have metadata that disagrees with the stored number or traits,
+  all in Desk Calendar, Myth Mask, Creamy Bowl, Jingle Bells, Resistance Dog and
+  Hoarse Horse. The cause was not investigated; new gifts recorded from these
+  collections could carry wrong traits.
+- Nothing was written to production and nothing is deployed.
 - To deploy: remove the old projector binary, rebuild and restart it (the host
   script rebuilds only when `replay.go` changes); then replace the indexer; then
   add `-mint -mint-limit` to the sweep script, with approval.
